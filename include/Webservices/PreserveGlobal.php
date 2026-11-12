@@ -8,17 +8,30 @@
  * All Rights Reserved.
  *************************************************************************************/
 
+/**
+ * Preserves nested webservice globals, including use from a newly started CLI cron process.
+ *
+ * @package berliCRM.Webservices
+ */
 class VTWS_PreserveGlobal{
 	
+	/** @var array<string,array> Saved values, stacked separately for each global name. */
 	private static $globalData = array();
 	
+	/**
+	 * Saves a global value before replacing it, retaining the existing null-current-user exception.
+	 *
+	 * @param string $name Global variable name.
+	 * @param mixed $value Temporary replacement.
+	 * @return mixed Installed value.
+	 */
 	static function preserveGlobal($name,$value){
 		//$name store the name of the global.
 		global $$name;
 		//To not push null value . Ideally we should not push null value for any name
 		//But current user null is dangerous so we are checking for only current user
         if(!empty($$name) || $name != 'current_user') {
-			if(!is_array(VTWS_PreserveGlobal::$globalData[$name])){
+			if(!is_array(VTWS_PreserveGlobal::$globalData[$name] ?? null)){
 				VTWS_PreserveGlobal::$globalData[$name] = array();		
 			}
 			
@@ -29,21 +42,38 @@ class VTWS_PreserveGlobal{
 		return $$name;
 	}
 	
+	/**
+	 * Restores one saved value, or does nothing if this name has no saved stack.
+	 *
+	 * @param string $name Global variable name.
+	 * @return void
+	 */
 	static function restore($name){
 		//$name store the name of the global.
 		global $$name;
 		
-		if(is_array(VTWS_PreserveGlobal::$globalData[$name]) && count(VTWS_PreserveGlobal::$globalData[$name]) > 0){
+		if(is_array(VTWS_PreserveGlobal::$globalData[$name] ?? null) && count(VTWS_PreserveGlobal::$globalData[$name]) > 0){
 			$$name = array_pop(VTWS_PreserveGlobal::$globalData[$name]);
 		}
 		$$name;
 	}
 	
+	/**
+	 * Saves and returns the current global using the existing stack semantics.
+	 *
+	 * @param string $name Global variable name.
+	 * @return mixed Current value.
+	 */
 	static function getGlobal($name){
 		global $$name;
 		return VTWS_PreserveGlobal::preserveGlobal($name,$$name);
 	}
 	
+	/**
+	 * Restores one saved level for each global with a nonempty stack.
+	 *
+	 * @return void
+	 */
 	static function flush(){
 		foreach (VTWS_PreserveGlobal::$globalData as $name => $detail) {
 			//$name store the name of the global.
