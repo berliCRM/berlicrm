@@ -10,9 +10,16 @@
 $includePath = 'vendor/autoload.php';
 if (file_exists($includePath)) {
 	require_once($includePath);
-} else {
+}
+// Older deployments can have a Composer loader without the PHPMailer package.
+// Resolve each class independently so the ordinary editor works on its first call too.
+if (!class_exists('PHPMailer\\PHPMailer\\PHPMailer')) {
 	require_once("modules/Emails/PHPMailer/src/PHPMailer.php");
+}
+if (!class_exists('PHPMailer\\PHPMailer\\SMTP')) {
 	require_once("modules/Emails/PHPMailer/src/SMTP.php");
+}
+if (!class_exists('PHPMailer\\PHPMailer\\Exception')) {
 	require_once("modules/Emails/PHPMailer/src/Exception.php");
 }
 use PHPMailer\PHPMailer\PHPMailer;
@@ -26,6 +33,7 @@ include_once('include/database/PearDatabase.php');
 include_once('vtlib/Vtiger/Utils.php');
 include_once('vtlib/Vtiger/Event.php');
 require_once 'vtlib/Vtiger/EnvelopeFrom.php';
+require_once 'modules/Emails/MailTracker.php';
 
 /**
  * Provides API to work with PHPMailer & Email Templates
@@ -40,6 +48,25 @@ class Vtiger_Mailer extends PHPMailer {
 
 	/** ID of the persisted Emails record, never the recipient's CRM ID. */
 	public $emailId = null;
+	/** @var int|string|null Supplemental workflow attempt ID. */
+	public $trackingId = null;
+	/** @var array Workflow metadata restored during queue dispatch. */
+	public $trackingContext = array();
+
+	/**
+	 * Returns the original SMTP instance for ordinary mail and an observer for workflow mail.
+	 *
+	 * Custom SMTP transports are retained unchanged.
+	 *
+	 * @return SMTP Existing SMTP instance or workflow observer.
+	 */
+	public function getSMTPInstance() {
+		$workflow = !empty($this->trackingContext['workflow_id']) || !empty(Emails_MailTracker_Service::context()['workflow_id']);
+		if (!$workflow) return parent::getSMTPInstance();
+		require_once 'modules/Emails/MailTrackerSmtp.php';
+		if ($this->smtp === null || get_class($this->smtp) === 'PHPMailer\\PHPMailer\\SMTP') $this->smtp = new Emails_MailTracker_Smtp();
+		return $this->smtp;
+	}
 
 	/**
 	 * Constructor
@@ -165,6 +192,9 @@ class Vtiger_Mailer extends PHPMailer {
 	 */
 	function reinitialize() {
 		$this->emailId = null;
+		$this->trackingId = null;
+		$this->trackingContext = array();
+		if ($this->smtp instanceof Emails_MailTracker_Smtp) $this->smtp->resetTracking();
 		$this->ClearAllRecipients();
 		$this->ClearReplyTos();
 		$this->msgHTML('');
@@ -214,9 +244,40 @@ class Vtiger_Mailer extends PHPMailer {
 	}
 
 	/**
-	 * Overriding default send
+	 * Delegates ordinary CRM mail unchanged and observes workflow transport outcomes.
+	 *
+	 * @param bool $sync Whether to send immediately.
+	 * @param int|false $linktoid Existing CRM relation.
+	 * @param bool $ignoreConfigCheck Existing sender configuration override.
+	 * @return bool|null Original transport result.
 	 */
 	function Send($sync=false, $linktoid=false, $ignoreConfigCheck = false) {
+		if (empty($this->trackingContext['workflow_id']) && empty(Emails_MailTracker_Service::context()['workflow_id'])) {
+			return $this->sendTracked($sync, $linktoid, $ignoreConfigCheck);
+		}
+		Emails_MailTracker_Service::beginMailer($this, $linktoid);
+		$smtp = $this->getSMTPInstance();
+		if ($smtp instanceof Emails_MailTracker_Smtp) $smtp->resetTracking();
+		Emails_MailTracker_Service::sending($this, $sync);
+		try {
+			$result = $this->sendTracked($sync, $linktoid, $ignoreConfigCheck);
+			if ($sync || !$result) Emails_MailTracker_Service::finish($this, $result === true, $result ? '' : $this->ErrorInfo);
+			return $result;
+		} catch (Throwable $error) {
+			Emails_MailTracker_Service::finish($this, false, $error);
+			throw $error;
+		}
+	}
+
+	/**
+	 * Executes the original send/queue implementation without changing the message or transport.
+	 *
+	 * @param bool $sync Immediate-send flag.
+	 * @param int|false $linktoid CRM relation.
+	 * @param bool $ignoreConfigCheck Existing configuration override.
+	 * @return bool|null Original transport result.
+	 */
+	protected function sendTracked($sync, $linktoid, $ignoreConfigCheck) {
 		if(!$ignoreConfigCheck && !$this->_serverConfigured) return;
 		// oAuth
 		// require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
@@ -343,6 +404,7 @@ class Vtiger_Mailer extends PHPMailer {
 			$adb->pquery('INSERT INTO vtiger_mailer_queue(id,fromname,fromemail,content_type,subject,body,mailer,relcrmid,emailid) VALUES(?,?,?,?,?,?,?,?,?)',
 				Array($uniqueid, $this->FromName, $this->From, $this->ContentType, $this->Subject, $this->unalteredBody, $this->Mailer, $linktoid, $this->emailId));
 			$queueid = $uniqueid; //$adb->database->Insert_ID();
+			Emails_MailTracker_Service::queued($this, $queueid);
 			foreach($this->to as $toinfo) {
 				if(empty($toinfo[0])) continue;
 				$adb->pquery('INSERT INTO vtiger_mailer_queueinfo(id, name, email, type) VALUES(?,?,?,?)',
@@ -429,6 +491,7 @@ class Vtiger_Mailer extends PHPMailer {
 					}
 				}
 
+				Emails_MailTracker_Service::resumeQueue($mailer, $queueid);
 				try {
 					$sent = $mailer->Send(true, $relcrmid);
 				} catch (Exception $e) {
@@ -467,7 +530,8 @@ class Vtiger_Mailer extends PHPMailer {
 					$errorMsg = $mailer->ErrorInfo;
 				}
 				
-				$adb->pquery($mtQuery, array(NULL, $queue_record['subject'], $allReveivers, $cDT, $currentUserModel->getId(), $relcrmid, $errorMsg, $messageId));
+				$trackerWritten = $adb->pquery($mtQuery, array(NULL, $queue_record['subject'], $allReveivers, $cDT, $currentUserModel->getId(), $relcrmid, $errorMsg, $messageId));
+				if ($trackerWritten && $mailer->trackingId) Emails_MailTracker_Service::attachTracker($mailer, $adb->getLastInsertID());
 				
 				$counter += 1;
 				$infos .= "$counter: TO: '{$allReveivers}' SUBJECT: '{$queue_record['subject']}' ID: '$relcrmid' STATUS: '$errorMsg'<br>";

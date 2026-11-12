@@ -14,6 +14,9 @@
  * The Word add-in update installs or moves its Integration menu entry and
  * registers both authenticated mail-merge operations before advancing the CRM
  * release tag. A separate Word CLI installation is not required after updating.
+ * Workflow mail audit installation/upgrades run before the release guard so
+ * existing systems can acquire or repair the feature even within one CRM release.
+ * The existing berlicrm_mailtracker schema and records remain unchanged.
  *
  * @package berliCRM
  */
@@ -250,6 +253,9 @@ function hasPrimaryKey($tableName) {
 }
 
 $installedtag = BerliCRM_Version_Utils::getInstalledTag($adb);
+echo "<br>\n Install or upgrade workflow email tracking START ";
+Install_InitSchema_Model::installWorkflowMailTracking();
+echo "<br>\n Install or upgrade workflow email tracking END ";
 if ($installedtag == $current_release_tag) {
 	die("This installation of berliCRM is up to date.");
 }

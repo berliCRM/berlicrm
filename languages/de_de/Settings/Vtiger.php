@@ -8,7 +8,14 @@
  * All Rights Reserved.
  * Reviewed by crm-now GmbH
  *************************************************************************************/
+/**
+ * German CRM settings labels, including the administrator mail history entry.
+ *
+ * @var array<string,string> $languageStrings
+ */
 $languageStrings = array(
+    'LBL_MAIL_TRACKER' => 'E-Mail-Versandprotokoll',
+    'LBL_MAIL_TRACKER_DESCRIPTION' => 'Versandergebnisse und Fehler aus dem Mailtracker anzeigen',
     'LBL_BACKUP' => 'Backup',
     'LBL_BACKUP_DISABLED' => 'Die Backup-Funktion ist in der Konfiguration deaktiviert.',
     'LBL_BACKUP_NOTICE' => 'Die Sicherung startet über den CRM-Zeitplaner (Backup in den geplanten Aufgaben). Sie können weiterarbeiten. Die Datenbank wird als InnoDB-Snapshot gesichert; Dateien werden im laufenden Betrieb kopiert und bilden keinen gemeinsamen Zeitpunkt mit der Datenbank ab. Währenddessen keine Updates oder Schemaänderungen durchführen. Das Archiv enthält auch Passwörter und personenbezogene Daten: sicher aufbewahren. Maximal drei Aufträge bleiben bis zum manuellen Löschen gespeichert. Die Benachrichtigung geht an den anfordernden Administrator.',

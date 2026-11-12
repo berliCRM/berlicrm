@@ -16,6 +16,11 @@ require_once('include/utils/VersionUtils.php');
 require_once('modules/com_vtiger_workflow/VTTaskManager.inc');
 require_once('modules/com_vtiger_workflow/tasks/VTEmailTask.inc');
 
+/**
+ * Initializes CRM schema, defaults, integrations and supplemental workflow-mail audit tables.
+ *
+ * @package berliCRM.Install
+ */
 class Install_InitSchema_Model
 {
     /**
@@ -829,6 +834,8 @@ class Install_InitSchema_Model
         self::addEmailConfigurator();
         self::alterTables();
 
+        self::installWorkflowMailTracking();
+
         // Office add-ins installation START
         // New installations need the same registrations as the CRM updater.
         require_once 'modules/Settings/WordAddin/models/Module.php';
@@ -844,6 +851,21 @@ class Install_InitSchema_Model
         fclose($fh);
 
         return true;
+    }
+
+    /**
+     * Installs or upgrades workflow-mail audit tables and the administrator settings menu.
+     *
+     * Shared by fresh installation and db_update.php, including same-release repairs.
+     * Existing tracking records and ordinary CRM sending remain unchanged.
+     *
+     * @return void
+     * @throws RuntimeException If schema migration or menu registration fails.
+     */
+    public static function installWorkflowMailTracking()
+    {
+        require_once 'modules/Settings/MailTracker/models/Module.php';
+        Settings_MailTracker_Module_Model::install();
     }
 
     private static function createProfileAndRole()

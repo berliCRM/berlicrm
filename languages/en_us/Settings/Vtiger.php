@@ -7,7 +7,14 @@
  * Portions created by vtiger are Copyright (C) vtiger.
  * All Rights Reserved.
  *************************************************************************************/
+/**
+ * English CRM settings labels, including the administrator mail history entry.
+ *
+ * @var array<string,string> $languageStrings
+ */
 $languageStrings = array(
+    'LBL_MAIL_TRACKER' => 'Email sending log',
+    'LBL_MAIL_TRACKER_DESCRIPTION' => 'View sending results and errors recorded by the mail tracker',
     'LBL_BACKUP' => 'Backup',
     'LBL_BACKUP_DISABLED' => 'The backup feature is disabled in the configuration.',
     'LBL_BACKUP_NOTICE' => 'The CRM scheduler starts the backup (Backup in scheduled tasks). You can continue working. The database uses an InnoDB snapshot; files are copied live and do not represent the same point in time as the database. Do not run upgrades or schema changes during backup. Archives include passwords and personal data: store securely. Up to three jobs are retained until manually deleted. The requesting administrator receives the notification.',
