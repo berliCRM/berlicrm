@@ -48,7 +48,8 @@ class Accounts_DetailView_Model extends Vtiger_DetailView_Model {
 			$index++;
 		}
 
-		if (Users_Privileges_Model::isPermitted('Accounts', 'DetailView', $recordModel->getId())) {
+		if ($this->getModule()->getName() === 'Accounts'
+				&& Users_Privileges_Model::isPermitted('Accounts', 'DetailView', $recordModel->getId())) {
 			$datasheetLink = array(
 				'linktype' => 'DETAILVIEW',
 				'linklabel' => 'LBL_DOWNLOAD_ACCOUNT_DATASHEET',

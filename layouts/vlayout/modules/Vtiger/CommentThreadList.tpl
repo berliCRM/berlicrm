@@ -61,14 +61,13 @@
 				</div>
 			{/if}
 			{assign var=COMMENT_ID value=$COMMENT->getId()}
-			{if $MODULE_NAME == 'HelpDesk' && isset($COMMENT_NUMBERS[$COMMENT_ID])}
-				<div class="row-fluid">
-					<span class="pull-left helpDeskCommentNumber">
-						<small class="muted">#{$COMMENT_NUMBERS[$COMMENT_ID]}</small>
-					</span>
-				</div>
-			{/if}
 			<div class="row-fluid commentActionsDiv">
+				<span class="commentRecordInfo muted">
+					{if $MODULE_NAME == 'HelpDesk' && isset($COMMENT_NUMBERS[$COMMENT_ID])}
+						<small class="helpDeskCommentNumber">#{$COMMENT_NUMBERS[$COMMENT_ID]}</small>&nbsp;
+					{/if}
+					<small class="commentRecordId">ID: {$COMMENT_ID}</small>
+				</span>
 				<span class="pull-right commentActions">
 					{assign var=CHILD_COMMENTS_COUNT value=$COMMENT->getChildCommentsCount()}
 					<span>
@@ -100,12 +99,6 @@
 							</a>
 							</span>
 						{/if}
-					{if $SHOW_DETAIL_VIEW_THREAD_LINK|default:false and ($PARENT_COMMENT_MODEL neq false or $CHILD_COMMENTS_COUNT neq 0)}
-						{if $CREATE_PERMISSION || $EDIT_PERMISSION || $CHILD_COMMENTS_COUNT neq 0}
-							&nbsp;<span style="color:black">|</span>&nbsp;
-						{/if}
-							<a href="javascript:void(0);" class="cursorPointer detailViewThread">{vtranslate('LBL_VIEW_THREAD',$MODULE_NAME)}</a>
-					{/if}
 					</span>
 			</div>
 		</div>

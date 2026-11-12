@@ -1195,16 +1195,28 @@ li.ui-timepicker-selected,
 		}
 	}
 	.commentActionsDiv{
-		display: none;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 12px;
+		margin-bottom: 3px;
+		&:before, &:after{
+			display: none;
+		}
 		p{
 			margin-bottom: 0;
 		}
 	}
-	&:hover{
-		.commentActionsDiv{
-			display: block;
-			margin-bottom: 3px;
-		}
+	.commentRecordInfo{
+		white-space: nowrap;
+	}
+	.commentActions{
+		margin-left: auto;
+	}
+	.summaryCommentToggle{
+		float: none;
+		display: inline-block;
+		margin-right: 12px;
 	}
 }
 
