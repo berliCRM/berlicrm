@@ -841,14 +841,29 @@ td.listViewEntryValue .row-fluid input {
   margin-bottom: 0;
 }
 .singleComment .commentActionsDiv {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 3px;
+}
+.singleComment .commentActionsDiv:before,
+.singleComment .commentActionsDiv:after {
   display: none;
+}
+.singleComment .commentRecordInfo {
+  white-space: nowrap;
+}
+.singleComment .commentActions {
+  margin-left: auto;
+}
+.singleComment .summaryCommentToggle {
+  float: none;
+  display: inline-block;
+  margin-right: 12px;
 }
 .singleComment .commentActionsDiv p {
   margin-bottom: 0;
-}
-.singleComment:hover .commentActionsDiv {
-  display: block;
-  margin-bottom: 3px;
 }
 .recentComments {
   margin: 0;

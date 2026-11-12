@@ -483,7 +483,7 @@ jQuery.Class("Vtiger_Detail_Js", {
 			thisInstance.getSummaryCommentEllipsisElement().insertAfter(commentContent);
 			var commentActionsDiv = singleComment.find('.commentActionsDiv').first();
 			var toggle = thisInstance.getSummaryCommentToggleElement(commentContent, thisInstance.commentsExpanded, collapsedHeight);
-			toggle.prependTo(commentActionsDiv);
+			toggle.prependTo(commentActionsDiv.find('.commentActions').first());
 			thisInstance.setCommentExpanded(toggle, thisInstance.commentsExpanded);
 		});
 	},
