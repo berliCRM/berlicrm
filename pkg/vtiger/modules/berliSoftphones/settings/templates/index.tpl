@@ -66,18 +66,28 @@
 			</tbody>
 		</table>
 	</div>
-</div>
-<br>
-<div class="span12 alert">
-    {vtranslate('LBL_PHONE_HINT', $QUALIFIED_MODULE)}<br>
-    {vtranslate('LBL_PHONE_HINT1', $QUALIFIED_MODULE)}<br><br>
-    {vtranslate('LBL_PHONE_INBOUND_URL', $QUALIFIED_MODULE)}<br><br>
-    {vtranslate('LBL_PHONE_HINT2', $QUALIFIED_MODULE)}<br>
-    {vtranslate('LBL_PHONE_HINT3', $QUALIFIED_MODULE)}
-</div>	
-<br>	
-<div class="span8 alert alert-danger">
-    {vtranslate('LBL_PHONE_IMPORTANT', $QUALIFIED_MODULE)}<br>
-    {vtranslate('LBL_PHONE_IMPORTANT1', $QUALIFIED_MODULE)}
+	<div class="softphoneSetupHelp" style="max-width: 1100px; margin: 20px 0; font-size: 14px; line-height: 1.65; color: #444;">
+		<div class="alert" style="padding: 14px 18px; color: #6f541b;">
+			<strong>{vtranslate('LBL_PHONE_IMPORTANT', $QUALIFIED_MODULE)}</strong>
+			<p style="margin: 4px 0 0;">{vtranslate('LBL_PHONE_IMPORTANT1', $QUALIFIED_MODULE)}</p>
+		</div>
+		<div class="well contentsBackground" style="background: #fff; padding: 20px; box-shadow: none;">
+			<h4 class="themeTextColor" style="margin: 0 0 18px; font-size: 16px; line-height: 1.5;">
+				<i class="icon-info-sign" aria-hidden="true"></i>&nbsp;{vtranslate('LBL_PHONE_HINT', $QUALIFIED_MODULE)}
+			</h4>
+			<ol style="margin: 0 0 0 24px;">
+				<li style="padding-left: 6px; margin-bottom: 18px;">
+					<p style="margin: 0 0 10px;">{vtranslate('LBL_PHONE_HINT1', $QUALIFIED_MODULE)}</p>
+					<pre style="margin: 0; padding: 12px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-all;">{vtranslate('LBL_PHONE_INBOUND_URL', $QUALIFIED_MODULE)|escape:'html'}</pre>
+				</li>
+				<li style="padding-left: 6px; margin-bottom: 18px;">
+					<p style="margin: 0;">{vtranslate('LBL_PHONE_HINT2', $QUALIFIED_MODULE)}</p>
+				</li>
+				<li style="padding-left: 6px;">
+					<p style="margin: 0;">{vtranslate('LBL_PHONE_HINT3', $QUALIFIED_MODULE)}</p>
+				</li>
+			</ol>
+		</div>
+	</div>
 </div>
 {/strip}
