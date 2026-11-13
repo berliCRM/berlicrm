@@ -41,20 +41,35 @@ class Settings_MailTracker_List_View extends Settings_Vtiger_Index_View {
         $viewer->assign('MT_DATA',$data);
         $viewer->assign('MT_DETAIL',$detail);
         $viewer->assign('MT_ERROR',$error);
+        $viewer->assign('MT_PDF_LIMIT',Settings_MailTracker_Module_Model::PDF_LIMIT);
+        $viewer->assign('MT_PDF_LIMIT_WARNING',$request->get('exportError')==='pdf-limit');
         $base=Settings_MailTracker_Module_Model::URL.'&'.http_build_query($filters);
         $viewer->assign('MT_PREVIOUS',$base.'&page='.max(1,$data['page']-1));
         $viewer->assign('MT_NEXT',$base.'&page='.($data['page']+1));
         $viewer->assign('MT_BACK',Settings_MailTracker_Module_Model::URL);
+        $export='index.php?module=MailTracker&parent=Settings&action=Export&'.http_build_query($filters);
+        $viewer->assign('MT_EXPORT_CSV',$export.'&format=csv');
+        $viewer->assign('MT_EXPORT_PDF',$export.'&format=pdf');
         $viewer->view('List.tpl',$qualified);
     }
 
     /**
-     * Loads only the handler for the existing CRM email preview.
+     * Loads modal history browsing and the permission-checked CRM email preview.
      *
      * @param Vtiger_Request $request Current request.
      * @return array Script models.
      */
     public function getHeaderScripts(Vtiger_Request $request): array {
         return array_merge(parent::getHeaderScripts($request),$this->checkAndConvertJsScripts(array('modules.Settings.MailTracker.resources.List')));
+    }
+
+    /**
+     * Loads styles scoped to the mail detail modal and shared detail fragment.
+     *
+     * @param Vtiger_Request $request Current request.
+     * @return array Stylesheet models for the page header.
+     */
+    public function getHeaderCss(Vtiger_Request $request): array {
+        return array_merge(parent::getHeaderCss($request), $this->checkAndConvertCssStyles(array('~/layouts/vlayout/modules/Settings/MailTracker/resources/Detail.css')));
     }
 }

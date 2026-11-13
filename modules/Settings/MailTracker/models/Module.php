@@ -9,6 +9,8 @@ class Settings_MailTracker_Module_Model extends Settings_Vtiger_Module_Model {
     var $name = 'MailTracker';
     /** @var int Number of attempts shown per page. */
     const PAGE_SIZE = 50;
+    /** @var int Maximum matching mails permitted in one PDF download. */
+    const PDF_LIMIT = 100;
     /** @var string Administrator list route. */
     const URL = 'index.php?module=MailTracker&parent=Settings&view=List';
 
@@ -183,6 +185,42 @@ class Settings_MailTracker_Module_Model extends Settings_Vtiger_Module_Model {
     }
 
     /**
+     * Selects every matching mail in list order, independent of the current page.
+     * The identifiers are buffered before details are read in batches to avoid offset drift
+     * and per-mail database round trips on large exports.
+     *
+     * @param array $filters Request filters, normalized again at this boundary.
+     * @param int|null $maximum Optional entry limit, checked before detail data is loaded.
+     * @return Generator Complete detail records with export identifiers.
+     * @throws LengthException When the selected set exceeds the requested limit.
+     */
+    public static function exportEntries($filters,$maximum=null) {
+        self::requireAdmin();
+        $db=PearDatabase::getInstance();
+        list($where,$params)=self::where(self::filters($filters));
+        $result=self::query('SELECT m.context_id,m.tracker_id,m.user_id,m.source,m.state FROM ('.self::sourceSql().') m WHERE '.$where.
+            ' ORDER BY m.sent_at DESC,m.context_id DESC,m.tracker_id DESC'.($maximum!==null?' LIMIT '.((int)$maximum+1):''),$params);
+        if ($maximum!==null && $db->num_rows($result)>$maximum) throw new LengthException('Too many mail entries for PDF export');
+        do {
+            $batch=array(); $contextIds=array(); $legacyIds=array();
+            while (count($batch)<100 && ($reference=$db->fetchByAssoc($result,-1,false))) {
+                $batch[]=$reference;
+                if ($reference['context_id']) $contextIds[]=$reference['context_id'];
+                else $legacyIds[]=$reference['tracker_id'];
+            }
+            if (!$batch) break;
+            $details=self::details($contextIds,$legacyIds);
+            foreach ($batch as $reference) {
+                $key=$reference['context_id']?'context:'.$reference['context_id']:'existing:'.$reference['tracker_id'];
+                if (!isset($details[$key])) throw new RuntimeException('Mail history entry disappeared during export');
+                $detail=$details[$key];
+                foreach (array('context_id','tracker_id','user_id','source','state') as $field) $detail[$field]=$reference[$field];
+                yield $detail;
+            }
+        } while (count($batch)===100);
+    }
+
+    /**
      * Converts historical recipient JSON without inventing missing An/CC/BCC assignments.
      *
      * @param string|null $value Historical receiver field.
@@ -198,44 +236,86 @@ class Settings_MailTracker_Module_Model extends Settings_Vtiger_Module_Model {
     }
 
     /**
-     * Reads one attempt and builds only local, fixed-route CRM links.
+     * Reads one attempt and resolves the linked CRM module and local, fixed-route links.
      *
      * @param string $kind Either context or existing.
      * @param int $id Positive row identifier.
-     * @return array Detail data.
+     * @return array Detail data, including the linked record module for its display label.
      */
     public static function detail($kind, $id) {
         self::requireAdmin();
         if (!in_array($kind,array('context','existing'),true) || !ctype_digit((string)$id) || $id<1) throw new InvalidArgumentException('Invalid mail history ID');
+        $id=(int)$id;
+        $rows=self::details($kind==='context'?array($id):array(),$kind==='existing'?array($id):array());
+        if (!isset($rows[$kind.':'.$id])) throw new RuntimeException('Mail history entry not found');
+        return $rows[$kind.':'.$id];
+    }
+
+    /**
+     * Reads bounded detail batches and resolves recipient and CRM module data in bulk.
+     * Called only after administrator authorization, using validated or database-sourced IDs.
+     *
+     * @param array $contextIds Supplemental attempt identifiers.
+     * @param array $legacyIds Historical tracker identifiers.
+     * @return array Complete details keyed by kind and identifier.
+     */
+    private static function details($contextIds,$legacyIds) {
         $db=PearDatabase::getInstance();
-        if ($kind==='context') {
-            $r=self::query('SELECT * FROM berlicrm_mailtracker_context WHERE id=?',array($id));
-            $row=$db->fetchByAssoc($r,-1,false);
-            if (!$row) throw new RuntimeException('Mail history entry not found');
-            $r=self::query('SELECT * FROM berlicrm_mailtracker_recipient WHERE context_id=? ORDER BY id',array($id));
-            $row['recipients']=array();
-            while ($recipient=$db->fetchByAssoc($r,-1,false)) $row['recipients'][]=$recipient;
-            if (in_array($row['state'],array('sending','preparing'),true) && strtotime($row['started_at'] ?: $row['created_at'])<time()-1800) $row['state']='unknown';
-        } else {
-            $r=self::query('SELECT * FROM berlicrm_mailtracker WHERE id=?',array($id));
-            $old=$db->fetchByAssoc($r,-1,false);
-            if (!$old) throw new RuntimeException('Mail history entry not found');
-            $row=array('created_at'=>$old['send_date'],'started_at'=>null,'finished_at'=>null,'subject'=>$old['subject'],'workflow_id'=>null,'task_id'=>null,
-                'workflow_name'=>'','task_name'=>'','record_id'=>$old['crmid'],'email_id'=>null,'group_id'=>'',
-                'sender'=>'','reply_to'=>'','envelope_from'=>'','smtp_reply'=>'','phase'=>'','transaction_id'=>'',
-                'message_id'=>$old['messageid'],'error_text'=>trim($old['smtp_answer'])==='1'?'':$old['smtp_answer'],
-                'state'=>trim($old['smtp_answer'])==='1'?'accepted':(trim($old['smtp_answer'])===''?'unknown':'failed'),
-                'recipients'=>array(),'legacy_receivers'=>self::legacyReceivers($old['receiver']));
+        $rows=array(); $recordIds=array(); $modules=array();
+        if ($contextIds) {
+            $placeholders=implode(',',array_fill(0,count($contextIds),'?'));
+            $r=self::query('SELECT * FROM berlicrm_mailtracker_context WHERE id IN ('.$placeholders.')',$contextIds);
+            while ($row=$db->fetchByAssoc($r,-1,false)) {
+                $row['recipients']=array();
+                $rows['context:'.$row['id']]=$row;
+            }
+            $r=self::query('SELECT * FROM berlicrm_mailtracker_recipient WHERE context_id IN ('.$placeholders.') ORDER BY id',$contextIds);
+            while ($recipient=$db->fetchByAssoc($r,-1,false)) {
+                $key='context:'.$recipient['context_id'];
+                if (isset($rows[$key])) $rows[$key]['recipients'][]=$recipient;
+            }
         }
+        if ($legacyIds) {
+            $r=self::query('SELECT * FROM berlicrm_mailtracker WHERE id IN ('.implode(',',array_fill(0,count($legacyIds),'?')).')',$legacyIds);
+            while ($old=$db->fetchByAssoc($r,-1,false)) {
+                $rows['existing:'.$old['id']]=array('created_at'=>$old['send_date'],'started_at'=>null,'finished_at'=>null,'subject'=>$old['subject'],'workflow_id'=>null,'task_id'=>null,
+                    'workflow_name'=>'','task_name'=>'','record_id'=>$old['crmid'],'email_id'=>null,'group_id'=>'',
+                    'sender'=>'','reply_to'=>'','envelope_from'=>'','smtp_reply'=>'','phase'=>'','transaction_id'=>'',
+                    'message_id'=>$old['messageid'],'error_text'=>trim($old['smtp_answer'])==='1'?'':$old['smtp_answer'],
+                    'state'=>trim($old['smtp_answer'])==='1'?'accepted':(trim($old['smtp_answer'])===''?'unknown':'failed'),
+                    'recipients'=>array(),'legacy_receivers'=>self::legacyReceivers($old['receiver']));
+            }
+        }
+        foreach ($rows as $row) {
+            foreach (array('record_id','email_id') as $field) if (!empty($row[$field])) $recordIds[(int)$row[$field]]=(int)$row[$field];
+        }
+        if ($recordIds) {
+            $r=self::query('SELECT crmid,setype FROM vtiger_crmentity WHERE crmid IN ('.implode(',',array_fill(0,count($recordIds),'?')).') AND deleted=0',array_values($recordIds));
+            while ($record=$db->fetchByAssoc($r,-1,false)) $modules[$record['crmid']]=$record['setype'];
+        }
+        foreach ($rows as $key=>$row) $rows[$key]=self::decorateDetail($row,$modules);
+        return $rows;
+    }
+
+    /**
+     * Applies display state, phase explanations and fixed local routes to shared detail data.
+     *
+     * @param array $row Stored or normalized detail data.
+     * @param array $modules CRM module names keyed by live record identifier.
+     * @return array Detail record used by the GUI and both exports.
+     */
+    private static function decorateDetail($row,$modules) {
+        if (in_array($row['state'],array('sending','preparing'),true) && strtotime($row['started_at'] ?: $row['created_at'])<time()-1800) $row['state']='unknown';
         $row['workflow_url']=$row['workflow_id']?'index.php?module=Workflows&parent=Settings&view=Edit&record='.(int)$row['workflow_id']:'';
         $row['run_url']=$row['group_id'] ? self::URL.'&run='.rawurlencode($row['group_id']) : '';
         $row['task_url']=$row['task_id']?'index.php?module=Workflows&parent=Settings&view=EditTask&type=VTEmailTask&task_id='.(int)$row['task_id'].'&for_workflow='.(int)$row['workflow_id']:'';
         $row['record_url']=''; $row['email_url']='';
+        $row['record_module']=$row['module_name'] ?? '';
         foreach (array('record_id'=>'record_url','email_id'=>'email_url') as $key=>$url) {
             if (empty($row[$key])) continue;
-            $r=self::query('SELECT setype FROM vtiger_crmentity WHERE crmid=? AND deleted=0',array($row[$key]));
-            if ($db->num_rows($r)) {
-                $module=$db->query_result($r,0,'setype');
+            if (isset($modules[$row[$key]])) {
+                $module=$modules[$row[$key]];
+                if ($key==='record_id') $row['record_module']=$module;
                 // Email previews are handled by the existing CRM component, not by rendering stored HTML here.
                 $row[$url]='index.php?module='.rawurlencode($module).'&view=Detail&record='.(int)$row[$key];
             }

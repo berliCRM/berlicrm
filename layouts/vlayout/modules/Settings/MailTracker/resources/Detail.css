@@ -1,0 +1,200 @@
+/* Mail history details and status reference; other CRM views keep their styles. */
+.blockUI.blockMsg.mt-detail-frame {
+    border: 1px solid #dce3ec !important;
+    border-radius: 12px !important;
+    box-shadow: 0 24px 80px rgba(15, 23, 42, .24);
+}
+#mailTrackerDetailModal { color: #253245; background: #fff; }
+#mailTrackerDetailModal .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px 24px;
+    border-bottom: 1px solid #e4e9f0;
+    background: #fff;
+}
+#mailTrackerDetailModal .mt-modal-heading,
+#mailTrackerDetailModal .mt-modal-actions { display: flex; align-items: center; gap: 14px; }
+#mailTrackerDetailModal .mt-modal-heading { min-width: 0; }
+#mailTrackerDetailModal .mt-modal-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    color: #2d6095;
+    background: #edf4fb;
+}
+#mailTrackerDetailModal .mt-modal-kicker { margin: 0 0 3px; font-size: 12px; line-height: 16px; color: #68788d; }
+#mailTrackerDetailModal .mt-detail-title { margin: 0; font-size: 20px; line-height: 25px; font-weight: 600; }
+#mailTrackerDetailModal .mt-detail-position {
+    padding: 5px 11px;
+    border: 1px solid #e3e8ef;
+    border-radius: 16px;
+    color: #5b6b80;
+    background: #f7f9fc;
+    font-size: 12px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+#mailTrackerDetailModal .close {
+    float: none;
+    margin: 0;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    color: #65748a;
+    background: #f1f4f8;
+    font-size: 23px;
+    font-weight: normal;
+    line-height: 30px;
+    opacity: 1;
+    text-shadow: none;
+}
+#mailTrackerDetailModal .close:hover { color: #253245; background: #e6ebf2; }
+#mailTrackerDetailModal .modal-body { padding: 24px; background: #f6f8fb; }
+#mailTrackerDetailModal .modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 24px;
+    border-top: 1px solid #e4e9f0;
+    background: #fff;
+    box-shadow: none;
+}
+#mailTrackerDetailModal .modal-footer:before,
+#mailTrackerDetailModal .modal-footer:after { display: none; }
+#mailTrackerDetailModal .mt-detail-navigation { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#mailTrackerDetailModal .btn {
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid #d5dde8;
+    border-radius: 7px;
+    background: #fff;
+    color: #3b4d65;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 500;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+    text-shadow: none;
+}
+#mailTrackerDetailModal .btn:hover { background: #f0f4f9; border-color: #b8c7d9; }
+#mailTrackerDetailModal .btn.btn-primary { background: #315f91; border-color: #315f91; color: #fff; }
+#mailTrackerDetailModal .btn.btn-primary:hover { background: #254c77; border-color: #254c77; }
+#mailTrackerDetailModal .btn[disabled] { opacity: 1; color: #99a6b7; border-color: #e3e8ef; background: #f5f7fa; box-shadow: none; }
+#mailTrackerDetailModal button:focus-visible,
+.mt-detail-content a:focus-visible,
+.mt-detail-content summary:focus-visible { outline: 2px solid #527fb4; outline-offset: 3px; }
+.mt-detail-content { color: #253245; line-height: 1.5; }
+.mt-detail-content .mt-detail-summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+.mt-detail-content .mt-subject { min-width: 0; }
+.mt-detail-content .mt-eyebrow { margin: 0 0 4px; font-size: 12px; color: #738196; }
+.mt-detail-content h4 { margin: 0; font-size: 21px; line-height: 1.4; font-weight: 600; overflow-wrap: anywhere; }
+.mt-detail-content .mt-status { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; max-width: 320px; padding: 6px 11px; border-radius: 20px; background: #eaf1f9; color: #315f91; font-size: 12px; font-weight: 600; }
+.mt-detail-content .mt-status:before { content: ''; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
+.mt-detail-content .mt-state-accepted { color: #21694e; background: #e7f4ed; }
+.mt-detail-content .mt-state-partial { color: #856019; background: #fff1d2; }
+.mt-detail-content .mt-state-failed { color: #a33d3d; background: #fbeaea; }
+.mt-detail-content .mt-state-unknown { color: #5c687b; background: #e9edf3; }
+.mt-detail-content .mt-result-notice { margin: 0 0 18px; padding: 11px 15px; border-radius: 8px; font-size: 12px; line-height: 1.6; text-shadow: none; }
+.mt-detail-content .alert-warning { color: #7b5a1d; border-color: #efdfb5; background: #fffaf0; }
+.mt-detail-content .alert-error { color: #9c3737; border-color: #edcece; background: #fff3f3; }
+.mt-detail-content .mt-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 18px; }
+.mt-detail-content .mt-info-card { min-width: 0; padding: 19px 20px; border: 1px solid #e1e7ef; border-radius: 9px; background: #fff; }
+.mt-detail-content h5 { margin: 0 0 15px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.mt-detail-content .mt-meta-list { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 11px 16px; margin: 0; }
+.mt-detail-content .mt-meta-list dt { margin: 0; color: #728096; font-size: 12px; line-height: 22px; font-weight: 400; }
+.mt-detail-content .mt-meta-list dd { margin: 0; min-width: 0; font-size: 13px; line-height: 22px; overflow-wrap: anywhere; }
+.mt-detail-content a { color: #315f91; }
+.mt-detail-content a:hover { color: #234b78; }
+#mailTrackerDetailModal .mt-email { padding: 2px 8px; font-size: 12px; line-height: 20px; }
+.mt-detail-content .mt-email span { color: #7a8799; margin-left: 4px; }
+.mt-detail-content .mt-record-module { color: #728096; margin-left: 5px; font-size: 12px; }
+.mt-detail-content .mt-run-link { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid #edf0f5; font-size: 12px; }
+.mt-detail-content .mt-recipients-card { margin-bottom: 18px; }
+.mt-detail-content .mt-section-note { margin: -4px 0 16px; color: #728096; font-size: 12px; line-height: 1.65; }
+.mt-detail-content .mt-legacy-addresses { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.mt-detail-content .mt-recipient-table-wrap { overflow-x: auto; }
+.mt-detail-content .mt-recipient-table { margin: 0; width: 100%; }
+.mt-detail-content .mt-recipient-table th { padding: 9px 12px; color: #728096; background: #f6f8fb; border: 0; font-size: 11px; font-weight: 500; text-align: left; }
+.mt-detail-content .mt-recipient-table td { padding: 13px 12px; border: 0; border-bottom: 1px solid #edf0f5; vertical-align: top; font-size: 12px; }
+.mt-detail-content .mt-recipient-table tr:last-child td { border-bottom: 0; }
+.mt-detail-content .mt-recipient-address { overflow-wrap: anywhere; }
+.mt-detail-content .mt-role { display: inline-block; padding: 2px 7px; border: 1px solid #e1e7ef; border-radius: 5px; color: #63748a; background: #f7f9fc; font-size: 11px; }
+.mt-detail-content .mt-recipient-result { color: #64748b; }
+.mt-detail-content .mt-recipient-accepted { color: #21694e; }
+.mt-detail-content .mt-recipient-rejected,
+.mt-detail-content .mt-recipient-invalid { color: #a33d3d; }
+.mt-detail-content .mt-recipient-technical { margin-top: 7px; }
+.mt-detail-content summary { cursor: pointer; }
+.mt-detail-content .mt-recipient-technical summary { color: #748297; font-size: 11px; }
+.mt-detail-content .mt-technical-panel { border: 1px solid #e1e7ef; border-radius: 9px; background: #fff; }
+.mt-detail-content .mt-technical-panel > summary { padding: 16px 20px; color: #56677f; font-size: 13px; font-weight: 500; }
+.mt-detail-content .mt-technical-panel[open] > summary { border-bottom: 1px solid #e9edf3; }
+.mt-detail-content .mt-technical-body { padding: 18px 20px; }
+.mt-detail-content pre { margin: 12px 0 0; padding: 12px 14px; border: 1px solid #e6ebf2; border-radius: 6px; background: #f6f8fb; color: #52627a; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+#mailTrackerDetailModal .mt-detail-loading { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 220px; color: #728096; font-size: 13px; }
+#mailTrackerDetailModal .mt-detail-loading:before { content: ''; width: 18px; height: 18px; border: 2px solid #dce5f0; border-top-color: #527fb4; border-radius: 50%; animation: mt-detail-spin .8s linear infinite; }
+@keyframes mt-detail-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #mailTrackerDetailModal .mt-detail-loading:before { animation: none; } }
+@media (max-width: 900px) {
+    .mt-detail-content .mt-detail-grid { grid-template-columns: minmax(0, 1fr); }
+    .mt-detail-content .mt-detail-summary { flex-direction: column; gap: 12px; }
+}
+@media (max-width: 600px) {
+    #mailTrackerDetailModal .modal-header,
+    #mailTrackerDetailModal .modal-footer { padding: 13px 14px; gap: 10px; }
+    #mailTrackerDetailModal .modal-body { padding: 14px; }
+    #mailTrackerDetailModal .mt-modal-icon { display: none; }
+    #mailTrackerDetailModal .mt-modal-actions { gap: 8px; }
+    #mailTrackerDetailModal .mt-modal-kicker { max-width: 170px; font-size: 11px; }
+    #mailTrackerDetailModal .modal-footer { flex-wrap: wrap; }
+    #mailTrackerDetailModal .mt-detail-navigation { margin-left: auto; }
+    #mailTrackerDetailModal .btn { padding: 7px 10px; font-size: 12px; }
+    .mt-detail-content .mt-info-card { padding: 16px; }
+    .mt-detail-content .mt-meta-list { grid-template-columns: 110px minmax(0, 1fr); gap: 10px; }
+    .mt-detail-content h4 { font-size: 18px; }
+}
+
+/* Readable status reference below the mail history list. */
+#mailTrackerStatusHelp { margin: 16px 0 24px; padding: 24px; border: 1px solid #e1e7ef; border-radius: 10px; background: #f6f8fb; color: #253245; }
+#mailTrackerStatusHelp .mt-help-heading { margin-bottom: 20px; }
+#mailTrackerStatusHelp .mt-help-heading h3 { margin: 0 0 7px; font-size: 18px; line-height: 26px; font-weight: 600; }
+#mailTrackerStatusHelp .mt-help-heading p { max-width: 1000px; margin: 0; color: #68788d; font-size: 13px; line-height: 1.65; }
+#mailTrackerStatusHelp .mt-help-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+#mailTrackerStatusHelp .mt-help-card { min-width: 0; overflow: hidden; border: 1px solid #e1e7ef; border-radius: 8px; background: #fff; }
+#mailTrackerStatusHelp .mt-help-card-header { padding: 17px 20px; border-bottom: 1px solid #e7ecf3; background: #fafbfd; }
+#mailTrackerStatusHelp .mt-help-card-header h4 { margin: 0; color: #334b69; font-size: 16px; line-height: 24px; font-weight: 600; }
+#mailTrackerStatusHelp .mt-help-entries { margin: 0; }
+#mailTrackerStatusHelp .mt-help-entry { padding: 15px 20px; border-bottom: 1px solid #edf0f5; }
+#mailTrackerStatusHelp .mt-help-entry:last-child { border-bottom: 0; }
+#mailTrackerStatusHelp .mt-help-entry dt { display: flex; align-items: baseline; gap: 9px; margin: 0 0 6px; color: #34465f; font-size: 13px; line-height: 20px; font-weight: 600; }
+#mailTrackerStatusHelp .mt-help-entry dd { margin: 0 0 0 16px; color: #68788d; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
+#mailTrackerSettings .mt-list-status { display: inline-flex; align-items: center; gap: 8px; line-height: 20px; }
+#mailTrackerSettings .mt-legend-dot { position: relative; top: -1px; width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: #527fb4; }
+#mailTrackerSettings .mt-legend-accepted { background: #2e7d5c; }
+#mailTrackerSettings .mt-legend-partial { background: #bf912e; }
+#mailTrackerSettings .mt-legend-failed,
+#mailTrackerSettings .mt-legend-invalid,
+#mailTrackerSettings .mt-legend-rejected { background: #b64c4c; }
+#mailTrackerSettings .mt-legend-unknown,
+#mailTrackerSettings .mt-legend-pending,
+#mailTrackerSettings .mt-legend-duplicate { background: #8b99ab; }
+@media (max-width: 900px) { #mailTrackerStatusHelp .mt-help-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+    #mailTrackerStatusHelp { padding: 16px; }
+    #mailTrackerStatusHelp .mt-help-card-header,
+    #mailTrackerStatusHelp .mt-help-entry { padding: 14px 16px; }
+}
+#mailTrackerSettings .mt-export-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 16px;
+}
