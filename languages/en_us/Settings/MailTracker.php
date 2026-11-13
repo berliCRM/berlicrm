@@ -73,6 +73,7 @@ $languageStrings = array(
     'LBL_MT_PHASE_data'=>'Message transfer',
     'LBL_MT_TRANSACTION'=>'Server queue ID', 'LBL_MT_RUN'=>'Workflow execution',
     'LBL_MT_DATE_FROM'=>'From date', 'LBL_MT_DATE_TO'=>'To date',
+    'LBL_MT_INVALID_DATE'=>'Invalid date. Please use the format %s and enter a valid calendar date.',
     'LBL_MT_RECIPIENT_SEARCH'=>'Recipient address (To, CC or BCC)', 'LBL_MT_USER'=>'CRM user ID',
     'LBL_MT_ALL'=>'All', 'LBL_MT_YES'=>'Yes', 'LBL_MT_NO'=>'No',
     'LBL_MT_FILTER'=>'Filter', 'LBL_MT_RESET'=>'Reset', 'LBL_MT_BACK'=>'Back to list',

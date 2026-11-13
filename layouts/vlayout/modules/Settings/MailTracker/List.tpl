@@ -2,32 +2,32 @@
 <div class="container-fluid" id="mailTrackerSettings" style="padding-bottom:32px">
     <h3>{vtranslate('LBL_MAIL_TRACKER',$QUALIFIED_MODULE)}</h3>
     <p class="alert alert-info">{vtranslate('LBL_MT_NOTICE',$QUALIFIED_MODULE)}</p>
-    {if $MT_ERROR}<p class="alert alert-error">{$MT_ERROR|escape:'html'}</p>{/if}
+    {if $MT_ERROR && !$MT_DATE_ERRORS}<p class="alert alert-error">{$MT_ERROR|escape:'html'}</p>{/if}
     {if $MT_DETAIL}
         <p><a class="btn" href="{$MT_BACK|escape:'html'}">{vtranslate('LBL_MT_BACK',$QUALIFIED_MODULE)}</a></p>
         {include file="modules/Settings/MailTracker/Detail.tpl"}
     {else}
-        <form method="get" action="index.php" class="well">
+        <form method="get" action="index.php" class="well mt-filter-form" data-date-error="{$MT_DATE_ERROR_MESSAGE|escape:'html'}">
             <input type="hidden" name="module" value="MailTracker"><input type="hidden" name="parent" value="Settings"><input type="hidden" name="view" value="List">
             <input type="hidden" name="run" value="{$MT_FILTERS.run|escape:'html'}">
-            <div class="row-fluid">
-                <label class="span3">{vtranslate('LBL_MT_STATUS',$QUALIFIED_MODULE)}<br><select name="status" class="span12">
+            <input type="hidden" name="dates" value="user">
+            <p class="alert alert-error mt-date-validation-message{if !$MT_DATE_ERRORS} hide{/if}" role="alert">{$MT_DATE_ERROR_MESSAGE|escape:'html'}</p>
+            <div class="mt-filter-grid">
+                <label class="mt-filter-field" for="mailTrackerStatus"><span class="mt-filter-label">{vtranslate('LBL_MT_STATUS',$QUALIFIED_MODULE)}</span><select name="status" id="mailTrackerStatus">
                     <option value="">{vtranslate('LBL_MT_ALL',$QUALIFIED_MODULE)}</option>
                     {foreach array('waiting','preparing','sending','accepted','failed','partial','unknown') as $S}<option value="{$S|escape:'html'}" {if $MT_FILTERS.status == $S}selected{/if}>{vtranslate('LBL_MT_STATE_'|cat:$S,$QUALIFIED_MODULE)}</option>{/foreach}
                 </select></label>
-                <label class="span3">{vtranslate('LBL_MT_SOURCE',$QUALIFIED_MODULE)}<br><select name="source" class="span12">
+                <label class="mt-filter-field" for="mailTrackerSource"><span class="mt-filter-label">{vtranslate('LBL_MT_SOURCE',$QUALIFIED_MODULE)}</span><select name="source" id="mailTrackerSource">
                     <option value="">{vtranslate('LBL_MT_ALL',$QUALIFIED_MODULE)}</option>
                     <option value="workflow" {if $MT_FILTERS.source == 'workflow'}selected{/if}>{vtranslate('LBL_MT_WORKFLOW',$QUALIFIED_MODULE)}</option>
                     <option value="existing" {if $MT_FILTERS.source == 'existing'}selected{/if}>{vtranslate('LBL_MT_EXISTING',$QUALIFIED_MODULE)}</option>
                 </select></label>
-                <label class="span3">{vtranslate('LBL_MT_DATE_FROM',$QUALIFIED_MODULE)}<br><input type="date" name="from" value="{$MT_FILTERS.from|escape:'html'}" class="span12"></label>
-                <label class="span3">{vtranslate('LBL_MT_DATE_TO',$QUALIFIED_MODULE)}<br><input type="date" name="to" value="{$MT_FILTERS.to|escape:'html'}" class="span12"></label>
-            </div>
-            <div class="row-fluid">
-                <label class="span3">{vtranslate('LBL_MT_RECIPIENT_SEARCH',$QUALIFIED_MODULE)}<br><input type="text" name="recipient" maxlength="255" value="{$MT_FILTERS.recipient|escape:'html'}" class="span12"></label>
-                <label class="span3">{vtranslate('LBL_MT_SUBJECT',$QUALIFIED_MODULE)}<br><input type="text" name="subject" maxlength="255" value="{$MT_FILTERS.subject|escape:'html'}" class="span12"></label>
-                <label class="span3">{vtranslate('LBL_MT_WORKFLOW',$QUALIFIED_MODULE)}<br><input type="text" name="workflow" maxlength="255" value="{$MT_FILTERS.workflow|escape:'html'}" class="span12"></label>
-                <label class="span3">{vtranslate('LBL_MT_USER',$QUALIFIED_MODULE)}<br><input type="number" name="user" min="1" value="{$MT_FILTERS.user|escape:'html'}" class="span12"></label>
+                <label class="mt-filter-field" for="mailTrackerDateFrom"><span class="mt-filter-label">{vtranslate('LBL_MT_DATE_FROM',$QUALIFIED_MODULE)}</span><span class="input-append date mt-filter-date"><input type="text" id="mailTrackerDateFrom" name="from" value="{$MT_DATE_VALUES.from|escape:'html'}" class="dateField" data-date-format="{$MT_DATE_FORMAT|escape:'html'}" placeholder="{$MT_DATE_FORMAT|escape:'html'}" autocomplete="off" maxlength="10" aria-invalid="{if isset($MT_DATE_ERRORS.from)}true{else}false{/if}"><span class="add-on"><i class="icon-calendar" aria-hidden="true"></i></span></span></label>
+                <label class="mt-filter-field" for="mailTrackerDateTo"><span class="mt-filter-label">{vtranslate('LBL_MT_DATE_TO',$QUALIFIED_MODULE)}</span><span class="input-append date mt-filter-date"><input type="text" id="mailTrackerDateTo" name="to" value="{$MT_DATE_VALUES.to|escape:'html'}" class="dateField" data-date-format="{$MT_DATE_FORMAT|escape:'html'}" placeholder="{$MT_DATE_FORMAT|escape:'html'}" autocomplete="off" maxlength="10" aria-invalid="{if isset($MT_DATE_ERRORS.to)}true{else}false{/if}"><span class="add-on"><i class="icon-calendar" aria-hidden="true"></i></span></span></label>
+                <label class="mt-filter-field" for="mailTrackerRecipient"><span class="mt-filter-label">{vtranslate('LBL_MT_RECIPIENT_SEARCH',$QUALIFIED_MODULE)}</span><input type="text" id="mailTrackerRecipient" name="recipient" maxlength="255" value="{$MT_FILTERS.recipient|escape:'html'}"></label>
+                <label class="mt-filter-field" for="mailTrackerSubject"><span class="mt-filter-label">{vtranslate('LBL_MT_SUBJECT',$QUALIFIED_MODULE)}</span><input type="text" id="mailTrackerSubject" name="subject" maxlength="255" value="{$MT_FILTERS.subject|escape:'html'}"></label>
+                <label class="mt-filter-field" for="mailTrackerWorkflow"><span class="mt-filter-label">{vtranslate('LBL_MT_WORKFLOW',$QUALIFIED_MODULE)}</span><input type="text" id="mailTrackerWorkflow" name="workflow" maxlength="255" value="{$MT_FILTERS.workflow|escape:'html'}"></label>
+                <label class="mt-filter-field" for="mailTrackerUser"><span class="mt-filter-label">{vtranslate('LBL_MT_USER',$QUALIFIED_MODULE)}</span><input type="number" id="mailTrackerUser" name="user" min="1" value="{$MT_FILTERS.user|escape:'html'}"></label>
             </div>
             <button class="btn btn-primary" type="submit">{vtranslate('LBL_MT_FILTER',$QUALIFIED_MODULE)}</button>
             <a class="btn" style="margin-left:8px" href="{$MT_BACK|escape:'html'}">{vtranslate('LBL_MT_RESET',$QUALIFIED_MODULE)}</a>

@@ -11,6 +11,8 @@ class Settings_MailTracker_Module_Model extends Settings_Vtiger_Module_Model {
     const PAGE_SIZE = 50;
     /** @var int Maximum matching mails permitted in one PDF download. */
     const PDF_LIMIT = 100;
+    /** @var array CRM user date formats mapped to PHP's strict date parser. */
+    const DATE_FORMATS = array('dd-mm-yyyy'=>'d-m-Y','mm-dd-yyyy'=>'m-d-Y','yyyy-mm-dd'=>'Y-m-d');
     /** @var string Administrator list route. */
     const URL = 'index.php?module=MailTracker&parent=Settings&view=List';
 
@@ -75,9 +77,10 @@ class Settings_MailTracker_Module_Model extends Settings_Vtiger_Module_Model {
      * Validates and bounds list filters; SQL identifiers and sort order are never supplied by users.
      *
      * @param array $input Request filter values.
+     * @param string|null $dateFormat CRM user format for form input; null for canonical URLs.
      * @return array Normalized filters.
      */
-    public static function filters($input) {
+    public static function filters($input,$dateFormat=null) {
         $result = array('status'=>'','source'=>'','from'=>'','to'=>'','recipient'=>'','subject'=>'','workflow'=>'','user'=>'','run'=>'');
         foreach ($result as $key=>$unused) {
             $value = $input[$key] ?? '';
@@ -85,15 +88,59 @@ class Settings_MailTracker_Module_Model extends Settings_Vtiger_Module_Model {
         }
         if (!in_array($result['status'],array('waiting','preparing','sending','accepted','failed','partial','unknown'),true)) $result['status']='';
         if (!in_array($result['source'],array('workflow','existing'),true)) $result['source']='';
+        $format=self::DATE_FORMATS[$dateFormat] ?? 'Y-m-d';
         foreach (array('from','to') as $key) {
-            try { $date = DateTime::createFromFormat('!Y-m-d',$result[$key]); }
+            try { $date = DateTime::createFromFormat('!'.$format,$result[$key]); }
             catch (ValueError $invalidDate) { $date=false; }
-            if (!$date || $date->format('Y-m-d') !== $result[$key]) $result[$key]='';
+            $result[$key]=$date && $date->format($format)===$result[$key]?$date->format('Y-m-d'):'';
         }
         foreach (array('recipient','subject','workflow') as $key) $result[$key] = substr($result[$key],0,255);
         if (!ctype_digit($result['user'])) $result['user']='';
         if (!preg_match('/^[a-f0-9]{32}$/',$result['run'])) $result['run']='';
         return $result;
+    }
+
+    /**
+     * Reads the current user's configured CRM date format for the shared CRM calendar.
+     *
+     * @return string Supported CRM date format, with the CRM's default as fallback.
+     */
+    public static function userDateFormat() {
+        $format=Users_Record_Model::getCurrentUserModel()->get('date_format');
+        return isset(self::DATE_FORMATS[$format])?$format:'dd-mm-yyyy';
+    }
+
+    /**
+     * Converts canonical filter dates for display without changing navigation/export values.
+     *
+     * @param array $filters Normalized filter values.
+     * @param string $dateFormat Current user's CRM date format.
+     * @return array Display values for the two date inputs.
+     */
+    public static function displayDates($filters,$dateFormat) {
+        $values=array(); $format=self::DATE_FORMATS[$dateFormat] ?? 'd-m-Y';
+        foreach (array('from','to') as $key) {
+            $date=$filters[$key]!==''?DateTime::createFromFormat('!Y-m-d',$filters[$key]):false;
+            $values[$key]=$date?$date->format($format):'';
+        }
+        return $values;
+    }
+
+    /**
+     * Identifies nonempty date input rejected during normalization, so filters cannot widen silently.
+     *
+     * @param array $input Original request filters.
+     * @param array $filters Normalized filters.
+     * @return array Invalid date field names mapped to true.
+     */
+    public static function invalidDateFilters($input,$filters) {
+        $errors=array();
+        foreach (array('from','to') as $key) {
+            $value=$input[$key] ?? '';
+            if ($value===null || (is_scalar($value) && trim((string)$value)==='')) continue;
+            if ($filters[$key]==='') $errors[$key]=true;
+        }
+        return $errors;
     }
 
     /**

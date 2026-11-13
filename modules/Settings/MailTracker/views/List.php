@@ -17,6 +17,8 @@ class Settings_MailTracker_List_View extends Settings_Vtiger_Index_View {
 
     /**
      * Renders escaped metadata after enforcing admin access, including direct detail requests.
+     * Parses submitted dates in the user's format while retaining ISO dates in list/export URLs.
+     * Rejected dates remain visible for correction and prevent loading an unfiltered result set.
      *
      * @param Vtiger_Request $request Current request.
      * @return void
@@ -30,14 +32,28 @@ class Settings_MailTracker_List_View extends Settings_Vtiger_Index_View {
         $error=''; $detail=null; $data=array('rows'=>array(),'total'=>0,'page'=>1,'pages'=>1,'first'=>0,'last'=>0);
         $input=array();
         foreach (array('status','source','from','to','recipient','subject','workflow','user','run') as $key) $input[$key]=$request->get($key);
-        $filters=Settings_MailTracker_Module_Model::filters($input);
+        $dateFormat=Settings_MailTracker_Module_Model::userDateFormat();
+        $filters=Settings_MailTracker_Module_Model::filters($input,$request->get('dates')==='user'?$dateFormat:null);
+        $dateErrors=Settings_MailTracker_Module_Model::invalidDateFilters($input,$filters);
+        $dateValues=Settings_MailTracker_Module_Model::displayDates($filters,$dateFormat);
+        $dateMessage=sprintf(vtranslate('LBL_MT_INVALID_DATE',$qualified),$dateFormat);
+        if ($dateErrors) {
+            $error=$dateMessage;
+            foreach ($dateErrors as $key=>$unused) $dateValues[$key]=is_scalar($input[$key])?substr(trim((string)$input[$key]),0,80):'';
+        }
         try {
-            if ($request->get('mode')==='detail') $detail=Settings_MailTracker_Module_Model::detail($request->get('kind'),$request->get('id'));
-            else $data=Settings_MailTracker_Module_Model::page($filters,(int)$request->get('page'));
+            if (!$error) {
+                if ($request->get('mode')==='detail') $detail=Settings_MailTracker_Module_Model::detail($request->get('kind'),$request->get('id'));
+                else $data=Settings_MailTracker_Module_Model::page($filters,(int)$request->get('page'));
+            }
         } catch (Throwable $exception) {
             $error=vtranslate('LBL_MT_UNAVAILABLE',$qualified);
         }
         $viewer->assign('MT_FILTERS',$filters);
+        $viewer->assign('MT_DATE_FORMAT',$dateFormat);
+        $viewer->assign('MT_DATE_VALUES',$dateValues);
+        $viewer->assign('MT_DATE_ERRORS',$dateErrors);
+        $viewer->assign('MT_DATE_ERROR_MESSAGE',$dateMessage);
         $viewer->assign('MT_DATA',$data);
         $viewer->assign('MT_DETAIL',$detail);
         $viewer->assign('MT_ERROR',$error);

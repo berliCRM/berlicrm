@@ -1,6 +1,41 @@
 /** Administrator mail history: browse filtered rows in a modal and retain CRM email previews. */
 jQuery(function () {
     var container = jQuery('#mailTrackerSettings');
+    app.registerEventForDatePickerFields(container);
+    var filterForm = container.find('.mt-filter-form');
+    var dateFields = filterForm.find('.dateField');
+
+    /** Validate complete calendar dates in the user's CRM format, including leap days. */
+    function validateDates(showMessage) {
+        var invalid = null;
+        dateFields.each(function () {
+            var field = jQuery(this);
+            var value = jQuery.trim(field.val());
+            var valid = true;
+            if (value !== '') {
+                try {
+                    var format = app.convertTojQueryDatePickerFormat(field.attr('data-date-format'));
+                    var parsed = jQuery.datepicker.parseDate(format, value);
+                    valid = jQuery.datepicker.formatDate(format, parsed) === value;
+                } catch (error) { valid = false; }
+            }
+            this.setCustomValidity(valid ? '' : filterForm.attr('data-date-error'));
+            field.attr('aria-invalid', valid ? 'false' : 'true');
+            if (!valid && !invalid) invalid = this;
+        });
+        if (showMessage) filterForm.find('.mt-date-validation-message').toggleClass('hide', !invalid);
+        return invalid;
+    }
+
+    dateFields.on('input.mailTrackerDate change.mailTrackerDate blur.mailTrackerDate', function () { validateDates(true); });
+    filterForm.on('submit.mailTrackerDate', function (event) {
+        var invalid = validateDates(true);
+        if (!invalid) return;
+        event.preventDefault();
+        invalid.focus();
+        if (invalid.reportValidity) invalid.reportValidity();
+    });
+    validateDates(false);
     var links = jQuery();
     var modal = null;
     var currentIndex = 0;

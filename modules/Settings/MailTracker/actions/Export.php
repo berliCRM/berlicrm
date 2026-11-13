@@ -40,6 +40,9 @@ class Settings_MailTracker_Export_Action extends Vtiger_Action_Controller {
         $input=array();
         foreach (array('status','source','from','to','recipient','subject','workflow','user','run') as $key) $input[$key]=$request->get($key);
         $filters=Settings_MailTracker_Module_Model::filters($input);
+        if (Settings_MailTracker_Module_Model::invalidDateFilters($input,$filters)) {
+            throw new AppException(sprintf(vtranslate('LBL_MT_INVALID_DATE','Settings:MailTracker'),'yyyy-mm-dd'));
+        }
         if (session_status()===PHP_SESSION_ACTIVE) session_write_close();
         set_time_limit(0);
         $path=false; $stream=null;
