@@ -147,19 +147,21 @@ class Settings_Vtiger_MenuItem_Model extends Vtiger_Base_Model {
 	}
 
 	/**
-     * Function which will update the pin status 
-     * @param <Boolean> $pinned - true to enable , false to disable
+     * Persist the pin status and update this model only after a successful write.
+     *
+     * @param bool $pinned True to pin the menu item, false to unpin it.
+     * @return void
+     * @throws RuntimeException If the database update fails.
      */
     private function updatePinStatus($pinned=false){
         $db = PearDatabase::getInstance();
         
-        $pinnedStaus = 0;
-        if($pinned) {
-            $pinnedStaus = 1;
+        $pinStatus = $pinned ? 1 : 0;
+        $query = 'UPDATE '.self::$itemsTable.' SET pinned=? WHERE '.self::$itemId.'=?';
+        if (!$db->pquery($query, array($pinStatus, $this->getId()))) {
+            throw new RuntimeException('Failed to save settings shortcut');
         }
-        
-        $query = 'UPDATE '.self::$itemsTable.' SET pinned='.$pinnedStaus.' WHERE '.self::$itemId.'='.$this->getId();
-        $db->pquery($query,array());
+        $this->set('pinned', $pinStatus);
     }
     
     /**

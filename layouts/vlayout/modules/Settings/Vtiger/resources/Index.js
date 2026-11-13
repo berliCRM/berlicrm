@@ -22,120 +22,71 @@ jQuery.Class("Settings_Vtiger_Index_Js",{
 	}
 },{
 
+	/** Bind shortcut-card removal without navigating to the card's destination. */
 	registerDeleteShortCutEvent : function(shortCutBlock) {
 		var thisInstance = this;
-		if(typeof shortCutBlock == 'undefined') {
-			var shortCutBlock = jQuery('div#settingsShortCutsContainer')
-		}
-		shortCutBlock.on('click','.unpin',function(e) {
-			var actionEle = jQuery(e.currentTarget);
-			var closestBlock = actionEle.closest('.moduleBlock');
-			var fieldId = actionEle.data('id');
-			var shortcutBlockActionUrl = closestBlock.data('actionurl');
-			var actionUrl = shortcutBlockActionUrl+'&pin=false';
-			var progressIndicatorElement = jQuery.progressIndicator({
-				'blockInfo' : {
-				'enabled' : true
-				}
-			});
-			AppConnector.request(actionUrl).then(function(data) {
-				if(data.result.SUCCESS == 'OK') {
-					closestBlock.remove();
-					thisInstance.registerSettingShortCutAlignmentEvent();
-					var menuItemId = '#'+fieldId+'_menuItem';
-					var shortCutActionEle = jQuery(menuItemId);
-					var imagePath = shortCutActionEle.data('pinimageurl');
-					shortCutActionEle.attr('src',imagePath).data('action','pin');
-					progressIndicatorElement.progressIndicator({
-						'mode' : 'hide'
-					});
-					var params = {
-						title : app.vtranslate('JS_MESSAGE'),
-						text: app.vtranslate('JS_SUCCESSFULLY_UNPINNED'),
-						animation: 'show',
-						type: 'info'
-					};
-                                        thisInstance.registerReAlign();
-					Vtiger_Helper_Js.showPnotify(params);
-				}
-			});
+		shortCutBlock = shortCutBlock || jQuery('#settingsShortCutsContainer');
+		shortCutBlock.off('click.settingsShortcut', '.unpin').on('click.settingsShortcut', '.unpin', function(e) {
+			e.preventDefault();
 			e.stopPropagation();
+			var button = jQuery(e.currentTarget);
+			thisInstance.updateShortcut(button.data('id'), button.closest('.moduleBlock').data('actionurl'), false);
 		});
 	},
 
+	/** Bind sidebar pins on every settings page; repeated registration remains safe. */
 	registerPinUnpinShortCutEvent : function() {
 		var thisInstance = this;
-		var widgets = jQuery('div.widgetContainer');
-		widgets.on('click','.pinUnpinShortCut',function(e){
-			var shortCutActionEle = jQuery(e.currentTarget);
-			var url = shortCutActionEle.closest('.menuItem').data('actionurl');
-			var shortCutElementActionStatus = shortCutActionEle.data('action');
-			if(shortCutElementActionStatus == 'pin'){
-				var actionUrl = url+'&pin=true';
-			} else {
-				actionUrl = url+'&pin=false';
-			}
-			var progressIndicatorElement = jQuery.progressIndicator({
-				'blockInfo' : {
-				'enabled' : true
-				}
+		jQuery('#settingsQuickWidgetContainer').off('click.settingsShortcut', '.pinUnpinShortCut')
+			.on('click.settingsShortcut', '.pinUnpinShortCut', function(e) {
+				e.preventDefault();
+				e.stopPropagation();
+				var icon = jQuery(e.currentTarget);
+				thisInstance.updateShortcut(icon.data('id'), icon.closest('.menuItem').data('actionurl'), icon.data('action') === 'pin');
 			});
-			AppConnector.request(actionUrl).then(function(data) {
-				if(data.result.SUCCESS == 'OK') {
-					if(shortCutElementActionStatus == 'pin'){
-						var imagePath = shortCutActionEle.data('unpinimageurl');
-						var unpinTitle = shortCutActionEle.data('unpintitle');
-						shortCutActionEle.attr('src',imagePath).data('action','unpin').attr('title',unpinTitle);
-						var params = {
-							'fieldid' : shortCutActionEle.data('id'),
-							'mode'  : 'getSettingsShortCutBlock',
-							'module'  : 'Vtiger',
-							'parent' : 'Settings',
-							'view' : 'IndexAjax'
-						}
-						AppConnector.request(params).then(function(data){
-//							var shortCutsMainContainer = jQuery('#settingsShortCutsContainer');
-                                                        var shortCutsMainContainer = jQuery('#settingsShortCutsContainer');
-                                                        var existingDivBlock=jQuery('#settingsShortCutsContainer div.row-fluid:last');
-                                                        var count=jQuery('#settingsShortCutsContainer div.row-fluid:last').children("span").length;
-                                                        if(count==3){
-                                                           
-                                                            var newBlock =jQuery('#settingsShortCutsContainer').append('<div class="row-fluid">'+data);
-                                                        }
-                                                        else{
-                                                            var newBlock = jQuery(data).appendTo(existingDivBlock);
-                                                        }
+	},
 
-//							var newBlock = jQuery(data).appendTo(shortCutsMainContainer);
-							thisInstance.registerSettingShortCutAlignmentEvent();
-							progressIndicatorElement.progressIndicator({
-								'mode' : 'hide'
-							});
-							var params = {
-								text: app.vtranslate('JS_SUCCESSFULLY_PINNED')
-							};
-							Settings_Vtiger_Index_Js.showMessage(params);
-						});
-					} else {
-						var imagePath = shortCutActionEle.data('pinimageurl');
-						var pinTitle = shortCutActionEle.data('pintitle');
-						shortCutActionEle.attr('src',imagePath).data('action','pin').attr('title',pinTitle);
-						jQuery('#shortcut_'+shortCutActionEle.data('id')).remove();
-						thisInstance.registerSettingShortCutAlignmentEvent();
-						progressIndicatorElement.progressIndicator({
-							'mode' : 'hide'
-						});
-						var params = {
-							title : app.vtranslate('JS_MESSAGE'),
-							text: app.vtranslate('JS_SUCCESSFULLY_UNPINNED'),
-							animation: 'show',
-							type: 'info'
-						};
-                                                thisInstance.registerReAlign();
-						Vtiger_Helper_Js.showPnotify(params);
-					}
-				}
+	/** Persist a pin change, then synchronize the sidebar and optional shortcut grid. */
+	updateShortcut : function(fieldId, actionUrl, pinned) {
+		var thisInstance = this;
+		var icon = jQuery('#' + fieldId + '_menuItem');
+		var card = jQuery('#shortcut_' + fieldId);
+		var lock = icon.length ? icon : card;
+		if (!actionUrl || lock.data('shortcutPending')) {
+			return;
+		}
+		lock.data('shortcutPending', true);
+		var progress = jQuery.progressIndicator({'blockInfo': {'enabled': true}});
+		var finish = function() {
+			lock.removeData('shortcutPending');
+			progress.progressIndicator({'mode': 'hide'});
+		};
+		var failed = function() {
+			Settings_Vtiger_Index_Js.showMessage({
+				type: 'error', title: app.vtranslate('JS_ERROR'), text: app.vtranslate('JS_FAILED_TO_SAVE')
 			});
+		};
+		AppConnector.request(actionUrl + '&pin=' + (pinned ? 'true' : 'false')).then(function(data) {
+			if (!data || data.success !== true || !data.result || data.result.SUCCESS !== 'OK') {
+				failed();
+				finish();
+				return;
+			}
+			var action = pinned ? 'unpin' : 'pin';
+			icon.attr('src', icon.data(action + 'imageurl')).attr('title', icon.data(action + 'title'))
+				.attr('data-action', action).data('action', action);
+			if (!pinned) {
+				card.remove();
+			}
+			Settings_Vtiger_Index_Js.showMessage({text: app.vtranslate(pinned ? 'JS_SUCCESSFULLY_PINNED' : 'JS_SUCCESSFULLY_UNPINNED')});
+			if (jQuery('#settingsShortCutsContainer').length) {
+				thisInstance.registerReAlign().always(finish);
+			} else {
+				finish();
+			}
+		}, function() {
+			failed();
+			finish();
 		});
 	},
 
@@ -201,21 +152,21 @@ jQuery.Class("Settings_Vtiger_Index_Js",{
 		});
 	},
         
-        registerReAlign : function()
-        {
-          
-            var params = {
-							'mode'  : 'realignSettingsShortCutBlock',
-							'module'  : 'Vtiger',
-							'parent' : 'Settings',
-							'view' : 'IndexAjax'
-						}
-
-						AppConnector.request(params).then(function(data){
-                                                    jQuery('#settingsShortCutsContainer').html(data);
-                                                
-                                                });
-        },
+	/** Reload the complete grid so empty and partially filled rows are handled alike. */
+	registerReAlign : function() {
+		var thisInstance = this;
+		return AppConnector.request({
+			mode: 'realignSettingsShortCutBlock', module: 'Vtiger', parent: 'Settings', view: 'IndexAjax'
+		}).pipe(function(data) {
+			if (typeof data !== 'string') {
+				return jQuery.Deferred().reject().promise();
+			}
+			jQuery('#settingsShortCutsContainer').html(data);
+			thisInstance.registerSettingShortCutAlignmentEvent();
+		}).fail(function() {
+			Settings_Vtiger_Index_Js.showMessage({type: 'error', text: app.vtranslate('JS_ERROR')});
+		});
+	},
 
 	registerEvents: function() {
 		this.registerSettingsShortcutClickEvent();
@@ -226,4 +177,10 @@ jQuery.Class("Settings_Vtiger_Index_Js",{
 		this.registerSettingShortCutAlignmentEvent();
 	}
 
+});
+// The sidebar also appears on settings pages with their own page controller.
+jQuery(function() {
+	if (jQuery('#settingsQuickWidgetContainer').length) {
+		new Settings_Vtiger_Index_Js().registerPinUnpinShortCutEvent();
+	}
 });
