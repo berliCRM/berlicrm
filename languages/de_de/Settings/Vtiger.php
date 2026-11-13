@@ -14,6 +14,15 @@
  * @var array<string,string> $languageStrings
  */
 $languageStrings = array(
+    'LBL_MAILCHIMP_DESCRIPTION' => 'Hinterlege den Mailchimp-API-Schlüssel, um das Modul zu verbinden',
+    'LBL_CLEVERREACH_DESCRIPTION' => 'CleverReach-Zugangsdaten verwalten und festlegen',
+    'LBL_GOOGLE_DESCRIPTION' => 'Einstellungen zur Kommunikation mit Google',
+    'LBL_GRDPR_SETUP_DESCRIPTION' => 'DSGVO-Einstellungen zu Einwilligung, Aufbewahrung und Löschung verwalten',
+    'LBL_LISTVIEWCOLORS_SETUP_DESCRIPTION' => 'Farben für Einträge in der Listenansicht über Stammdaten festlegen',
+    'LBL_SEARCH_SETUP_DESCRIPTION' => 'Felder für Globale Suche und Suchergebnis festlegen',
+    'LBL_EMAILCONFIGURATOR_DESCRIPTION' => 'Zusätzliche Absenderadressen für den E-Mail-Versand verwalten',
+    'LBL_BACKUP_DESCRIPTION' => 'CRM-Datenbank und Dateien sichern sowie Backup-Aufträge verwalten',
+    'LBL_INACTIVE_USER_DATA' => 'Daten inaktiver Nutzer',
     'LBL_MAIL_TRACKER' => 'E-Mail-Versandprotokoll',
     'LBL_MAIL_TRACKER_DESCRIPTION' => 'Versandergebnisse und Fehler aus dem Mailtracker anzeigen',
     'LBL_BACKUP' => 'Backup',
