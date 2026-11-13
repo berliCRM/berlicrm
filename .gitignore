@@ -2,7 +2,7 @@
 .composer
 test
 config.inc.php
-config.csfr-secret.php
+config.csrf-secret.php
 /rest/outlook.config.php
 /outlook-addin/rest/outlook.config.php
 /outlook-addin/manifest.generated.xml
