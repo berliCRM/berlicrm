@@ -64,6 +64,7 @@ class Settings_Vtiger_inactiveUserData_Model extends Vtiger_Base_Model {
 
     /**
      * Return user names without loading full user records or credentials.
+     * Read unescaped database text; the template performs the HTML escaping.
      *
      * @param bool $active Whether to select active rather than inactive users.
      * @return array<int,string> User IDs mapped to readable names.
@@ -75,7 +76,7 @@ class Settings_Vtiger_inactiveUserData_Model extends Vtiger_Base_Model {
         $result = self::query('SELECT id,first_name,last_name,user_name FROM vtiger_users WHERE LOWER(status) '.$operator.' ? ORDER BY last_name,first_name,user_name', array('active'));
         $users = array();
         for ($i = 0; $i < $db->num_rows($result); $i++) {
-            $row = $db->query_result_rowdata($result, $i);
+            $row = $db->raw_query_result_rowdata($result, $i);
             $users[(int) $row['id']] = self::userLabel($row);
         }
         return $users;
@@ -108,6 +109,7 @@ class Settings_Vtiger_inactiveUserData_Model extends Vtiger_Base_Model {
 
     /**
      * Load one bounded page and module choices, honoring owner and module filters.
+     * Keep names as unescaped text for safe, single escaping in the template.
      *
      * @param int $owner Optional inactive owner ID, or zero for all.
      * @param string $module Optional CRM module name.
@@ -133,7 +135,7 @@ class Settings_Vtiger_inactiveUserData_Model extends Vtiger_Base_Model {
             .$base.' ORDER BY e.setype,u.last_name,u.first_name,e.crmid LIMIT '.self::PAGE_SIZE.' OFFSET '.$offset, $params);
         $rows = array();
         for ($i = 0; $i < $db->num_rows($result); $i++) {
-            $row = $db->query_result_rowdata($result, $i);
+            $row = $db->raw_query_result_rowdata($result, $i);
             $row['owner_name'] = self::userLabel($row);
             $rows[] = $row;
         }
