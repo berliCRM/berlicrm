@@ -129,6 +129,7 @@ class Emails_Record_Model extends Vtiger_Record_Model {
      *   over the current user's default identity.
      * - A global HTML signature is appended only when enabled in
      *   Settings_Vtiger_ConfigSignature.
+     * - Regular sends receive an isolated audit scope; workflow metadata is retained as supplied.
      *
      * @return bool|string
      *         Returns the mailer success status on success, otherwise an error
@@ -136,22 +137,26 @@ class Emails_Record_Model extends Vtiger_Record_Model {
      */
     public function send() {
         require_once 'modules/Emails/MailTracker.php';
-        if (empty(Emails_MailTracker_Service::context()['workflow_id'])) return $this->sendWithAudit();
+        $ownAuditScope = empty(Emails_MailTracker_Service::context()['workflow_id']);
+        if ($ownAuditScope) Emails_MailTracker_Service::pushContext(array('email_id'=>$this->getId()));
         try {
             return $this->sendWithAudit();
         } catch (Throwable $error) {
-            if (!empty(Emails_MailTracker_Service::context()['workflow_id'])) Emails_MailTracker_Service::preparationFailure($this->get('subject'), array(
+            Emails_MailTracker_Service::preparationFailure($this->get('subject'), array(
                 'TO'=>array_merge((array)$this->get('toemailinfo'), array($this->get('saved_toid'))),
                 'CC'=>$this->get('ccmail'), 'BCC'=>$this->get('bccmail')
             ), Emails_MailTracker_Service::exceptionText($error,'record_preparation'), array('email_id'=>$this->getId()));
             throw $error;
+        } finally {
+            if ($ownAuditScope) Emails_MailTracker_Service::popContext();
         }
     }
 
     /**
-     * Executes the existing CRM send flow, adding supplemental data only within a workflow context.
+     * Executes the CRM send flow with isolated regular-mail or existing workflow audit context.
      *
      * Ordinary CRM recipient preparation, payload, transport and legacy tracker writes are preserved.
+     * Selector metadata reuses already selected recipients; CC/BCC are prepared once per mail.
      *
      * @return bool|string Original send result or mailer error.
      */
@@ -159,7 +164,7 @@ class Emails_Record_Model extends Vtiger_Record_Model {
         if (preg_match('/[\r\n]/', (string) $this->replyTo)
             || (trim((string) $this->replyTo) !== ''
                 && !Emails_Mailer_Model::validateAddress(trim((string) $this->replyTo)))) {
-            if (!empty(Emails_MailTracker_Service::context()['workflow_id'])) Emails_MailTracker_Service::preparationFailure($this->get('subject'), array(
+            Emails_MailTracker_Service::preparationFailure($this->get('subject'), array(
                 'TO'=>array_merge((array)$this->get('toemailinfo'),array($this->get('saved_toid'))),
                 'CC'=>$this->get('ccmail'),'BCC'=>$this->get('bccmail')
             ), 'Invalid Reply-To address', array('email_id'=>$this->getId()));
@@ -243,7 +248,7 @@ class Emails_Record_Model extends Vtiger_Record_Model {
         $toMailNamesList = array_filter((array)$this->get('toMailNamesList'));
         foreach($toMailNamesList as $id => $emailData){
             foreach($emailData as $key => $email){
-                if($toEmailInfo[$id]){
+                if(!empty($toEmailInfo[$id]) && !in_array(strtolower(trim($email['value'])),array_map('strtolower',array_map('trim',$toEmailInfo[$id])),true)){
                     array_push($toEmailInfo[$id], $email['value']);
                 }
             }
@@ -259,7 +264,10 @@ class Emails_Record_Model extends Vtiger_Record_Model {
         $savedToAddresses = $workflowMail
             ? Emails_MailTracker_Service::storedAddresses($this->get('saved_toid'))
             : explode(',', $this->get('saved_toid'));
-        $toFieldData = array_diff($savedToAddresses, $emailsInfo);
+        $selectedAddresses = array_map('strtolower',array_map('trim',$emailsInfo));
+        $toFieldData = array_filter($savedToAddresses,function ($address) use ($selectedAddresses) {
+            return !in_array(strtolower(trim($address)),$selectedAddresses,true);
+        });
         $toEmailsData = array();
         $i = 1;
         foreach ($toFieldData as $value) {
@@ -303,14 +311,16 @@ class Emails_Record_Model extends Vtiger_Record_Model {
             $old_mod_strings = vglobal('mod_strings');
             $description = $rawDescription;
             $subject = $this->get('subject');
-            $mailer->trackingContext = array('subject'=>$subject, 'email_id'=>$this->getId());
+            $mailer->trackingContext = array('subject'=>$subject, 'email_id'=>$this->getId(),
+                'sender'=>$mailer->From, 'reply_to'=>implode(', ',array_column($mailer->getReplyToAddresses(),0)));
             if (!$this->sendWithoutRelation && ctype_digit((string)$id) && $id > 0) $mailer->trackingContext['record_id'] = (int)$id;
-            if ($workflowMail) $mailer->trackingId = Emails_MailTracker_Service::begin($mailer->trackingContext,
+            $mailer->trackingId = Emails_MailTracker_Service::begin($mailer->trackingContext,
                 array('TO'=>$emails,'CC'=>$this->get('ccmail'),'BCC'=>$this->get('bccmail')));
             $parentModule = null;
             if (!$this->sendWithoutRelation) {
                 $parentModule = $this->getEntityType($id);
             }
+            if ($parentModule) $mailer->trackingContext['module_name'] = $parentModule;
 
             if ($parentModule) {
                 $recordModel = Vtiger_Record_Model::getInstanceById($id,$parentModule);
@@ -396,6 +406,7 @@ class Emails_Record_Model extends Vtiger_Record_Model {
             $errorMsg = 1;
             if ($workflowMail) $status = false;
             $sendAttempted = false;
+            $copiesAdded = false;
             try {
                 foreach($emails as $email) {
                     $mailer->msgHTML('');
@@ -433,7 +444,7 @@ class Emails_Record_Model extends Vtiger_Record_Model {
                         $mailer->AddEmbeddedImage(dirname(__FILE__).'/../../../layouts/vlayout/skins/images/logo_mail.jpg', 'logo', 'logo.jpg', 'base64', 'image/jpg');
                     }
 
-                    if (!$workflowMail) {
+                    if (!$workflowMail && !$copiesAdded) {
                         $ccs = array_filter(explode(',',$this->get('ccmail')));
                         $bccs = array_filter(explode(',',$this->get('bccmail')));
                         if(!empty($ccs)) {
@@ -442,6 +453,7 @@ class Emails_Record_Model extends Vtiger_Record_Model {
                         if(!empty($bccs)) {
                             foreach($bccs as $bcc) $mailer->AddBCC($bcc);
                         }
+                        $copiesAdded = true;
                     }
                 }
                 if ($workflowMail) {
@@ -459,9 +471,9 @@ class Emails_Record_Model extends Vtiger_Record_Model {
                 $sendAttempted = true;
                 $status = $mailer->Send($instant, $id, $this->sendWithoutRelation);
             } catch (Throwable $e) {
+                if (!$sendAttempted) Emails_MailTracker_Service::finish($mailer, false, $e, 'preparation');
                 if (!$workflowMail && !($e instanceof Exception)) throw $e;
                 $errorMsg = $workflowMail ? Emails_MailTracker_Service::exceptionText($e,'record_preparation') : $e->getMessage();
-                if ($workflowMail && !$sendAttempted) Emails_MailTracker_Service::finish($mailer, false, $e, 'preparation');
             }
             if(!$status) {
                 $errorMsg = $workflowMail ? ($errorMsg !== 1 ? $errorMsg : ($mailer->getError() ?: 'Mail transport did not return success')) : $mailer->getError();
@@ -487,7 +499,7 @@ class Emails_Record_Model extends Vtiger_Record_Model {
                     $messageId = $mailer->getLastMessageID();
                 }
                 $trackerWritten = $db->pquery($mtQuery, array(NULL, $subject, $allReveivers, $cDT, $currentUserModel->getId(), $id, $errorMsg, $messageId));
-                if ($workflowMail && $trackerWritten && $mailer->trackingId) Emails_MailTracker_Service::attachTracker($mailer, $db->getLastInsertID());
+                if ($trackerWritten && $mailer->trackingId) Emails_MailTracker_Service::attachTracker($mailer, $db->getLastInsertID());
             }
         }
 		if ($changedUser) {

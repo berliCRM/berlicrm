@@ -1,6 +1,6 @@
 <?php
 /**
- * Workflow SMTP observer which retains only envelope/DATA outcomes, never authentication or body data.
+ * Shared SMTP observer which retains only envelope/DATA outcomes, never authentication or body data.
  *
  * @package berliCRM.MailTracker
  */
@@ -10,7 +10,7 @@ if (!class_exists('PHPMailer\\PHPMailer\\SMTP')) {
 }
 /** Observes the existing SMTP calls without adding commands, connections or retries. */
 class Emails_MailTracker_Smtp extends \PHPMailer\PHPMailer\SMTP {
-    /** @var array Envelope/DATA outcomes for the current workflow attempt. */
+    /** @var array Envelope/DATA outcomes for the current mail attempt. */
     public $tracking = array();
 
     /** @return void Clear outcomes before the next transport attempt. */

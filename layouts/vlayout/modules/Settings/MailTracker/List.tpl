@@ -45,7 +45,7 @@
             <thead><tr><th>{vtranslate('LBL_MT_DATE',$QUALIFIED_MODULE)}</th><th>{vtranslate('LBL_MT_SOURCE',$QUALIFIED_MODULE)}</th><th>{vtranslate('LBL_MT_SUBJECT',$QUALIFIED_MODULE)}</th><th>{vtranslate('LBL_MT_RECIPIENTS',$QUALIFIED_MODULE)}</th><th>{vtranslate('LBL_MT_STATUS',$QUALIFIED_MODULE)}</th><th></th></tr></thead>
             <tbody>{foreach $MT_DATA.rows as $R}<tr>
                 <td>{$R.sent_at|escape:'html'}</td>
-                <td>{if $R.context_id}{$R.workflow_name|escape:'html'}<br><small>{$R.task_name|escape:'html'}</small>{else}{vtranslate('LBL_MT_EXISTING',$QUALIFIED_MODULE)}{/if}</td>
+                <td>{if $R.workflow_id}{$R.workflow_name|escape:'html'}<br><small>{$R.task_name|escape:'html'}</small>{else}{vtranslate('LBL_MT_EXISTING',$QUALIFIED_MODULE)}{/if}</td>
                 <td>{$R.subject|escape:'html'}</td>
                 <td style="max-width:340px;overflow-wrap:anywhere">{if $R.context_id}{foreach array('TO','CC','BCC') as $ROLE}{vtranslate('LBL_MT_ROLE_'|cat:$ROLE,$QUALIFIED_MODULE)}: {$R.recipients[$ROLE]|@count}{if !$ROLE@last} · {/if}{/foreach}{else}{$R.legacy_receivers|escape:'html'}{/if}</td>
                 <td><span class="mt-list-status"><span class="mt-legend-dot mt-legend-{$R.state|escape:'html'}" aria-hidden="true"></span>{vtranslate('LBL_MT_STATE_'|cat:$R.state,$QUALIFIED_MODULE)}</span></td>

@@ -48,24 +48,93 @@ class Vtiger_Mailer extends PHPMailer {
 
 	/** ID of the persisted Emails record, never the recipient's CRM ID. */
 	public $emailId = null;
-	/** @var int|string|null Supplemental workflow attempt ID. */
+	/** @var int|string|null Supplemental mail attempt ID. */
 	public $trackingId = null;
-	/** @var array Workflow metadata restored during queue dispatch. */
+	/** @var array Mail/workflow metadata restored during queue dispatch. */
 	public $trackingContext = array();
+	/** @var array Actual recipient additions, including rejected and duplicate addresses. */
+	public $trackingRecipients = array();
+	/** @var bool Whether this attempt has finished and a subsequent send needs a new record. */
+	public $trackingFinished = false;
 
 	/**
-	 * Returns the original SMTP instance for ordinary mail and an observer for workflow mail.
+	 * Observes SMTP outcomes for regular and workflow mail without changing custom transports.
 	 *
 	 * Custom SMTP transports are retained unchanged.
 	 *
-	 * @return SMTP Existing SMTP instance or workflow observer.
+	 * @return SMTP Existing custom SMTP instance or shared observer.
 	 */
 	public function getSMTPInstance() {
-		$workflow = !empty($this->trackingContext['workflow_id']) || !empty(Emails_MailTracker_Service::context()['workflow_id']);
-		if (!$workflow) return parent::getSMTPInstance();
 		require_once 'modules/Emails/MailTrackerSmtp.php';
 		if ($this->smtp === null || get_class($this->smtp) === 'PHPMailer\\PHPMailer\\SMTP') $this->smtp = new Emails_MailTracker_Smtp();
 		return $this->smtp;
+	}
+
+	/**
+	 * Records the result of the original address addition without changing validation or deduplication.
+	 * Reply-To addresses remain outside recipient tracking. No database access occurs here.
+	 *
+	 * @param string $kind PHPMailer recipient kind.
+	 * @param string $address Requested address.
+	 * @param string $name Display name.
+	 * @return bool Original PHPMailer result.
+	 */
+	protected function addOrEnqueueAnAddress($kind, $address, $name) {
+		$result = false;
+		try {
+			return $result = parent::addOrEnqueueAnAddress($kind, $address, $name);
+		} finally {
+			if (in_array($kind, array('to','cc','bcc'), true)) {
+				try {
+					$value = is_scalar($address) ? trim((string)$address) : '';
+					$duplicate = !$result && (isset($this->all_recipients[strtolower($value)]) || isset($this->RecipientsQueue[$value]));
+					$valid = $result || $duplicate || static::validateAddress($value);
+					$this->trackingRecipients[] = array('role'=>strtoupper($kind),'address'=>$value,
+						'valid'=>(int)$valid,'submitted'=>(int)$result,
+						'result'=>$duplicate?'duplicate':($valid?'pending':'invalid'));
+				} catch (Throwable $auditError) { /* Audit metadata must never affect recipient preparation. */ }
+			}
+		}
+	}
+
+	/**
+	 * Clears recipient snapshots along with the actual recipients before reusing a mailer.
+	 *
+	 * @return void
+	 */
+	public function clearAllRecipients() {
+		parent::clearAllRecipients();
+		$this->trackingRecipients = array();
+	}
+
+	/**
+	 * Removes snapshots for one cleared recipient role without changing the other roles.
+	 *
+	 * @param string $role Recipient role.
+	 * @return void
+	 */
+	private function clearTrackingRole($role) {
+		$this->trackingRecipients = array_values(array_filter($this->trackingRecipients, function ($row) use ($role) {
+			return $row['role'] !== $role;
+		}));
+	}
+
+	/** @return void Clear original TO addresses and their audit snapshots. */
+	public function clearAddresses() { parent::clearAddresses(); $this->clearTrackingRole('TO'); }
+	/** @return void Clear original CC addresses and their audit snapshots. */
+	public function clearCCs() { parent::clearCCs(); $this->clearTrackingRole('CC'); }
+	/** @return void Clear original BCC addresses and their audit snapshots. */
+	public function clearBCCs() { parent::clearBCCs(); $this->clearTrackingRole('BCC'); }
+
+	/**
+	 * Lets PHPMailer prepare the original message and observes resolved recipient metadata only.
+	 *
+	 * @return bool Original preparation result.
+	 */
+	public function preSend() {
+		$result = parent::preSend();
+		if ($result) Emails_MailTracker_Service::prepared($this);
+		return $result;
 	}
 
 	/**
@@ -187,13 +256,15 @@ class Vtiger_Mailer extends PHPMailer {
 	}
 
 	/**
-	 * Reinitialize this instance for use
+	 * Reinitializes message, recipient and audit state for the next mail.
 	 * @access private
+	 * @return void
 	 */
 	function reinitialize() {
 		$this->emailId = null;
 		$this->trackingId = null;
 		$this->trackingContext = array();
+		$this->trackingFinished = false;
 		if ($this->smtp instanceof Emails_MailTracker_Smtp) $this->smtp->resetTracking();
 		$this->ClearAllRecipients();
 		$this->ClearReplyTos();
@@ -244,7 +315,7 @@ class Vtiger_Mailer extends PHPMailer {
 	}
 
 	/**
-	 * Delegates ordinary CRM mail unchanged and observes workflow transport outcomes.
+	 * Observes regular and workflow transport outcomes while preserving send/queue return values.
 	 *
 	 * @param bool $sync Whether to send immediately.
 	 * @param int|false $linktoid Existing CRM relation.
@@ -252,9 +323,6 @@ class Vtiger_Mailer extends PHPMailer {
 	 * @return bool|null Original transport result.
 	 */
 	function Send($sync=false, $linktoid=false, $ignoreConfigCheck = false) {
-		if (empty($this->trackingContext['workflow_id']) && empty(Emails_MailTracker_Service::context()['workflow_id'])) {
-			return $this->sendTracked($sync, $linktoid, $ignoreConfigCheck);
-		}
 		Emails_MailTracker_Service::beginMailer($this, $linktoid);
 		$smtp = $this->getSMTPInstance();
 		if ($smtp instanceof Emails_MailTracker_Smtp) $smtp->resetTracking();
@@ -443,6 +511,10 @@ class Vtiger_Mailer extends PHPMailer {
 
 	/**
 	 * Dispatch (send) email that was queued.
+	 * Restores supplemental context for both regular and workflow mails before transport.
+	 *
+	 * @param Vtiger_Mailer_Listener|null $listener Optional delivery outcome listener.
+	 * @return void
 	 */
 	static function dispatchQueue(Vtiger_Mailer_Listener $listener=null) {
 		global $adb, $mailerScheduleLimit;
@@ -491,7 +563,7 @@ class Vtiger_Mailer extends PHPMailer {
 					}
 				}
 
-				Emails_MailTracker_Service::resumeQueue($mailer, $queueid);
+				Emails_MailTracker_Service::resumeQueue($mailer, $queueid, $relcrmid);
 				try {
 					$sent = $mailer->Send(true, $relcrmid);
 				} catch (Exception $e) {

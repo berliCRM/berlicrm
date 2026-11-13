@@ -1,12 +1,12 @@
 <?php
 /**
- * Supplemental workflow-mail audit; ordinary CRM mail uses its existing tracker unchanged.
+ * Supplemental audit for regular and workflow mail, alongside the historical tracker.
  *
  * @package berliCRM.MailTracker
  */
-/** Provides workflow context, recipient snapshots and fail-open supplemental persistence. */
+/** Provides mail context, recipient snapshots and fail-open supplemental persistence. */
 class Emails_MailTracker_Service {
-    /** @var array Nested workflow execution contexts. */
+    /** @var array Nested mail preparation and workflow execution contexts. */
     private static $contexts = array();
 
     /**
@@ -131,14 +131,15 @@ class Emails_MailTracker_Service {
     }
 
     /**
-     * Pushes a workflow run and snapshots its name independently of future workflow changes.
+     * Pushes an isolated preparation scope and snapshots workflow names when applicable.
      *
-     * @param array $context Workflow/task/CRM identifiers and task name.
+     * @param array $context Available mail/workflow/task/CRM identifiers and names.
      * @return void
      */
     public static function pushContext($context) {
-        $context['group_id'] = bin2hex(random_bytes(16));
+        $context['group_id'] = !empty($context['workflow_id']) ? bin2hex(random_bytes(16)) : '';
         $context['attempts'] = 0;
+        $context['attempt_ids'] = array();
         if (!empty($context['workflow_id'])) {
             $context['workflow_name'] = self::safely(function () use ($context) {
                 $r = self::query('SELECT summary FROM com_vtiger_workflows WHERE workflow_id=?', array($context['workflow_id']));
@@ -148,9 +149,9 @@ class Emails_MailTracker_Service {
         self::$contexts[] = $context;
     }
 
-    /** @return void Restore the preceding workflow execution context. */
+    /** @return void Restore the preceding mail preparation/execution context. */
     public static function popContext() { array_pop(self::$contexts); }
-    /** @return array Current workflow metadata, or an empty array outside workflow execution. */
+    /** @return array Current mail/workflow metadata, or an empty array outside a preparation scope. */
     public static function context() { return self::$contexts ? end(self::$contexts) : array(); }
 
     /**
@@ -292,29 +293,30 @@ class Emails_MailTracker_Service {
     }
 
     /**
-     * Opens one workflow attempt before validation; ordinary mail is explicitly excluded.
+     * Opens one regular or workflow attempt before validation without changing delivery behavior.
      *
      * @param array $meta Subject, email ID and optional workflow/sender metadata.
      * @param array $groups Requested TO/CC/BCC lists.
-     * @return int|string|null Supplemental attempt ID, or null if audit is unavailable/inapplicable.
+     * @param array|null $recipientRows Optional snapshots of actual mailer address additions.
+     * @return int|string|null Supplemental attempt ID, or null if audit is unavailable.
      */
-    public static function begin($meta, $groups) {
-        if (empty($meta['workflow_id']) && empty(self::context()['workflow_id'])) return null;
+    public static function begin($meta, $groups, $recipientRows = null) {
         if (self::$contexts) self::$contexts[count(self::$contexts)-1]['attempts']++;
-        return self::safely(function () use ($meta, $groups) {
+        return self::safely(function () use ($meta, $groups, $recipientRows) {
             global $current_user;
             $meta = array_merge(self::context(), $meta);
             $columns = array('group_id','email_id','workflow_id','task_id','workflow_name','task_name',
                 'record_id','module_name','subject','user_id','state','created_at','sender','reply_to');
-            $values = array($meta['group_id'] ?? bin2hex(random_bytes(16)), $meta['email_id'] ?? null,
+            $values = array(!empty($meta['workflow_id']) ? ($meta['group_id'] ?? bin2hex(random_bytes(16))) : '', $meta['email_id'] ?? null,
                 $meta['workflow_id'] ?? null, $meta['task_id'] ?? null,
                 self::cut($meta['workflow_name'] ?? '', 255), self::cut($meta['task_name'] ?? '', 255),
                 $meta['record_id'] ?? null, $meta['module_name'] ?? '',
-                self::cut($meta['subject'] ?? '', 255), $current_user->id ?? null, 'preparing', date('Y-m-d H:i:s'),
+                self::cut($meta['subject'] ?? '', 255), $meta['user_id'] ?? $current_user->id ?? null, 'preparing', date('Y-m-d H:i:s'),
                 self::cut($meta['sender'] ?? '',320),self::cut($meta['reply_to'] ?? '',4000));
             self::query('INSERT INTO berlicrm_mailtracker_context ('.implode(',', $columns).') VALUES ('.implode(',', array_fill(0,count($columns),'?')).')', $values);
             $id = self::db()->getLastInsertID();
-            self::saveRecipients($id, self::recipients($groups));
+            if (self::$contexts) self::$contexts[count(self::$contexts)-1]['attempt_ids'][] = $id;
+            self::saveRecipients($id, $recipientRows ?? self::recipients($groups));
             return $id;
         });
     }
@@ -328,25 +330,75 @@ class Emails_MailTracker_Service {
      */
     private static function saveRecipients($id, $rows) {
         self::query('DELETE FROM berlicrm_mailtracker_recipient WHERE context_id=?', array($id));
-        foreach ($rows as $row) self::query('INSERT INTO berlicrm_mailtracker_recipient (context_id,role,address,valid,result) VALUES (?,?,?,?,?)',
-            array($id,$row['role'],self::cut(self::clean($row['address']),512),$row['valid'],$row['result']));
+        foreach ($rows as $row) self::query('INSERT INTO berlicrm_mailtracker_recipient (context_id,role,address,valid,submitted,result) VALUES (?,?,?,?,?,?)',
+            array($id,$row['role'],self::cut(self::clean($row['address']),512),$row['valid'],$row['submitted'] ?? 0,$row['result']));
     }
 
     /**
-     * Opens a workflow attempt for a mailer unless preparation has already opened it.
+     * Opens a mailer attempt unless preparation already opened it; repeat sends get new attempts.
      *
      * @param Vtiger_Mailer $mailer Transport instance.
      * @param int|false|null $linkId Existing CRM relation supplied to the transport.
      * @return int|string|null Supplemental attempt ID.
      */
     public static function beginMailer($mailer, $linkId = null) {
-        if (!empty($mailer->trackingId)) return $mailer->trackingId;
-        $groups = array('TO'=>array_column($mailer->getToAddresses(),0), 'CC'=>array_column($mailer->getCcAddresses(),0),
-            'BCC'=>array_column($mailer->getBccAddresses(),0));
-        $meta = array_merge(array('subject'=>$mailer->Subject, 'email_id'=>$mailer->emailId ?? null), $mailer->trackingContext ?? array());
-        if (!array_key_exists('record_id',$meta) && empty(self::context()['record_id']) && ctype_digit((string)$linkId) && $linkId > 0) $meta['record_id'] = (int)$linkId;
-        $mailer->trackingId = self::begin($meta, $groups);
-        return $mailer->trackingId;
+        if (!empty($mailer->trackingId) && empty($mailer->trackingFinished)) return $mailer->trackingId;
+        $mailer->trackingId = null;
+        $mailer->trackingFinished = false;
+        return self::safely(function () use ($mailer,$linkId) {
+            $groups = array('TO'=>array_column($mailer->getToAddresses(),0), 'CC'=>array_column($mailer->getCcAddresses(),0),
+                'BCC'=>array_column($mailer->getBccAddresses(),0));
+            $meta = array_merge(array('subject'=>$mailer->Subject, 'email_id'=>$mailer->emailId ?? null), $mailer->trackingContext ?? array());
+            if (!array_key_exists('record_id',$meta) && empty(self::context()['record_id']) && ctype_digit((string)$linkId) && $linkId > 0) $meta['record_id'] = (int)$linkId;
+            $workflow = !empty($meta['workflow_id']) || !empty(self::context()['workflow_id']);
+            $mailer->trackingId = self::begin($meta, $groups, $workflow ? null : self::mailerRecipients($mailer));
+            return $mailer->trackingId;
+        });
+    }
+
+    /**
+     * Snapshots actual regular-mail additions without imposing workflow recipient parsing.
+     * Retains invalid/duplicate requests and maps deferred IDN addresses to their SMTP form.
+     *
+     * @param Vtiger_Mailer $mailer Mailer with its original prepared addresses.
+     * @return array Recipient snapshots, including original submission results.
+     */
+    private static function mailerRecipients($mailer) {
+        $rows=$mailer->trackingRecipients ?? array(); $seen=array(); $effective=array();
+        foreach (array('TO'=>$mailer->getToAddresses(),'CC'=>$mailer->getCcAddresses(),'BCC'=>$mailer->getBccAddresses()) as $role=>$addresses) {
+            foreach ($addresses as $address) $effective[$role][strtolower($address[0])]=$address[0];
+        }
+        foreach ($rows as &$row) {
+            $address=$mailer->punyencodeAddress($row['address']); $key=strtolower($address);
+            if ($row['result']==='pending' && $row['valid'] && !$mailer::validateAddress($address)) {
+                $row['valid']=0; $row['submitted']=0; $row['result']='invalid';
+            }
+            if (isset($effective[$row['role']][$key]) && $row['result']!=='duplicate' && $row['valid']) {
+                $row['address']=$effective[$row['role']][$key];
+                $row['submitted']=1;
+                $seen[$row['role']][$key]=true;
+            }
+        }
+        unset($row);
+        foreach ($effective as $role=>$addresses) foreach ($addresses as $key=>$address) {
+            if (empty($seen[$role][$key])) $rows[]=array('role'=>$role,'address'=>$address,'valid'=>1,'submitted'=>1,'result'=>'pending');
+        }
+        return $rows;
+    }
+
+    /**
+     * Refreshes regular-mail recipient snapshots after PHPMailer has resolved deferred addresses.
+     * Existing workflow validation snapshots remain authoritative for workflow attempts.
+     *
+     * @param Vtiger_Mailer $mailer Prepared mailer.
+     * @return void
+     */
+    public static function prepared($mailer) {
+        if (!$mailer->trackingId || !empty($mailer->trackingContext['workflow_id']) || !empty(self::context()['workflow_id'])) return;
+        self::safely(function () use ($mailer) {
+            $rows=self::mailerRecipients($mailer);
+            if ($rows) self::saveRecipients($mailer->trackingId,$rows);
+        });
     }
 
     /**
@@ -378,18 +430,20 @@ class Emails_MailTracker_Service {
     }
 
     /**
-     * Snapshots effective sender and marks the start of a workflow transport attempt.
+     * Snapshots effective sender and marks the start of a regular or workflow transport attempt.
      *
-     * @param Vtiger_Mailer $mailer Workflow mailer.
+     * @param Vtiger_Mailer $mailer Mailer being sent or queued.
      * @param bool $transportStarted Whether SMTP delivery starts now, rather than queue preparation.
      * @return void
      */
     public static function sending($mailer, $transportStarted = true) {
         if (!$mailer->trackingId) return;
+        self::prepared($mailer);
         self::safely(function () use ($mailer,$transportStarted) {
-            self::query('UPDATE berlicrm_mailtracker_context SET state=?,started_at=?,sender=?,reply_to=?,envelope_from=?,email_id=?,subject=? WHERE id=?',
+            self::query('UPDATE berlicrm_mailtracker_context SET state=?,started_at=?,sender=?,reply_to=?,envelope_from=?,email_id=?,subject=?,module_name=? WHERE id=?',
                 array($transportStarted?'sending':'preparing',$transportStarted?date('Y-m-d H:i:s'):null,$mailer->From,implode(', ',array_column($mailer->getReplyToAddresses(),0)),
-                    $mailer->Sender ?: $mailer->From,$mailer->emailId ?? null,self::cut($mailer->Subject,255),$mailer->trackingId));
+                    $mailer->Sender ?: $mailer->From,$mailer->emailId ?? null,self::cut($mailer->Subject,255),
+                    $mailer->trackingContext['module_name'] ?? self::context()['module_name'] ?? '',$mailer->trackingId));
             foreach (array('TO'=>$mailer->getToAddresses(),'CC'=>$mailer->getCcAddresses(),'BCC'=>$mailer->getBccAddresses()) as $role=>$addresses) {
                 foreach ($addresses as $address) self::query("UPDATE berlicrm_mailtracker_recipient SET submitted=1 WHERE context_id=? AND role=? AND LOWER(address)=? AND result<>'duplicate'",
                     array($mailer->trackingId,$role,strtolower($address[0])));
@@ -400,7 +454,7 @@ class Emails_MailTracker_Service {
     /**
      * Persists a queue correlation without modifying the existing mail queue schema.
      *
-     * @param Vtiger_Mailer $mailer Workflow mailer.
+     * @param Vtiger_Mailer $mailer Mailer whose existing queue entry is being correlated.
      * @param int|string $queueId Existing queue entry ID.
      * @return void
      */
@@ -412,20 +466,32 @@ class Emails_MailTracker_Service {
     }
 
     /**
-     * Restores workflow metadata across processes; leaves ordinary queue entries untracked.
+     * Restores persisted mail metadata across queue processes, including regular mail.
+     * Older queue entries start a new attempt with only the metadata still available.
      *
      * @param Vtiger_Mailer $mailer Queue dispatch mailer.
      * @param int|string $queueId Existing queue entry ID.
+     * @param int|false|null $linkId Existing CRM relation from the queue.
      * @return void
      */
-    public static function resumeQueue($mailer, $queueId) {
-        self::safely(function () use ($mailer,$queueId) {
+    public static function resumeQueue($mailer, $queueId, $linkId = null) {
+        self::safely(function () use ($mailer,$queueId,$linkId) {
             $r = self::query('SELECT * FROM berlicrm_mailtracker_context WHERE queue_id=? ORDER BY id DESC LIMIT 1',array($queueId));
             $row = self::db()->fetchByAssoc($r,-1,false);
-            if (!$row) return;
-            $mailer->trackingContext = $row;
-            if ($row['state'] === 'waiting') $mailer->trackingId = $row['id'];
-            self::beginMailer($mailer);
+            if ($row) {
+                $mailer->trackingContext = $row;
+                if ($row['state'] === 'waiting') $mailer->trackingId = $row['id'];
+                if (empty($row['workflow_id'])) self::safely(function () use ($mailer,$row) {
+                    $r=self::query('SELECT * FROM berlicrm_mailtracker_recipient WHERE context_id=? ORDER BY id',array($row['id']));
+                    $recipients=array();
+                    while ($recipient=self::db()->fetchByAssoc($r,-1,false)) {
+                        if (!in_array($recipient['result'],array('invalid','duplicate'),true)) $recipient['result']='pending';
+                        $recipients[]=$recipient;
+                    }
+                    if ($recipients) $mailer->trackingRecipients=$recipients;
+                });
+            }
+            self::beginMailer($mailer,$linkId);
             self::queued($mailer,$queueId);
         });
     }
@@ -433,14 +499,16 @@ class Emails_MailTracker_Service {
     /**
      * Stores final DATA acceptance separately from RCPT acceptance and preserves partial/uncertain outcomes.
      *
-     * @param Vtiger_Mailer $mailer Workflow mailer.
+     * @param Vtiger_Mailer $mailer Mailer whose original transport result is being recorded.
      * @param bool $success Original transport result.
      * @param string|Throwable $error Transport or validation error.
      * @param string $phase Optional preparation phase override.
      * @return void
      */
     public static function finish($mailer, $success, $error = '', $phase = '') {
+        $mailer->trackingFinished = true;
         if (!$mailer->trackingId) return;
+        self::prepared($mailer);
         self::safely(function () use ($mailer,$success,$error,$phase) {
             $error = $error instanceof Throwable ? self::exceptionText($error,$phase) : (string)$error;
             if (!$success && trim($error) === '') $error = 'Mail transport failed without an error message';
@@ -456,10 +524,10 @@ class Emails_MailTracker_Service {
                 self::query("UPDATE berlicrm_mailtracker_recipient SET submitted=1,result=?,smtp_reply=? WHERE context_id=? AND LOWER(address)=? AND result<>'duplicate'",
                     array($result['accepted'] ? 'accepted' : 'rejected',self::clean($result['reply'],$mailer),$mailer->trackingId,$address));
             }
-            self::query('UPDATE berlicrm_mailtracker_context SET state=?,finished_at=?,error_text=?,phase=?,smtp_reply=?,transaction_id=?,message_id=?,sender=?,envelope_from=?,email_id=?,subject=? WHERE id=?',
+            self::query('UPDATE berlicrm_mailtracker_context SET state=?,finished_at=?,error_text=?,phase=?,smtp_reply=?,transaction_id=?,message_id=?,sender=?,reply_to=?,envelope_from=?,email_id=?,subject=? WHERE id=?',
                 array($state,date('Y-m-d H:i:s'),self::clean($error,$mailer),$phase ?: ($trace['phase'] ?? 'transport'),
                     self::clean($trace['reply'] ?? '',$mailer),self::cut(self::clean($trace['transaction_id'] ?? '',$mailer),255),
-                    ($success || !empty($trace['data_accepted'])) ? $mailer->getLastMessageID() : '',$mailer->From,
+                    ($success || !empty($trace['data_accepted'])) ? $mailer->getLastMessageID() : '',$mailer->From,implode(', ',array_column($mailer->getReplyToAddresses(),0)),
                     $mailer->Sender ?: $mailer->From,$mailer->emailId ?? null,self::cut($mailer->Subject,255),$mailer->trackingId));
         });
     }
@@ -467,7 +535,7 @@ class Emails_MailTracker_Service {
     /**
      * Links the exact existing tracker insert ID on the same database connection.
      *
-     * @param Vtiger_Mailer $mailer Workflow mailer.
+     * @param Vtiger_Mailer $mailer Mailer associated with the existing tracker insert.
      * @param int|string $trackerId Newly inserted tracker row ID.
      * @return void
      */
@@ -488,13 +556,13 @@ class Emails_MailTracker_Service {
      * @return void
      */
     public static function preparationFailure($subject, $groups, $error, $meta = array()) {
-        if (empty($meta['workflow_id']) && empty(self::context()['workflow_id'])) return;
-        if (trim((string)$error) === '') $error = 'Workflow mail preparation failed without an error message';
+        if (trim((string)$error) === '') $error = 'Mail preparation failed without an error message';
         self::safely(function () use ($subject,$groups,$error,$meta) {
             $context = self::context();
             if (!empty($context['attempts'])) {
-                self::query("UPDATE berlicrm_mailtracker_context SET state='failed',finished_at=?,error_text=?,phase='preparation' WHERE group_id=? AND (state='preparing' OR (state='failed' AND (error_text IS NULL OR TRIM(error_text)='')))",
-                    array(date('Y-m-d H:i:s'),self::clean($error),$context['group_id']));
+                if (empty($context['attempt_ids'])) return;
+                self::query("UPDATE berlicrm_mailtracker_context SET state='failed',finished_at=?,error_text=?,phase='preparation' WHERE id IN (".implode(',',array_fill(0,count($context['attempt_ids']),'?')).") AND (state='preparing' OR (state='failed' AND (error_text IS NULL OR TRIM(error_text)='')))",
+                    array_merge(array(date('Y-m-d H:i:s'),self::clean($error)),$context['attempt_ids']));
                 return;
             }
             $id = self::begin(array_merge($meta,array('subject'=>$subject)), $groups);

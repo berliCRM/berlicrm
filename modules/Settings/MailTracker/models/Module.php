@@ -156,7 +156,8 @@ class Settings_MailTracker_Module_Model extends Settings_Vtiger_Module_Model {
         $sql="SELECT c.id AS context_id,c.tracker_id,c.created_at AS sent_at,c.subject COLLATE utf8mb4_unicode_ci AS subject,c.workflow_name,c.task_name,
             c.workflow_id,c.task_id,c.record_id,c.module_name,c.email_id,c.group_id,c.user_id,
             CASE WHEN c.state IN ('sending','preparing') AND COALESCE(c.started_at,c.created_at)<'$cutoff'
-                THEN 'unknown' ELSE c.state END AS state,'workflow' AS source,".($legacy?'t.receiver':'NULL AS receiver')."
+                THEN 'unknown' ELSE c.state END AS state,
+            CASE WHEN c.workflow_id IS NOT NULL AND c.workflow_id>0 THEN 'workflow' ELSE 'existing' END AS source,".($legacy?'t.receiver':'NULL AS receiver')."
             FROM berlicrm_mailtracker_context c ".($legacy?'LEFT JOIN berlicrm_mailtracker t ON t.id=c.tracker_id':'');
         if (!$legacy) return $sql;
         return $sql." UNION ALL

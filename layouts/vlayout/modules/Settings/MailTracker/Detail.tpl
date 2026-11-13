@@ -28,7 +28,7 @@
             <section class="mt-info-card">
                 <h5>{vtranslate('LBL_MT_RECORD_DETAILS',$QUALIFIED_MODULE)}</h5>
                 <dl class="mt-meta-list">
-                    <dt>{vtranslate('LBL_MT_RECORD',$QUALIFIED_MODULE)}</dt><dd>{if $D.record_url}<a href="{$D.record_url|escape:'html'}">#{$D.record_id|escape:'html'}</a>{else}{$D.record_id|default:'—'|escape:'html'}{/if}{if $D.record_module|default:''} <span class="mt-record-module">({vtranslate($D.record_module,$D.record_module)|escape:'html'})</span>{/if}</dd>
+                    <dt>{vtranslate('LBL_MT_RECORD',$QUALIFIED_MODULE)}</dt><dd>{if $D.record_url}<a href="{$D.record_url|escape:'html'}" target="_blank" rel="noopener noreferrer">#{$D.record_id|escape:'html'}</a>{else}{$D.record_id|default:'—'|escape:'html'}{/if}{if $D.record_module|default:''} <span class="mt-record-module">({vtranslate($D.record_module,$D.record_module)|escape:'html'})</span>{/if}</dd>
                     <dt>{vtranslate('LBL_MT_EMAIL',$QUALIFIED_MODULE)}</dt><dd>{if $D.email_url}<button type="button" class="btn btn-small mt-email" data-email-id="{$D.email_id|escape:'html'}" data-record-id="{$D.record_id|default:0|escape:'html'}">{vtranslate('LBL_MT_EMAIL_PREVIEW',$QUALIFIED_MODULE)} <span>#{$D.email_id|escape:'html'}</span></button>{else}{$D.email_id|default:'—'|escape:'html'}{/if}</dd>
                     {if $D.workflow_id}
                         <dt>{vtranslate('LBL_MT_WORKFLOW',$QUALIFIED_MODULE)}</dt><dd>{if $D.workflow_url}<a href="{$D.workflow_url|escape:'html'}">{$D.workflow_name|escape:'html'} (#{$D.workflow_id|escape:'html'})</a>{else}{vtranslate('LBL_MT_NOT_RECORDED',$QUALIFIED_MODULE)}{/if}</dd>
