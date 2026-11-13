@@ -853,9 +853,12 @@ td.listViewEntryValue .row-fluid input {
 }
 .singleComment .commentRecordInfo {
   white-space: nowrap;
+  order: 2;
+  margin-left: auto;
 }
 .singleComment .commentActions {
-  margin-left: auto;
+  order: 1;
+  margin-left: 0;
 }
 .singleComment .summaryCommentToggle {
   float: none;
