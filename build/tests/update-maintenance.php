@@ -1,0 +1,317 @@
+<?php
+
+error_reporting(E_ALL);
+
+require_once dirname(__DIR__, 2) . '/include/utils/ComposerUpdate.php';
+require_once dirname(__DIR__, 2) . '/include/utils/UpdatePage.php';
+
+function updateTestCheck($condition, $message)
+{
+    if (!$condition) {
+        throw new RuntimeException($message);
+    }
+}
+
+function updateTestProject()
+{
+    $directory = sys_get_temp_dir() . '/berlicrm-update-test-' . bin2hex(random_bytes(6));
+    mkdir($directory, 0700, true);
+    mkdir($directory . '/vendor', 0700, true);
+    file_put_contents($directory . '/composer.json', '{}');
+    file_put_contents($directory . '/composer.lock', '{}');
+    return $directory;
+}
+
+function updateTestRemove($directory)
+{
+    if (!is_dir($directory)) {
+        return;
+    }
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($iterator as $item) {
+        $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+    }
+    rmdir($directory);
+}
+
+function updateTestExpectFailure($callback, $messagePart)
+{
+    try {
+        $callback();
+    } catch (RuntimeException $exception) {
+        updateTestCheck(strpos($exception->getMessage(), $messagePart) !== false, 'Unexpected failure: ' . $exception->getMessage());
+        return;
+    }
+    throw new RuntimeException('Expected failure did not occur: ' . $messagePart);
+}
+
+$project = updateTestProject();
+try {
+    $commands = array();
+    $runner = function ($arguments) use (&$commands, $project) {
+        $commands[] = $arguments;
+        if ($arguments[0] === 'composer' && in_array('--version', $arguments, true)) {
+            return array('code' => 0, 'output' => array('Composer version 2.test'));
+        }
+        if (in_array('install', $arguments, true)) {
+            file_put_contents($project . '/vendor/autoload.php', '<?php');
+            return array('code' => 0, 'output' => array('Installed from lock file'));
+        }
+        return array('code' => 1, 'output' => array('unexpected command'));
+    };
+    $result = (new BerliCRM_Composer_Update($runner))->installLockedDependencies($project);
+    updateTestCheck($result['command'] === 'composer', 'Global Composer was not selected');
+    $flatCommands = implode(' ', array_map(function ($command) { return implode(' ', $command); }, $commands));
+    updateTestCheck(strpos($flatCommands, ' install ') !== false, 'Composer install was not executed');
+    updateTestCheck(strpos($flatCommands, ' update ') === false, 'Composer update must never be executed');
+} finally {
+    updateTestRemove($project);
+}
+
+$project = updateTestProject();
+try {
+    $runner = function ($arguments) {
+        if (in_array('--version', $arguments, true)) {
+            return array('code' => 0, 'output' => array('Composer version 2.test'));
+        }
+        return array('code' => 0, 'output' => array('install reported success'));
+    };
+    updateTestExpectFailure(function () use ($project, $runner) {
+        (new BerliCRM_Composer_Update($runner))->installLockedDependencies($project);
+    }, 'without creating vendor/autoload.php');
+} finally {
+    updateTestRemove($project);
+}
+
+$project = updateTestProject();
+try {
+    $runner = function () { return array('code' => 127, 'output' => array('not found')); };
+    $downloadFailure = function () { return false; };
+    updateTestExpectFailure(function () use ($project, $runner, $downloadFailure) {
+        (new BerliCRM_Composer_Update($runner, $downloadFailure))->installLockedDependencies($project);
+    }, 'installer signature');
+} finally {
+    updateTestRemove($project);
+}
+
+if (!class_exists('Vtiger_Utils')) {
+    class Vtiger_Utils
+    {
+        public static function CheckTable($table)
+        {
+            global $adb;
+            return isset($adb->tables[$table]);
+        }
+    }
+}
+
+class UpdateTestPBXModule
+{
+    public $deleteArgument;
+
+    public function delete($triggerPreUninstall = true)
+    {
+        $this->deleteArgument = $triggerPreUninstall;
+        if ($triggerPreUninstall) {
+            throw new RuntimeException('Call to a member function fatal() on null');
+        }
+    }
+}
+
+if (!class_exists('Vtiger_Module')) {
+    class Vtiger_Module
+    {
+        public static $testInstance;
+
+        public static function getInstance($name)
+        {
+            return $name === 'PBXManager' ? self::$testInstance : false;
+        }
+    }
+}
+
+class UpdateTestPBXDatabase
+{
+    public $tables;
+    public $columns = array('vtiger_users' => array('id', 'phone_crm_extension'));
+    public $queries = array();
+    public $dieOnError = true;
+
+    public function __construct()
+    {
+        $this->tables = array_fill_keys(array(
+            'vtiger_crmentity', 'vtiger_eventhandler_module', 'vtiger_eventhandlers',
+            'vtiger_settings_field', 'vtiger_links', 'vtiger_actionmapping',
+            'vtiger_profile2utility', 'vtiger_field', 'vtiger_profile2field',
+            'vtiger_def_org_field', 'vtiger_fieldmodulerel', 'vtiger_users',
+            'vtiger_pbxmanager', 'vtiger_pbxmanagercf', 'vtiger_pbxmanager_gateway',
+            'vtiger_pbxmanager_phonelookup',
+        ), true);
+    }
+
+    public function pquery($sql, $parameters)
+    {
+        $this->queries[] = array($sql, $parameters);
+        if (strpos($sql, 'SELECT actionid') === 0) {
+            return array(array('actionid' => 91), array('actionid' => 92));
+        }
+        if (strpos($sql, 'SELECT fieldid') === 0) {
+            return array(array('fieldid' => 501));
+        }
+        if (preg_match('/^DROP TABLE `([^`]+)`/', $sql, $matches)) {
+            unset($this->tables[$matches[1]]);
+        }
+        if (strpos($sql, 'ALTER TABLE vtiger_users DROP COLUMN phone_crm_extension') === 0) {
+            $this->columns['vtiger_users'] = array('id');
+        }
+        return true;
+    }
+
+    public function num_rows($result)
+    {
+        return is_array($result) ? count($result) : 0;
+    }
+
+    public function query_result($result, $row, $column)
+    {
+        return $result[$row][$column];
+    }
+
+    public function getColumnNames($table)
+    {
+        return isset($this->columns[$table]) ? $this->columns[$table] : array();
+    }
+}
+
+require_once dirname(__DIR__, 2) . '/include/utils/PBXManagerCleanup.php';
+$pbxRoot = sys_get_temp_dir() . '/berlicrm-pbx-test-' . bin2hex(random_bytes(6));
+mkdir($pbxRoot . '/packages/vtiger/mandatory', 0700, true);
+mkdir($pbxRoot . '/modules/PBXManager', 0700, true);
+mkdir($pbxRoot . '/layouts/vlayout/modules/PBXManager', 0700, true);
+file_put_contents($pbxRoot . '/packages/vtiger/mandatory/PBXManager.zip', 'obsolete');
+file_put_contents($pbxRoot . '/modules/PBXManager/legacy.php', '<?php $log->fatal("Links Removed");');
+file_put_contents($pbxRoot . '/layouts/vlayout/modules/PBXManager/legacy.tpl', 'obsolete');
+$adb = new UpdateTestPBXDatabase();
+$legacyModule = new UpdateTestPBXModule();
+Vtiger_Module::$testInstance = $legacyModule;
+(new BerliCRM_PBXManager_Cleanup($adb, $pbxRoot))->run();
+updateTestCheck($legacyModule->deleteArgument === false, 'Legacy PBX uninstall handler was not bypassed');
+updateTestCheck(!isset($adb->tables['vtiger_pbxmanager_phonelookup']), 'PBX lookup table was retained');
+updateTestCheck(!in_array('phone_crm_extension', $adb->columns['vtiger_users'], true), 'Legacy user extension column was retained');
+updateTestCheck(!is_dir($pbxRoot . '/modules/PBXManager'), 'Legacy PBX module files were retained');
+Vtiger_Module::$testInstance = false;
+(new BerliCRM_PBXManager_Cleanup($adb, $pbxRoot))->run();
+updateTestRemove($pbxRoot);
+
+$project = updateTestProject();
+try {
+    file_put_contents($project . '/composer.phar', 'phar');
+    $runner = function ($arguments) use ($project) {
+        if ($arguments[0] === 'composer') {
+            return array('code' => 127, 'output' => array('not found'));
+        }
+        if (in_array('--version', $arguments, true)) {
+            return array('code' => 0, 'output' => array('Composer version 2.local'));
+        }
+        if (in_array('install', $arguments, true)) {
+            file_put_contents($project . '/vendor/autoload.php', '<?php');
+            return array('code' => 0, 'output' => array());
+        }
+        return array('code' => 1, 'output' => array());
+    };
+    $result = (new BerliCRM_Composer_Update($runner))->installLockedDependencies($project);
+    updateTestCheck($result['command'] === 'php composer.phar', 'Local composer.phar was not selected');
+} finally {
+    updateTestRemove($project);
+}
+
+$project = updateTestProject();
+try {
+    $setupContents = '<?php // verified test installer';
+    $downloader = function ($url, $destination) use ($setupContents) {
+        $contents = strpos($url, 'installer.sig') !== false ? hash('sha384', $setupContents) : $setupContents;
+        return file_put_contents($destination, $contents) !== false;
+    };
+    $runner = function ($arguments) use ($project) {
+        if ($arguments[0] === 'composer') {
+            return array('code' => 127, 'output' => array('not found'));
+        }
+        if (isset($arguments[1]) && strpos($arguments[1], 'berlicrm-composer-setup-') !== false) {
+            file_put_contents($project . '/composer.phar', 'phar');
+            return array('code' => 0, 'output' => array());
+        }
+        if (in_array('--version', $arguments, true)) {
+            return array('code' => 0, 'output' => array('Composer version 2.downloaded'));
+        }
+        if (in_array('install', $arguments, true)) {
+            file_put_contents($project . '/vendor/autoload.php', '<?php');
+            return array('code' => 0, 'output' => array());
+        }
+        return array('code' => 1, 'output' => array());
+    };
+    $result = (new BerliCRM_Composer_Update($runner, $downloader))->installLockedDependencies($project);
+    updateTestCheck($result['version'] === 'Composer version 2.downloaded', 'Verified Composer download was not used');
+} finally {
+    updateTestRemove($project);
+}
+
+$project = updateTestProject();
+try {
+    $runner = function () { return array('code' => 127, 'output' => array('not found')); };
+    $badSignature = function ($url, $destination) {
+        return file_put_contents($destination, strpos($url, 'installer.sig') !== false ? str_repeat('0', 96) : 'installer') !== false;
+    };
+    updateTestExpectFailure(function () use ($project, $runner, $badSignature) {
+        (new BerliCRM_Composer_Update($runner, $badSignature))->installLockedDependencies($project);
+    }, 'signature verification failed');
+    updateTestCheck(!is_file($project . '/composer.phar'), 'Invalid installer created composer.phar');
+} finally {
+    updateTestRemove($project);
+}
+
+$project = updateTestProject();
+try {
+    $runner = function ($arguments) {
+        if (in_array('--version', $arguments, true)) {
+            return array('code' => 0, 'output' => array('Composer version 2.test'));
+        }
+        return array('code' => 7, 'output' => array('install failed'));
+    };
+    updateTestExpectFailure(function () use ($project, $runner) {
+        (new BerliCRM_Composer_Update($runner))->installLockedDependencies($project);
+    }, 'exit code 7');
+} finally {
+    updateTestRemove($project);
+}
+
+$updater = file_get_contents(dirname(__DIR__, 2) . '/db_update.php');
+$moduleBasic = file_get_contents(dirname(__DIR__, 2) . '/vtlib/Vtiger/ModuleBasic.php');
+$pbxCleanup = file_get_contents(dirname(__DIR__, 2) . '/include/utils/PBXManagerCleanup.php');
+$composerPosition = strpos($updater, 'installLockedDependencies(__DIR__)');
+$firstDatabaseChange = strpos($updater, 'installWorkflowMailTracking()');
+$pbxPosition = strpos($updater, 'new BerliCRM_PBXManager_Cleanup');
+$currentReleaseCheck = strpos($updater, 'if ($installedtag == $current_release_tag)');
+updateTestCheck($composerPosition !== false && $composerPosition < $firstDatabaseChange, 'Composer does not run before database changes');
+updateTestCheck($pbxPosition !== false && $pbxPosition < $currentReleaseCheck, 'PBX cleanup does not run for current releases');
+updateTestCheck(strpos($pbxCleanup, '$module->delete(false)') !== false, 'PBX cleanup can still run the legacy uninstall handler');
+updateTestCheck(strpos($moduleBasic, 'if($triggerPreUninstall)') !== false, 'Module deletion cannot suppress legacy uninstall handlers');
+
+ob_start();
+BerliCRM_Update_Page::render(
+    '<old>',
+    'new',
+    array(array('title' => 'Composer', 'state' => 'error', 'message' => '<unsafe>')),
+    '<script>alert(1)</script>',
+    'Failed safely',
+    'error'
+);
+$page = ob_get_clean();
+updateTestCheck(strpos($page, '&lt;old&gt;') !== false, 'UI did not escape the version');
+updateTestCheck(strpos($page, '&lt;unsafe&gt;') !== false, 'UI did not escape a status message');
+updateTestCheck(strpos($page, '<script>alert(1)</script>') === false, 'UI emitted unsafe technical output');
+updateTestCheck(strpos($page, '<details class="log" open>') !== false, 'Error log is not expanded');
+
+echo "Updater maintenance tests passed.\n";

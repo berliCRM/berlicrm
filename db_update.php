@@ -1,12 +1,7 @@
-<!DOCTYPE html><html>
-<meta http-equiv="cache-control" content="no-cache, must-revalidate, post-check=0, pre-check=0" />
-<meta http-equiv="cache-control" content="max-age=0" />
-<meta http-equiv="expires" content="0" />
-<meta http-equiv="expires" content="Tue, 01 Jan 1980 1:00:00 GMT" />
-<meta http-equiv="pragma" content="no-cache" />
-
-<head><title>BerliCRM updater</title><style>body { font-family: Open sans,sans-serif;}</style>
 <?php
+
+// Capture the legacy updater output and render it safely inside the final page.
+ob_start();
 
 /**
  * Applies repeatable CRM schema, module and integration updates.
@@ -24,6 +19,9 @@
 require_once 'includes/main/WebUI.php';
 require_once 'include/utils/utils.php';
 require_once 'include/utils/VersionUtils.php';
+require_once __DIR__ . '/include/utils/ComposerUpdate.php';
+require_once __DIR__ . '/include/utils/PBXManagerCleanup.php';
+require_once __DIR__ . '/include/utils/UpdatePage.php';
 include_once 'vtlib/Vtiger/Module.php';
 include_once 'include/Webservices/Utils.php';
 require_once 'vtlib/Vtiger/Package.php';
@@ -33,6 +31,54 @@ require_once('modules/Install/models/InitSchema.php');
 
 ini_set('display_errors','on'); error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING);
 global $adb;
+
+$updatePageRendered = false;
+$installedVersionLabel = 'Unknown installation';
+$updateStatuses = array(
+    'composer' => array('title' => 'Composer dependencies', 'state' => 'pending', 'message' => 'Waiting for the release check.'),
+    'pbx' => array('title' => 'PBXManager cleanup', 'state' => 'pending', 'message' => 'Waiting for cleanup.'),
+    'crm' => array('title' => 'CRM update', 'state' => 'pending', 'message' => 'Waiting for prerequisites.'),
+);
+
+/**
+ * Finishes the buffered updater output and renders the standalone result page.
+ */
+$renderUpdatePage = function ($title, $outcome) use (
+    &$updatePageRendered,
+    &$installedVersionLabel,
+    &$updateStatuses,
+    $current_release_tag
+) {
+    if ($updatePageRendered) {
+        return;
+    }
+    $technicalLog = ob_get_level() > 0 ? ob_get_clean() : '';
+    $updatePageRendered = true;
+    BerliCRM_Update_Page::render(
+        $installedVersionLabel,
+        $current_release_tag,
+        array_values($updateStatuses),
+        $technicalLog,
+        $title,
+        $outcome
+    );
+};
+
+// Convert unexpected fatal errors into a clear result card while retaining the
+// detailed diagnostic in the server error log.
+register_shutdown_function(function () use (&$updatePageRendered, &$updateStatuses, $renderUpdatePage) {
+    $error = error_get_last();
+    $fatalTypes = array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR);
+    if (!$updatePageRendered && $error && in_array($error['type'], $fatalTypes, true)) {
+        error_log('berliCRM updater fatal error: ' . $error['message'] . ' in ' . $error['file'] . ':' . $error['line']);
+        $updateStatuses['crm'] = array(
+            'title' => 'CRM update',
+            'state' => 'error',
+            'message' => 'The update stopped unexpectedly. Review the server error log.',
+        );
+        $renderUpdatePage('The update stopped because of a fatal PHP error.', 'error');
+    }
+});
 
 /**
  * Updates installed modules from available mandatory and optional ZIP packages.
@@ -253,16 +299,65 @@ function hasPrimaryKey($tableName) {
 }
 
 $installedtag = BerliCRM_Version_Utils::getInstalledTag($adb);
+$installedVersionLabel = ($installedtag === null || $installedtag === '')
+    ? 'Unversioned installation'
+    : $installedtag;
+
+// Composer must succeed before an actual release update changes the database.
+if ($installedtag != $current_release_tag) {
+    $updateStatuses['composer']['state'] = 'running';
+    $updateStatuses['composer']['message'] = 'Installing the versions recorded in composer.lock.';
+    try {
+        $composerResult = (new BerliCRM_Composer_Update())->installLockedDependencies(__DIR__);
+        $updateStatuses['composer']['state'] = 'success';
+        $updateStatuses['composer']['message'] = 'Dependencies installed with ' . $composerResult['command'] . '.';
+        echo PHP_EOL . 'Composer: ' . $composerResult['version'] . PHP_EOL;
+        echo implode(PHP_EOL, $composerResult['output']) . PHP_EOL;
+    } catch (Throwable $exception) {
+        $updateStatuses['composer']['state'] = 'error';
+        $updateStatuses['composer']['message'] = 'Dependency installation failed before database changes were made.';
+        $updateStatuses['crm']['state'] = 'skipped';
+        $updateStatuses['crm']['message'] = 'CRM changes were not started.';
+        echo PHP_EOL . 'Composer error: ' . $exception->getMessage() . PHP_EOL;
+        $renderUpdatePage('Composer dependencies could not be installed.', 'error');
+        return;
+    }
+} else {
+    $updateStatuses['composer']['state'] = 'skipped';
+    $updateStatuses['composer']['message'] = 'No dependency update is required for the current release.';
+}
+
+// Always repair retired PBXManager installations, including systems whose CRM
+// release tag is already current.
+$updateStatuses['pbx']['state'] = 'running';
+$updateStatuses['pbx']['message'] = 'Removing retired PBXManager data and metadata.';
+try {
+    $pbxMessages = (new BerliCRM_PBXManager_Cleanup($adb, __DIR__))->run();
+    $updateStatuses['pbx']['state'] = 'success';
+    $updateStatuses['pbx']['message'] = 'PBXManager cleanup completed.';
+    echo PHP_EOL . implode(PHP_EOL, $pbxMessages) . PHP_EOL;
+} catch (Throwable $exception) {
+    $updateStatuses['pbx']['state'] = 'error';
+    $updateStatuses['pbx']['message'] = 'Cleanup failed; the CRM release update was stopped.';
+    $updateStatuses['crm']['state'] = 'skipped';
+    $updateStatuses['crm']['message'] = 'CRM changes were not started.';
+    echo PHP_EOL . 'PBXManager cleanup error: ' . $exception->getMessage() . PHP_EOL;
+    $renderUpdatePage('PBXManager cleanup could not be completed.', 'error');
+    return;
+}
+
 echo "<br>\n Install or upgrade workflow email tracking START ";
 Install_InitSchema_Model::installWorkflowMailTracking();
 echo "<br>\n Install or upgrade workflow email tracking END ";
 if ($installedtag == $current_release_tag) {
-	die("This installation of berliCRM is up to date.");
+    $updateStatuses['crm']['state'] = 'skipped';
+    $updateStatuses['crm']['message'] = 'The installed release is already current.';
+    $renderUpdatePage('This berliCRM installation is up to date.', 'skipped');
+    return;
 }
 
-$installedVersionLabel = ($installedtag === null || $installedtag === '')
-    ? 'an unversioned installation'
-    : $installedtag;
+$updateStatuses['crm']['state'] = 'running';
+$updateStatuses['crm']['message'] = 'Applying database, module, and integration updates.';
 echo "<h1>Updating from $installedVersionLabel to $current_release_tag..</h1>";
 {
     echo "Remove special UI types of salutation and name fields in leads and contacts...";
@@ -1184,59 +1279,6 @@ foreach ($newValues as $value) {
 }
 
 
-/**
- * Checks whether a project directory contains Composer manifest and lock files.
- *
- * @param string $projectPath Project directory to inspect.
- * @return bool Whether both Composer files exist.
- */
-function isComposerUsed(string $projectPath = __DIR__): bool
-{
-    $composerJson = $projectPath . DIRECTORY_SEPARATOR . 'composer.json';
-    $composerLock = $projectPath . DIRECTORY_SEPARATOR . 'composer.lock';
-
-    return file_exists($composerJson) && file_exists($composerLock);
-}
-
-if (isComposerUsed('../..')) {
-    echo '<pre>Composer config found, try to update project ...</pre>';
-    putenv("COMPOSER_HOME=../..");
-    $composerCmd = '';
-
-    // Try 'composer --version' (works on Linux, macOS, and Windows if in PATH)
-    exec('composer --version 2>&1', $output, $returnVar);
-    if ($returnVar === 0 && isset($output[0]) && stripos($output[0], 'composer') !== false) {
-        // hier konnte doppelte update update entstehen, solllte es aber nur einen geben. 
-        $composerCmd = 'composer -d ../.. -n'; // hier war mal "update" da
-        echo '<pre>' . $composerCmd . ' found: ' . $output[0] . '</pre>';
-    } else {
-        unset($output);
-        exec('php ../../composer.phar --version 2>&1', $output, $returnVar);
-        if ($returnVar === 0 && isset($output[0]) && stripos($output[0], 'composer') !== false) {
-            $composerCmd = 'php ../../composer.phar -d ../.. -n'; // hier war mal "update" da
-            echo '<pre>' . $composerCmd . ' found: ' . $output[0] . '</pre>';
-        }
-    }
-    if (!empty($composerCmd)) {
-        // hier konnte doppelte update update entstehen, solllte es aber nur einen geben. 
-        echo '<pre>Running ' . $composerCmd . ' update ...</pre>';
-
-        $cmd = "$composerCmd update 2>&1";
-        $output = [];
-        $returnCode = 0;
-        exec($cmd, $output, $returnCode);
-        if ($returnCode === 0) {
-            echo '<pre>Composer update completed successfully.</pre>';
-        } else {
-            echo '<pre>Composer update failed with return code: ' . $returnCode . '</pre>';
-            echo '<pre>' . implode(PHP_EOL, $output) . '</pre>';
-        }
-    }
-} else {
-    echo '<pre>Composer is not installed. Please run installComposer.php first.</pre>';
-}
-
-
 $tagDir = basename(__DIR__);
 if (strpos($tagDir, '1.0') === 0) {
     $newTag = 'berlicrm-'. $tagDir;
@@ -1644,23 +1686,11 @@ berli_outlookAddinUpdate();
 echo "<br>\n Install Outlook Add-in menu and webservices END ";
 // Outlook add-in update END
 
-// remove PBXManager reference if present START
-echo "<br>\n Remove PBXManager reference if present START ";
-$path = 'packages/vtiger/mandatory/PBXManager.zip';
-if (file_exists($path)) {
-	unlink($path);
-}
-$moduleName = 'PBXManager';
-$moduleInstance = Vtiger_Module::getInstance($moduleName);
-if ($moduleInstance) {
-	$moduleInstance->delete();
-}
-echo "<br>\n Remove PBXManager reference if present END ";
-// remove PBXManager reference if present END
-
-///////////////////////////////////////////////////////////////////////////
-// on the End, we set update of Version Nummer and updates of all Modules:
+// Update all packaged modules before recording the successfully installed release.
 berli_updateAllModules();
 
 BerliCRM_Version_Utils::setInstalledTag($adb, $current_release_tag, $vtiger_current_version);
 echo "<h2>Finished updating to $current_release_tag!</h2>";
+$updateStatuses['crm']['state'] = 'success';
+$updateStatuses['crm']['message'] = 'Database, module, and integration updates completed.';
+$renderUpdatePage('berliCRM was updated successfully.', 'success');

@@ -104,6 +104,6 @@ $currentCheck = strpos($updater, 'if ($installedtag == $current_release_tag)');
 $versionWrite = strpos($updater, 'BerliCRM_Version_Utils::setInstalledTag');
 check($currentCheck !== false && $versionWrite !== false, 'Updater version handling is incomplete');
 check($currentCheck < $versionWrite, 'Current installations are not stopped before the version write');
-check(strpos($updater, 'an unversioned installation') !== false, 'Unversioned installations are not identified');
+check(strpos($updater, 'Unversioned installation') !== false, 'Unversioned installations are not identified');
 
 echo "Version and PHP compatibility tests passed.\n";
