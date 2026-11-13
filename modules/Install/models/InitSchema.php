@@ -751,7 +751,11 @@ class Install_InitSchema_Model
             "1.0$ => 123,456,789.50$ <br/>");
     }
 
-    //crm-now: modifications to DB during install
+    /**
+     * Apply CRM customizations and register built-in settings tools after installation.
+     *
+     * @return bool True after the installation completion marker is written.
+     */
     public static function setCRMNOWmodifications()
     {
         global $adb;
@@ -836,6 +840,8 @@ class Install_InitSchema_Model
 
         self::installWorkflowMailTracking();
 
+        self::installInactiveUserData();
+
         // Office add-ins installation START
         // New installations need the same registrations as the CRM updater.
         require_once 'modules/Settings/WordAddin/models/Module.php';
@@ -866,6 +872,17 @@ class Install_InitSchema_Model
     {
         require_once 'modules/Settings/MailTracker/models/Module.php';
         Settings_MailTracker_Module_Model::install();
+    }
+
+    /**
+     * Register the inactive-user data settings page for new and existing installations.
+     *
+     * @return void
+     */
+    public static function installInactiveUserData()
+    {
+        require_once 'modules/Settings/Vtiger/models/inactiveUserData.php';
+        Settings_Vtiger_inactiveUserData_Model::registerSettingsMenu();
     }
 
     private static function createProfileAndRole()

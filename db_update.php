@@ -349,6 +349,9 @@ try {
 echo "<br>\n Install or upgrade workflow email tracking START ";
 Install_InitSchema_Model::installWorkflowMailTracking();
 echo "<br>\n Install or upgrade workflow email tracking END ";
+echo "<br>\n Register inactive-user data settings START ";
+Install_InitSchema_Model::installInactiveUserData();
+echo "<br>\n Register inactive-user data settings END ";
 if ($installedtag == $current_release_tag) {
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'The installed release is already current.';
