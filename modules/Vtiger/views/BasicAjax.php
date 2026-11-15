@@ -220,6 +220,9 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		$viewer->assign('IS_ADVANCE_SEARCH', $isAdvanceSearch);
 		$viewer->assign('ALL_RESULT_COUNT', $allResultCount);
 		$viewer->assign('ROWS_LIMIT', $rowsLimit);
+		$globalSearchResultLinkTarget = ($GLOBALS['global_search_result_link_target'] ?? '_blank') === '_self'
+			? '_self' : '_blank';
+		$viewer->assign('GLOBAL_SEARCH_RESULT_LINK_TARGET', $globalSearchResultLinkTarget);
 
 		echo $viewer->view('UnifiedSearchResults.tpl', '', true);
 	}	
