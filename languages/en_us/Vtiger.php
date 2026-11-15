@@ -9,6 +9,7 @@
  * Reviewed by crm-now GmbH
  * *********************************************************************************** */
 $languageStrings = array(
+    'LBL_GLOBAL_SEARCH_MODULES_UNAVAILABLE' => 'The following modules could not be searched. Results from the remaining modules are shown:',
     '--None--' => '--None--',
     'Account Name' => 'Organization Name',
     'Accounts' => 'Organizations',

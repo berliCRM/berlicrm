@@ -40,7 +40,13 @@
 			</div>
 		</div>
 		<div class="contents">
-			{if $totalCount eq $rowsLimit}
+			{if !empty($SEARCH_SKIPPED_MODULES)}
+				<div class="alert alert-warning" role="status">
+					{vtranslate('LBL_GLOBAL_SEARCH_MODULES_UNAVAILABLE','Vtiger')}&nbsp;
+					{foreach $SEARCH_SKIPPED_MODULES as $SKIPPED_MODULE name=skippedModules}{if !$smarty.foreach.skippedModules.first}, {/if}{vtranslate($SKIPPED_MODULE,$SKIPPED_MODULE)|escape:'html'}{/foreach}
+				</div>
+			{/if}
+			{if !empty($SEARCH_LIMIT_REACHED) || ($IS_ADVANCE_SEARCH && $rowsLimit gt 0 && $totalCount eq $rowsLimit)}
 				<div class='alert alert-block'>
 					<button type=button class="close" data-dismiss="alert">&times;</button>
 					{if $SEARCH_MODULE}

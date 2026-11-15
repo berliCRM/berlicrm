@@ -469,28 +469,81 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 	}
 
 	/**
+	 * Determine whether a module represents searchable CRM records.
+	 *
+	 * Extension screens can have stale entity flags in older installations. They
+	 * lack a CRM base table and primary key, even when they manage utility tables.
+	 * Real record modules supplied by extensions remain eligible. Module-specific
+	 * quick-search opt-outs are respected as well.
+	 *
+	 * @param string $moduleName Internal module name.
+	 * @return bool Whether the module supports record searches.
+	 * @throws Throwable If its module model or entity class cannot be loaded.
+	 */
+	protected static function isGlobalSearchModule($moduleName) {
+		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
+		if (!$moduleModel || !$moduleModel->isEntityModule() || !$moduleModel->isQuickSearchEnabled()) {
+			return false;
+		}
+		$entity = CRMEntity::getInstance($moduleName);
+		$baseTable = $entity->table_name ?? null;
+		$primaryKey = $entity->table_index ?? null;
+		return is_string($baseTable) && $baseTable !== ''
+			&& is_string($primaryKey) && $primaryKey !== '';
+	}
+
+	/**
 	 * Return records matching a global or module-specific search term.
 	 *
 	 * Search behavior and result labels are controlled by
 	 * berli_globalsearch_settings. Results are keyed by module and CRM record ID.
+	 * Inactive/non-entity modules are excluded. Metadata failures are reported
+	 * separately so one broken module cannot discard the remaining search results.
 	 *
 	 * @param string $searchKey Search term.
 	 * @param string|false $moduleName Optional module restriction.
 	 * @return Vtiger_Record_Model[][] Matching records grouped by module and CRM ID.
 	 */
 	public static function getSearchResult($searchKey, $moduleName = false) {
+		$result = self::getSearchResultWithDiagnostics($searchKey, $moduleName);
+		return $result['records'];
+	}
+
+	/**
+	 * Search records and return metadata failures without changing the legacy search API.
+	 *
+	 * The separate entry point preserves two-argument overrides in Leads, Products
+	 * and extensions while allowing the global-search view to report partial results.
+	 *
+	 * At most 100 matching IDs are loaded as full records. Each query fetches only
+	 * the remaining budget plus one ID to detect additional matches.
+	 * Automatic field selection omits administrative user assignments; explicitly
+	 * configured search fields remain searchable.
+	 *
+	 * @param string $searchKey Search term.
+	 * @param string|false $moduleName Optional module restriction.
+	 * @return array{records: array, skipped_modules: string[], limit: int, limit_reached: bool}
+	 *     Results, failed modules and the global result limit.
+	 */
+	public static function getSearchResultWithDiagnostics($searchKey, $moduleName = false) {
 		$adb = PearDatabase::getInstance();
 		$currentUserModel = Users_Record_Model::getCurrentUserModel();
 		$matchingRecords = array();
+		$skippedModules = array();
+		$resultLimit = 100;
+		$candidateCount = 0;
+		$limitReached = false;
+		$searchKey = is_scalar($searchKey) ? trim((string)$searchKey) : '';
 		
 		// do nothing for empty search value
-		if (!empty($searchKey)) {
+		if ($searchKey !== '') {
 			//decide search mode
 			if (empty($moduleName)) {
 				// global search through every module that isn't turned off
 				$query = "SELECT * FROM berli_globalsearch_settings
 						  INNER JOIN vtiger_tab ON vtiger_tab.tabid = berli_globalsearch_settings.gstabid
 						  WHERE berli_globalsearch_settings.turn_off = ?
+						    AND vtiger_tab.isentitytype = 1 AND vtiger_tab.presence IN (0,2)
 						  ORDER BY berli_globalsearch_settings.sequence ASC;";
 				$res = $adb->pquery($query, array(1));
 			}
@@ -499,7 +552,8 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 				// if module is selected still search it even if turn_off flag is set
 				$query = "SELECT * FROM berli_globalsearch_settings
 						  INNER JOIN vtiger_tab ON vtiger_tab.tabid = berli_globalsearch_settings.gstabid
-						  WHERE vtiger_tab.name = ?;";
+						  WHERE vtiger_tab.name = ?
+						    AND vtiger_tab.isentitytype = 1 AND vtiger_tab.presence IN (0,2);";
 				$res = $adb->pquery($query, array($moduleName));
 			}
 			if ($res) {
@@ -509,6 +563,19 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 					$iModuleName = $row['name'];
 					$searchAll = $row['searchall'];
 					$displayFields = array_filter(array_map('trim', explode(',', (string)$row['displayfield'])));
+					if (!Users_Privileges_Model::isPermitted($iModuleName, 'DetailView')) {
+						continue;
+					}
+					try {
+						if (!self::isGlobalSearchModule($iModuleName)) {
+							continue;
+						}
+					} catch (Throwable $error) {
+						error_log('Global search metadata failed for module '.$iModuleName.': '.$error->getMessage());
+						$skippedModules[] = $iModuleName;
+						continue;
+					}
+					$queryLimit = $resultLimit - $candidateCount + 1;
 
 					// only search label fields if searchall isn't 1 and search isn't specified for certain module
 					if (empty($searchAll) && empty($moduleName)) {
@@ -516,39 +583,70 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 						$searchQuery = "SELECT DISTINCT vtiger_crmentity.crmid FROM vtiger_crmentity
 										LEFT JOIN berli_globalsearch_data ON berli_globalsearch_data.gscrmid = vtiger_crmentity.crmid
 										WHERE vtiger_crmentity.deleted = 0 AND vtiger_crmentity.setype = ? AND (vtiger_crmentity.label LIKE ? OR berli_globalsearch_data.searchlabel LIKE ?)";
-						$searchRes = $adb->pquery($searchQuery, array($iModuleName, "%{$searchKey}%", "%{$searchKey}%"));
+						$searchRes = $adb->pquery($searchQuery.' LIMIT '.$queryLimit, array($iModuleName, "%{$searchKey}%", "%{$searchKey}%"));
 					} else {
-						$queryGenerator = new QueryGenerator($iModuleName, $currentUserModel);
-						$queryGenerator->setFields(array('id'));
-						$fieldObjects = $queryGenerator->getModuleFields();
-						$queryGenerator->startGroup('');
-						// empty means search through every field
-						if (empty($searchColumns)) {
-							$fieldList = array_keys($fieldObjects);
-						} else {
-							$fieldList = explode(',', $searchColumns);
-						}
-						foreach ($fieldList AS $fieldName) {
-							// check for valid date values as it would create faulty conditions otherwise, e.g. createdtime LIKE '%%'
-							$fieldDataType = $fieldObjects[$fieldName]->getFieldDataType();
-							if ($fieldDataType == 'date' || $fieldDataType == 'datetime') {
-								$tmpVal = $value = getValidDBInsertDateTimeValue($searchKey);
-								if (empty($tmpVal)) {
+						try {
+							$queryGenerator = new QueryGenerator($iModuleName, $currentUserModel);
+							$queryGenerator->setFields(array('id'));
+							$fieldObjects = $queryGenerator->getModuleFields();
+							$queryGenerator->startGroup('');
+							// empty means search through every field
+							if (empty($searchColumns)) {
+								$fieldList = array_keys($fieldObjects);
+							} else {
+								$fieldList = explode(',', $searchColumns);
+							}
+							foreach ($fieldList AS $fieldName) {
+								$fieldName = trim($fieldName);
+								// Settings store database column names, which may differ from field names.
+								if (!isset($fieldObjects[$fieldName])) {
+									foreach ($fieldObjects as $candidateName => $fieldObject) {
+										if ($fieldObject->getColumnName() === $fieldName) {
+											$fieldName = $candidateName;
+											break;
+										}
+									}
+								}
+								if (!isset($fieldObjects[$fieldName])) {
 									continue;
 								}
-							// search values on numeric fields won't get '' around their value and thus be broken for string values
-							} elseif (($fieldDataType == 'double' || $fieldDataType == 'integer' || $fieldDataType == 'currency') && !is_numeric($searchKey)) {
-								continue;
-							} elseif ($fieldDataType == 'boolean') {
+								// check for valid date values as it would create faulty conditions otherwise, e.g. createdtime LIKE '%%'
+								$fieldDataType = $fieldObjects[$fieldName]->getFieldDataType();
+								if (empty($searchColumns) && ($fieldDataType === 'owner'
+										|| ($fieldObjects[$fieldName]->getTableName() === 'vtiger_crmentity'
+											&& in_array($fieldObjects[$fieldName]->getColumnName(), array('smownerid', 'smcreatorid', 'modifiedby'), true)))) {
+									continue;
+								}
+								if ($fieldDataType == 'date' || $fieldDataType == 'datetime') {
+									// Do not pass arbitrary text or wildcard patterns to the date converter.
+									if (!preg_match('/^\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}(?: \d{1,2}:\d{2}(?::\d{2})?)?$/D', $searchKey)) {
+										continue;
+									}
+									$tmpVal = getValidDBInsertDateTimeValue($searchKey);
+									if (empty($tmpVal)) {
+										continue;
+									}
+								// search values on numeric fields won't get '' around their value and thus be broken for string values
+								} elseif (($fieldDataType == 'double' || $fieldDataType == 'integer' || $fieldDataType == 'currency') && !is_numeric($searchKey)) {
+									continue;
+								} elseif ($fieldDataType == 'boolean') {
+									continue;
+								}
+								// operator 'c' will search for LIKE %VALUE%
+								$queryGenerator->addCondition($fieldName, $searchKey, 'c', 'OR', false, NULL, true);
+							}
+							// addCondition can reject reference fields without accessible target modules.
+							if ($queryGenerator->conditionInstanceCount === 0) {
 								continue;
 							}
-							$queryGenerator->addWhereField($fieldName);
-							// operator 'c' will search for LIKE %VALUE%
-							$queryGenerator->addCondition($fieldName, $searchKey, 'c', 'OR', false, NULL, true);
+							$queryGenerator->endGroup();
+							$searchQuery = preg_replace('/\ASELECT\s+/i', 'SELECT DISTINCT ', $queryGenerator->getQuery(), 1);
+							$searchRes = $adb->pquery($searchQuery.' LIMIT '.$queryLimit, array());
+						} catch (Throwable $error) {
+							error_log('Global search metadata failed for module '.$iModuleName.': '.$error->getMessage());
+							$skippedModules[] = $iModuleName;
+							continue;
 						}
-						$queryGenerator->endGroup();
-						$searchQuery = $queryGenerator->getQuery();
-						$searchRes = $adb->pquery($searchQuery, array());
 					}
 					if ($searchRes) {
 						while ($searchRow = $adb->getNextRow($searchRes, false)) {
@@ -559,6 +657,11 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 							if (isset($matchingRecords[$iModuleName][$crmId])) {
 								continue;
 							}
+							if ($candidateCount >= $resultLimit) {
+								$limitReached = true;
+								break 2;
+							}
+							$candidateCount++;
 							// catch converted Leads this way
 							try {
 								$recordModel = Vtiger_Record_Model::getInstanceById($crmId, $iModuleName);
@@ -576,7 +679,8 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 				}
 			}
 		}
-		return $matchingRecords;
+		return array('records'=>$matchingRecords, 'skipped_modules'=>$skippedModules,
+			'limit'=>$resultLimit, 'limit_reached'=>$limitReached);
 	}
 	
 	public static function getEntitySearchResult($searchKey, $module=false) {

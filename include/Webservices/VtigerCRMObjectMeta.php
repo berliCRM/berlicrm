@@ -21,6 +21,13 @@ class VtigerCRMObjectMeta extends EntityMeta {
 	protected $hasDeleteAccess;
 	private $assignUsers;
 	
+	/**
+	 * Build entity metadata only from a valid CRM table definition.
+	 *
+	 * @param VtigerWebserviceObject $webserviceObject Registered webservice entity.
+	 * @param Users|Users_Record_Model $user Current CRM user.
+	 * @throws WebServiceException If the module has no usable table metadata.
+	 */
 	function __construct($webserviceObject,$user){
 		
 		parent::__construct($webserviceObject,$user);
@@ -39,11 +46,20 @@ class VtigerCRMObjectMeta extends EntityMeta {
 		$this->hasWriteAccess = false;
 		$this->hasDeleteAccess = false;
 		$instance = vtws_getModuleInstance($this->webserviceObject);
-		$this->idColumn = $instance->tab_name_index[$instance->table_name];
-		$this->baseTable = $instance->table_name;
-		$this->tableList = $instance->tab_name;
-		$this->tableIndexList = $instance->tab_name_index;
-		if(in_array('vtiger_crmentity',$instance->tab_name)){
+		$tables = $instance->tab_name ?? null;
+		$indexes = $instance->tab_name_index ?? null;
+		$baseTable = $instance->table_name ?? null;
+		if (!is_array($tables) || !$tables || !is_array($indexes) || !is_string($baseTable)
+				|| $baseTable === '' || !isset($indexes[$baseTable])
+				|| !is_string($indexes[$baseTable]) || $indexes[$baseTable] === '') {
+			throw new WebServiceException(WebServiceErrorCode::$UNKOWNENTITY,
+				'Invalid CRM table metadata for module '.$this->objectName);
+		}
+		$this->idColumn = $indexes[$baseTable];
+		$this->baseTable = $baseTable;
+		$this->tableList = $tables;
+		$this->tableIndexList = $indexes;
+		if(in_array('vtiger_crmentity',$tables,true)){
 			$this->defaultTableList = array('vtiger_crmentity');
 		}else{
 			$this->defaultTableList = array();

@@ -95,8 +95,10 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 	}
 
 	/**
-	 * Function to display the Search Results
-	 * @param Vtiger_Request $request
+	 * Display search results and report modules with unavailable search metadata.
+	 *
+	 * @param Vtiger_Request $request Current search request.
+	 * @return void
 	 */
 	function showSearchResults(Vtiger_Request $request) {
 		$db = PearDatabase::getInstance();
@@ -111,6 +113,8 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		//used to show the save modify filter option
 		$isAdvanceSearch = false;
 		$matchingRecords = array();
+		$skippedModules = array();
+		$searchLimitReached = false;
 		if(is_array($advFilterList) && count($advFilterList) > 0) {
 			$isAdvanceSearch = true;
 
@@ -204,11 +208,15 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 			
 			$viewer->assign('SEARCH_KEY', $searchKey);
 			$viewer->assign('SEARCH_MODULE', $searchModule);
-			$matchingRecords =  Vtiger_Record_Model::getSearchResult($searchKey, $searchModule);
+			$searchResult = Vtiger_Record_Model::getSearchResultWithDiagnostics($searchKey, $searchModule);
+			$matchingRecords = $searchResult['records'];
+			$skippedModules = $searchResult['skipped_modules'];
+			$rowsLimit = $searchResult['limit'];
+			$searchLimitReached = $searchResult['limit_reached'];
 		}
 		
 		$matchingRecordsList = array();
-		if ($matchingRecords[$moduleName]) {
+		if (!empty($matchingRecords[$moduleName])) {
 			$matchingRecordsList[$moduleName] = $matchingRecords[$moduleName];
 		}
 		foreach ($matchingRecords as $module => $recordModelsList) {
@@ -217,6 +225,8 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 
 		$viewer->assign('MODULE', $moduleName);
 		$viewer->assign('MATCHING_RECORDS', $matchingRecordsList);
+		$viewer->assign('SEARCH_SKIPPED_MODULES', $skippedModules);
+		$viewer->assign('SEARCH_LIMIT_REACHED', $searchLimitReached);
 		$viewer->assign('IS_ADVANCE_SEARCH', $isAdvanceSearch);
 		$viewer->assign('ALL_RESULT_COUNT', $allResultCount);
 		$viewer->assign('ROWS_LIMIT', $rowsLimit);
