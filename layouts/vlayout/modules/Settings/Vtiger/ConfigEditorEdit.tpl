@@ -41,7 +41,7 @@
 									<span class="span3">
 									<select class="select2 row-fluid" name="{$FIELD_NAME}">
 										{foreach key=optionName item=optionLabel from=$MODEL->getPicklistValues($FIELD_NAME)}
-											{if $FIELD_NAME == 'custom_logo_link_target'}
+											{if $FIELD_NAME == 'custom_logo_link_target' || $FIELD_NAME == 'global_search_result_link_target'}
 												<option value="{$optionName}" {if $optionName == $FIELD_DATA[$FIELD_NAME]} selected {/if}>{vtranslate($optionLabel, $QUALIFIED_MODULE)}</option>
 											{else if $FIELD_NAME != 'default_module' && $FIELD_NAME != 'default_layout' }
 												<option {if $optionLabel == $FIELD_DATA[$FIELD_NAME]} selected {/if}>{vtranslate($optionLabel, $QUALIFIED_MODULE)}</option>
