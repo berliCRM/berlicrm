@@ -7,174 +7,124 @@
  * All Rights Reserved.
  *************************************************************************************/
 jQuery.Class('Settings_Menu_Editor_Js', {}, {
-	
-	//This will store the MenuEditor Container
-	menuEditorContainer : false,
-	
-	//This will store the  MenuList selectElement
-	menuListSelectElement : false,
-	
-	//This will store the MenuEditor Form
-	menuEditorForm : false,
-	
-	/**
-	 * Function to get the MenuEditor container
-	 */
-	getContainer : function() {
-		if(this.menuEditorContainer == false) {
-			this.menuEditorContainer = jQuery('#menuEditorContainer');
-		}
-		return this.menuEditorContainer;
-	},
-	
-	/**
-	 * Function to get the MenuList select element
-	 */
-	getMenuListSelectElement : function() {
-		if(this.menuListSelectElement == false) {
-			this.menuListSelectElement = jQuery('#menuListSelectElement');
-		}
-		return this.menuListSelectElement;
-	},
-	
-	/**
-	 * Function to get the MenuEditor form
-	 */
-	getForm : function() {
-		if(this.menuEditorForm == false) {
-			this.menuEditorForm = jQuery('#menuEditorContainer');
-		}
-		return this.menuEditorForm;
-	},
-	
-	/**
-	 * Function to regiser the event to make the menu items list sortable
-	 */
-	makeMenuItemsListSortable : function() {
-		var thisInstance = this;
-		var selectElement = this.getMenuListSelectElement();
-		var select2Element = app.getSelect2ElementFromSelect(selectElement);
-		
-		//TODO : peform the selection operation in context this might break if you have multi select element in menu editor
-		//The sorting is only available when Select2 is attached to a hidden input field.
-		var select2ChoiceElement = select2Element.find('ul.select2-choices');
-		select2ChoiceElement.sortable({
-                'containment': select2ChoiceElement,
-                start: function() { jQuery('#selectedMenus').select2("onSortStart"); },
-                update: function() { 
-					jQuery('#selectedMenus').select2("onSortEnd");
-					//If sorting happened save button should show
-					thisInstance.showSaveButton();
-				}
-            });
-	},
-	
-	/**
-	 * Function which will arrange the selected element choices in order
-	 */
-	arrangeSelectChoicesInOrder : function() {
-		var container = this.getContainer();
-		var selectElement = this.getMenuListSelectElement();
-		var select2Element = app.getSelect2ElementFromSelect(selectElement);
-		
-		var choicesContainer = select2Element.find('ul.select2-choices');
-		var choicesList = choicesContainer.find('li.select2-search-choice');
-		var selectedOptions = selectElement.find('option:selected');
-		var selectedOrder = JSON.parse(jQuery('input[name="topMenuIdsList"]', container).val());
-		for(var index=selectedOrder.length ; index > 0 ; index--) {
-			var selectedValue = selectedOrder[index-1];
-			var option = selectedOptions.filter('[value="'+selectedValue+'"]');
-			choicesList.each(function(choiceListIndex,element){
-				var liElement = jQuery(element);
-				if(liElement.find('div').html() == option.html()){
-					choicesContainer.prepend(liElement);
-					return false;
-				}
-			});
-		}
-	},
-	
-	/**
-	 * Function which will get the selected columns with order preserved
-	 * @return : array of selected values in order
-	 */
-	getSelectedColumns : function() {
-		var selectElement = this.getMenuListSelectElement();
-		var select2Element = app.getSelect2ElementFromSelect(selectElement);
+    menuEditorContainer: false,
+    menuListSelectElement: false,
+    menuEditorForm: false,
 
-		var selectedValuesByOrder = {};
-		var selectedOptions = selectElement.find('option:selected');
-		var orderedSelect2Options = select2Element.find('li.select2-search-choice').find('div');
-		var i = 1;
-		orderedSelect2Options.each(function(index,element){
-			var chosenOption = jQuery(element);
-			selectedOptions.each(function(optionIndex, domOption){
-				var option = jQuery(domOption);
-				if(option.html() == chosenOption.html()) {
-					selectedValuesByOrder[i++] = option.val();
-					return false;
-				}
-			});
-		});
-		
-		return selectedValuesByOrder;
-	},
-	
-	/**
-	 * Function which will show the save button in menuEditor Container
-	 */
-	showSaveButton : function() {
-		var container = this.getContainer();
-		var saveButton = jQuery('[name="saveMenusList"]', container);
-		
-		if(app.isHidden(saveButton)) {
-			saveButton.removeClass('hide');
-		}
-	},
-	
-	registerEvents : function(e){
-		var thisInstance = this;
-		var container = thisInstance.getContainer();
-		var selectElement = thisInstance.getMenuListSelectElement();
-		var select2Element = app.getSelect2ElementFromSelect(selectElement);
-		var form = thisInstance.getForm();
-		
-		//register all select2 Elements
-		app.showSelect2ElementView(container.find('select.select2'), {_maximumSelectionSize: 7, dropdownCss : {'z-index' : 0}});
-		
-		//On change of menus list only will show the save button
-		selectElement.on('change', function() {
-			select2Element.validationEngine('hide');
-			thisInstance.showSaveButton();
-		});
-		
-		//To arrange the select choices in the order those are selected
-		thisInstance.arrangeSelectChoicesInOrder();
-		
-		//To make the menu items list sortable
-		thisInstance.makeMenuItemsListSortable();
-		
-		var params = app.getvalidationEngineOptions(true);
-		params.onValidationComplete = function(form, valid){
-			if(valid) {
-				var progressIndicatorElement = jQuery.progressIndicator({
-					'position' : 'html',
-					'blockInfo' : {
-						'enabled' : true
-					}
-				});
-				//before saving, updtae the selected modules list
-				jQuery('input[name="selectedModulesList"]', container).val(JSON.stringify(thisInstance.getSelectedColumns()));
-				return valid;
-			}
-		}
-		
-		form.validationEngine(params);
-	}
+    /** Return the settings container. */
+    getContainer: function () {
+        if (this.menuEditorContainer === false) {
+            this.menuEditorContainer = jQuery('#menuEditorContainer');
+        }
+        return this.menuEditorContainer;
+    },
+
+    /** Return the native module selector. */
+    getMenuListSelectElement: function () {
+        if (this.menuListSelectElement === false) {
+            this.menuListSelectElement = this.getContainer().find('#menuListSelectElement');
+        }
+        return this.menuListSelectElement;
+    },
+
+    /** Return the form itself so submit validation attaches to the correct node. */
+    getForm: function () {
+        if (this.menuEditorForm === false) {
+            this.menuEditorForm = this.getContainer().find('#menuEditor');
+        }
+        return this.menuEditorForm;
+    },
+
+    /** Read a choice's module ID independently of its translated caption. */
+    getChoiceModuleId: function (choice) {
+        var data = jQuery(choice).data('select2-data');
+        return data && data.id !== undefined && data.id !== null ? String(data.id) : null;
+    },
+
+    /** Sort only module chips; Select2's hidden-input sort API does not support selects. */
+    makeMenuItemsListSortable: function () {
+        var thisInstance = this;
+        var select2Element = app.getSelect2ElementFromSelect(this.getMenuListSelectElement());
+        select2Element.find('ul.select2-choices').sortable({
+            items: '> li.select2-search-choice',
+            containment: 'parent',
+            update: function () { thisInstance.showSaveButton(); }
+        });
+    },
+
+    /** Restore the configured chip order using module IDs, including duplicate captions. */
+    arrangeSelectChoicesInOrder: function () {
+        var thisInstance = this;
+        var select2Element = app.getSelect2ElementFromSelect(this.getMenuListSelectElement());
+        var choicesContainer = select2Element.find('ul.select2-choices');
+        var choicesById = {};
+        choicesContainer.find('li.select2-search-choice').each(function () {
+            var id = thisInstance.getChoiceModuleId(this);
+            if (id !== null) { choicesById[id] = jQuery(this); }
+        });
+        var selectedOrder = JSON.parse(this.getForm().find('input[name="topMenuIdsList"]').val() || '[]');
+        for (var index = selectedOrder.length - 1; index >= 0; index--) {
+            var choice = choicesById[String(selectedOrder[index])];
+            if (choice) { choicesContainer.prepend(choice); }
+        }
+    },
+
+    /** Serialize chip order by ID, retaining any selected option missing from the widget DOM. */
+    getSelectedColumns: function () {
+        var thisInstance = this;
+        var selectElement = this.getMenuListSelectElement();
+        var selectedIds = selectElement.val() || [];
+        var selected = {}, seen = {}, result = {}, position = 1;
+        jQuery.each(selectedIds, function (index, id) { selected[String(id)] = true; });
+        var select2Element = app.getSelect2ElementFromSelect(selectElement);
+        select2Element.find('li.select2-search-choice').each(function () {
+            var id = thisInstance.getChoiceModuleId(this);
+            if (id !== null && selected[id] && !seen[id]) {
+                result[position++] = id;
+                seen[id] = true;
+            }
+        });
+        jQuery.each(selectedIds, function (index, id) {
+            id = String(id);
+            if (!seen[id]) {
+                result[position++] = id;
+                seen[id] = true;
+            }
+        });
+        return result;
+    },
+
+    /** Reveal the save button after selection or order changes. */
+    showSaveButton: function () {
+        this.getContainer().find('[name="saveMenusList"]').removeClass('hide');
+    },
+
+    /** Initialize the current Select2 widget before binding events and form submission. */
+    registerEvents: function () {
+        var thisInstance = this;
+        var selectElement = this.getMenuListSelectElement();
+        app.showSelect2ElementView(selectElement, {dropdownCss: {'z-index': 0}});
+        var select2Element = app.getSelect2ElementFromSelect(selectElement);
+        selectElement.on('change', function () {
+            select2Element.validationEngine('hide');
+            thisInstance.showSaveButton();
+        });
+        this.arrangeSelectChoicesInOrder();
+        this.makeMenuItemsListSortable();
+        var params = app.getvalidationEngineOptions(true);
+        params.onValidationComplete = function (form, valid) {
+            if (!valid) { return false; }
+            thisInstance.getForm().find('input[name="selectedModulesList"]').val(
+                JSON.stringify(thisInstance.getSelectedColumns())
+            );
+            jQuery.progressIndicator({position: 'html', blockInfo: {enabled: true}});
+            return true;
+        };
+        this.getForm().validationEngine(params);
+    }
 });
 
-
-jQuery(document).ready(function(){
-	var settingMenuEditorInstance = new Settings_Menu_Editor_Js();
-	settingMenuEditorInstance.registerEvents();
-})
+jQuery(document).ready(function () {
+    var menuEditor = new Settings_Menu_Editor_Js();
+    menuEditor.registerEvents();
+});
