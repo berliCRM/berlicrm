@@ -44,17 +44,17 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 
 		$viewer = $this->getViewer($request);
 		$moduleName = $request->getModule();
-		
+
 		if($request->get('source_module')) {
 			$moduleName = $request->get('source_module');
 		}
-        
+
 		$saveFilterPermitted = true;
         $saveFilterexcludedModules =  array('ModComments','RSS','Portal','Integration','PBXManager','DashBoard');
         if(in_array($moduleName, $saveFilterexcludedModules)){
             $saveFilterPermitted = false;
         }
-        
+
 		//See if it is an excluded module, If so search in home module
 		if(in_array($moduleName, $excludedModuleForSearch)) {
 			$moduleName = 'Home';
@@ -68,7 +68,7 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 
 		$viewer->assign('SEARCHABLE_MODULES', Vtiger_Module_Model::getSearchableModules());
 		$viewer->assign('CUSTOMVIEW_MODEL', $customViewModel);
-		
+
 		if($moduleName == 'Calendar'){
 			$advanceFilterOpsByFieldType = Calendar_Field_Model::getAdvancedFilterOpsByFieldType();
 		} else{
@@ -88,7 +88,7 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		$viewer->assign('SOURCE_MODULE',$moduleName);
         $viewer->assign('SOURCE_MODULE_MODEL', $moduleModel);
 		$viewer->assign('MODULE', $module);
-        
+
         $viewer->assign('SAVE_FILTER_PERMITTED', $saveFilterPermitted);
 
 		echo $viewer->view('AdvanceSearch.tpl',$moduleName, true);
@@ -106,7 +106,7 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		$viewer = $this->getViewer($request);
 		$moduleName = $request->getModule();
 		$advFilterList = $request->get('advfilterlist');
-		
+
 		$allResultCount = 0;
 		$rowsLimit = 0;
 
@@ -139,7 +139,7 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 			$user = Users_Record_Model::getCurrentUserModel();
 			$queryGenerator = new QueryGenerator($moduleName, $user);
 			$queryGenerator->setFields(array('id'));
-          
+
             vimport('~~/modules/CustomView/CustomView.php');
             $customView = new CustomView($moduleName);
             $dateSpecificConditions = $customView->getStdFilterConditions();
@@ -201,11 +201,11 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		} else {
 			$searchKey = $request->get('value');
 			$searchModule = false;
-			
+
 			if($request->get('searchModule')) {
 				$searchModule = $request->get('searchModule');
 			}
-			
+
 			$viewer->assign('SEARCH_KEY', $searchKey);
 			$viewer->assign('SEARCH_MODULE', $searchModule);
 			$searchResult = Vtiger_Record_Model::getSearchResultWithDiagnostics($searchKey, $searchModule);
@@ -214,7 +214,7 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 			$rowsLimit = $searchResult['limit'];
 			$searchLimitReached = $searchResult['limit_reached'];
 		}
-		
+
 		$matchingRecordsList = array();
 		if (!empty($matchingRecords[$moduleName])) {
 			$matchingRecordsList[$moduleName] = $matchingRecords[$moduleName];
@@ -233,7 +233,9 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		$globalSearchResultLinkTarget = ($GLOBALS['global_search_result_link_target'] ?? '_blank') === '_self'
 			? '_self' : '_blank';
 		$viewer->assign('GLOBAL_SEARCH_RESULT_LINK_TARGET', $globalSearchResultLinkTarget);
+		$viewer->assign('DETAILED_SEARCH_URL', $isAdvanceSearch ? ''
+			: Vtiger_GlobalSearch_Model::getUrl($searchKey, $searchModule));
 
 		echo $viewer->view('UnifiedSearchResults.tpl', '', true);
-	}	
+	}
 }

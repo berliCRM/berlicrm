@@ -20,7 +20,8 @@
 {/foreach}
 <div class="globalSearchResults">
 	<div class="row-fluid">
-		<div class="header highlightedHeader padding1per">
+		<div class="header highlightedHeader padding1per" style="position:relative;padding-right:30px;box-sizing:border-box;">
+			<button type="button" class="close global-search-popup-close" data-dismiss="modal" title="{vtranslate('LBL_CLOSE','Vtiger')|escape:'html'}" aria-label="{vtranslate('LBL_CLOSE','Vtiger')|escape:'html'}" style="position:absolute;right:8px;top:4px;">&times;</button>
 			{if $IS_ADVANCE_SEARCH }
 				<div>
 					<strong>
@@ -40,6 +41,11 @@
 			</div>
 		</div>
 		<div class="contents">
+			{if !empty($DETAILED_SEARCH_URL)}
+				<div class="padding1per" style="padding:8px;border-bottom:1px solid #ddd;">
+					<a class="btn btn-small" href="{$DETAILED_SEARCH_URL|escape:'html'}" target="_blank" rel="noopener noreferrer"><i class="icon-list-alt"></i> {vtranslate('LBL_GLOBAL_SEARCH_OPEN_DETAILED','Search')}</a>
+				</div>
+			{/if}
 			{if !empty($SEARCH_SKIPPED_MODULES)}
 				<div class="alert alert-warning" role="status">
 					{vtranslate('LBL_GLOBAL_SEARCH_MODULES_UNAVAILABLE','Vtiger')}&nbsp;
@@ -49,14 +55,12 @@
 			{if !empty($SEARCH_LIMIT_REACHED) || ($IS_ADVANCE_SEARCH && $rowsLimit gt 0 && $totalCount eq $rowsLimit)}
 				<div class='alert alert-block'>
 					<button type=button class="close" data-dismiss="alert">&times;</button>
-					{if $SEARCH_MODULE}
-						{vtranslate('LBL_GLOBAL_SEARCH_MAX_MESSAGE_PART1', 'Vtiger')}&nbsp;{$rowsLimit}&nbsp;
-						{vtranslate('LBL_GLOBAL_SEARCH_MAX_MESSAGE_PART2', 'Vtiger')}&nbsp;
-						{vtranslate('LBL_GLOBAL_SEARCH_MAX_MESSAGE_PART3_FOR_MODULE', 'Vtiger')}
+					{if $IS_ADVANCE_SEARCH}
+						{vtranslate('LBL_GLOBAL_SEARCH_ADVANCED_LIMIT', 'Search')|sprintf:$rowsLimit}
+					{elseif $SEARCH_MODULE}
+						{vtranslate('LBL_GLOBAL_SEARCH_MODULE_LIMIT', 'Search')|sprintf:$rowsLimit}
 					{else}
-						{vtranslate('LBL_GLOBAL_SEARCH_MAX_MESSAGE_PART1', 'Vtiger')}&nbsp;{$rowsLimit}&nbsp;
-						{vtranslate('LBL_GLOBAL_SEARCH_MAX_MESSAGE_PART2', 'Vtiger')}&nbsp;
-						{vtranslate('LBL_GLOBAL_SEARCH_MAX_MESSAGE_PART3', 'Vtiger')}
+						{vtranslate('LBL_GLOBAL_SEARCH_POPUP_LIMIT', 'Search')|sprintf:$rowsLimit}
 					{/if}
 				</div>
 			{/if}

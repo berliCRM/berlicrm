@@ -11,6 +11,7 @@
 -->*}
 
 {strip}
+    <link rel="stylesheet" href="layouts/vlayout/modules/Vtiger/resources/GlobalSearch.css?v={$SVN_TAG|escape:'html'}">
     {assign var="announcement" value=$ANNOUNCEMENT->get('announcement')}
     {assign var='count' value=0}
     {assign var="dateFormat" value=$USER_MODEL->get('date_format')}
@@ -23,7 +24,7 @@
                 <div class="row-fluid">
                     <div class="searchElement span8">
                         <div class="select-search">
-                            <select class="chzn-select" id="basicSearchModulesList" style="width:150px;">
+                            <select class="chzn-select" id="basicSearchModulesList" style="min-width:150px;width:auto;">
                                 <option value="" class="globalSearch_module_All">{vtranslate('LBL_ALL_RECORDS', $MODULE_NAME)}</option>
                                 {foreach key=MODULE_NAME item=fieldObject from=$SEARCHABLE_MODULES}
                                     {if isset($SEARCHED_MODULE) && $SEARCHED_MODULE eq $MODULE_NAME && $SEARCHED_MODULE !== 'All'}
@@ -35,7 +36,10 @@
                             </select>
                         </div>
                         <div class="input-append searchBar">
-                            <input type="text" class="" id="globalSearchValue" placeholder="{vtranslate('LBL_GLOBAL_SEARCH')}" results="10" />
+                            <span class="global-search-input">
+                                <input type="text" class="global-search-clear-input" id="globalSearchValue" placeholder="{vtranslate('LBL_GLOBAL_SEARCH')}" results="10" />
+                                <button type="button" class="global-search-clear" aria-label="{vtranslate('LBL_GLOBAL_SEARCH_CLEAR','Search')|escape:'html'}" title="{vtranslate('LBL_GLOBAL_SEARCH_CLEAR','Search')|escape:'html'}">&times;</button>
+                            </span>
                             <span id="searchIcon" class="add-on search-icon"><i class="icon-white icon-search "></i></span>
                             <span class="adv-search  pull-left">
                                 <a class="alignMiddle" id="globalSearch">{vtranslate('LBL_ADVANCE_SEARCH')}</a>
@@ -70,7 +74,7 @@
                                                         {assign var='singularLabel' value=$moduleModel->getSingularLabelKey()}
 														{if $singularLabel == 'SINGLE_Calendar'}
 															{assign var='singularLabel' value='LBL_EVENT_OR_TASK'}
-														{/if}	
+														{/if}
                                                         {if $quickCreateModule == '1'}
                                                             {if $count % 3 == 0}
                                                                 <div class="row-fluid">
