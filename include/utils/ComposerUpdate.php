@@ -10,11 +10,13 @@ class BerliCRM_Composer_Update
 {
     private $runner;
     private $downloader;
+    private $progressReporter;
 
-    public function __construct($runner = null, $downloader = null)
+    public function __construct($runner = null, $downloader = null, $progressReporter = null)
     {
         $this->runner = $runner ?: array($this, 'runCommand');
         $this->downloader = $downloader ?: array($this, 'downloadFile');
+        $this->progressReporter = $progressReporter;
     }
 
     /**
@@ -24,6 +26,7 @@ class BerliCRM_Composer_Update
      */
     public function installLockedDependencies($projectRoot)
     {
+        $this->reportProgress('checking_environment');
         $projectRoot = $this->normalizeProjectRoot($projectRoot);
         $this->requireProjectFiles($projectRoot);
 
@@ -36,11 +39,13 @@ class BerliCRM_Composer_Update
         $previousComposerHome = getenv('COMPOSER_HOME');
         putenv('COMPOSER_HOME=' . $composerHome);
         try {
+            $this->reportProgress('locating_composer');
             $composer = $this->findComposer($projectRoot);
             if ($composer === null) {
                 $composer = $this->installComposerPhar($projectRoot);
             }
 
+            $this->reportProgress('installing_dependencies');
             $installCommand = array_merge($composer['argv'], array(
                 'install',
                 '--working-dir=' . $projectRoot,
@@ -65,6 +70,7 @@ class BerliCRM_Composer_Update
         if (!is_file($projectRoot . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php')) {
             throw new RuntimeException('Composer completed without creating vendor/autoload.php.');
         }
+        $this->reportProgress('complete');
 
         return array(
             'command' => $composer['display'],
@@ -154,6 +160,7 @@ class BerliCRM_Composer_Update
     public function installComposerPhar($projectRoot)
     {
         $php = $this->findPhpCli($projectRoot);
+        $this->reportProgress('downloading_composer');
         $setupFile = tempnam(sys_get_temp_dir(), 'berlicrm-composer-setup-');
         $signatureFile = tempnam(sys_get_temp_dir(), 'berlicrm-composer-signature-');
         if ($setupFile === false || $signatureFile === false) {
@@ -174,6 +181,7 @@ class BerliCRM_Composer_Update
                 throw new RuntimeException('Composer installer signature verification failed.');
             }
 
+            $this->reportProgress('installing_composer');
             $result = call_user_func($this->runner, array_merge($php['argv'], array(
                 $setupFile,
                 '--install-dir=' . $projectRoot,
@@ -200,6 +208,18 @@ class BerliCRM_Composer_Update
             throw new RuntimeException('The downloaded composer.phar is not executable with the current PHP binary.');
         }
         return $composer;
+    }
+
+    private function reportProgress($state)
+    {
+        if (!is_callable($this->progressReporter)) {
+            return;
+        }
+        try {
+            call_user_func($this->progressReporter, $state);
+        } catch (Throwable $exception) {
+            // Progress reporting is informational and must never break Composer.
+        }
     }
 
     private function normalizeProjectRoot($projectRoot)

@@ -57,6 +57,7 @@ function updateTestIsPhpProbe($arguments)
 $project = updateTestProject();
 try {
     $commands = array();
+    $progressStates = array();
     $runner = function ($arguments) use (&$commands, $project) {
         $commands[] = $arguments;
         if ($arguments[0] === 'composer' && in_array('--version', $arguments, true)) {
@@ -68,11 +69,15 @@ try {
         }
         return array('code' => 1, 'output' => array('unexpected command'));
     };
-    $result = (new BerliCRM_Composer_Update($runner))->installLockedDependencies($project);
+    $progressReporter = function ($state) use (&$progressStates) { $progressStates[] = $state; };
+    $result = (new BerliCRM_Composer_Update($runner, null, $progressReporter))->installLockedDependencies($project);
     updateTestCheck($result['command'] === 'composer', 'Global Composer was not selected');
     $flatCommands = implode(' ', array_map(function ($command) { return implode(' ', $command); }, $commands));
     updateTestCheck(strpos($flatCommands, ' install ') !== false, 'Composer install was not executed');
     updateTestCheck(strpos($flatCommands, ' update ') === false, 'Composer update must never be executed');
+    updateTestCheck($progressStates === array(
+        'checking_environment', 'locating_composer', 'installing_dependencies', 'complete',
+    ), 'Unexpected progress states for global Composer');
 } finally {
     updateTestRemove($project);
 }
@@ -251,6 +256,7 @@ try {
     };
     $commands = array();
     $composerHomeDuringInstaller = false;
+    $progressStates = array();
     $runner = function ($arguments) use ($project, &$commands, &$composerHomeDuringInstaller) {
         $commands[] = $arguments;
         if ($arguments[0] === 'composer') {
@@ -275,13 +281,18 @@ try {
         }
         return array('code' => 1, 'output' => array());
     };
-    $result = (new BerliCRM_Composer_Update($runner, $downloader))->installLockedDependencies($project);
+    $progressReporter = function ($state) use (&$progressStates) { $progressStates[] = $state; };
+    $result = (new BerliCRM_Composer_Update($runner, $downloader, $progressReporter))->installLockedDependencies($project);
     updateTestCheck($result['version'] === 'Composer version 2.downloaded', 'Verified Composer download was not used');
     $installerCommands = array_values(array_filter($commands, function ($arguments) {
         return isset($arguments[1]) && strpos($arguments[1], 'berlicrm-composer-setup-') !== false;
     }));
     updateTestCheck(count($installerCommands) === 1 && $installerCommands[0][0] === 'php', 'Composer installer did not use fallback PHP CLI');
     updateTestCheck(is_string($composerHomeDuringInstaller) && $composerHomeDuringInstaller !== '', 'Composer installer ran without COMPOSER_HOME');
+    updateTestCheck($progressStates === array(
+        'checking_environment', 'locating_composer', 'downloading_composer',
+        'installing_composer', 'installing_dependencies', 'complete',
+    ), 'Unexpected progress states for downloaded Composer');
 } finally {
     updateTestRemove($project);
 }
@@ -348,7 +359,12 @@ updateTestCheck($pbxPosition !== false && $pbxPosition < $currentReleaseCheck, '
 updateTestCheck(strpos($pbxCleanup, '$module->delete(false)') !== false, 'PBX cleanup can still run the legacy uninstall handler');
 updateTestCheck(strpos($moduleBasic, 'if($triggerPreUninstall)') !== false, 'Module deletion cannot suppress legacy uninstall handlers');
 updateTestCheck(strpos($composerBootstrap, 'throw $exception;') !== false, 'Composer bootstrap still suppresses dependency failures');
-updateTestCheck(strpos($composerBootstrap, 'Required PHP dependencies could not be installed.') !== false, 'Composer bootstrap has no controlled browser error');
+updateTestCheck(strpos($composerBootstrap, 'Preparing the installation') !== false, 'Composer bootstrap has no waiting page');
+updateTestCheck(strpos($composerBootstrap, "endpoint('status')") !== false, 'Composer bootstrap does not poll status');
+updateTestCheck(strpos($composerBootstrap, "endpoint('install')") !== false, 'Composer bootstrap has no background install request');
+updateTestCheck(strpos($composerBootstrap, 'flock($lock, LOCK_EX)') !== false, 'Composer bootstrap has no concurrency lock');
+updateTestCheck(strpos($composerBootstrap, 'Try again') !== false, 'Composer bootstrap has no retry action');
+updateTestCheck(stripos($composerBootstrap, 'jquery') === false, 'Composer waiting page introduced a jQuery dependency');
 
 ob_start();
 BerliCRM_Update_Page::render(
