@@ -5,9 +5,8 @@ require_once __DIR__ . '/include/utils/ComposerUpdate.php';
 /**
  * Ensures that the application's locked Composer dependencies are available.
  *
- * The application bootstrap keeps this best-effort behavior for compatibility.
- * The release updater calls the same helper in fail-fast mode before changing
- * the database.
+ * The application bootstrap and release updater both use this lockfile-based
+ * helper before loading code that depends on vendor/autoload.php.
  */
 function installComposer()
 {
@@ -22,7 +21,16 @@ function installComposer()
     return 'Composer dependencies installed via: ' . $result['command'];
 }
 
-if (!is_file(__DIR__ . '/vendor/autoload.php')) {
+/**
+ * Makes missing dependencies a controlled bootstrap failure instead of letting
+ * the application continue without its required Composer autoloader.
+ */
+function bootstrapComposerDependencies()
+{
+    if (is_file(__DIR__ . '/vendor/autoload.php')) {
+        return;
+    }
+
     try {
         installComposer();
     } catch (Throwable $exception) {
@@ -32,5 +40,22 @@ if (!is_file(__DIR__ . '/vendor/autoload.php')) {
             FILE_APPEND
         );
         error_log('berliCRM Composer bootstrap failed: ' . $exception->getMessage());
+        throw $exception;
     }
+}
+
+try {
+    bootstrapComposerDependencies();
+} catch (Throwable $exception) {
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: text/html; charset=UTF-8');
+    }
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        . '<title>berliCRM dependency installation failed</title></head><body>'
+        . '<h1>Required PHP dependencies could not be installed.</h1>'
+        . '<p>Please check <code>logs/installLog.txt</code>. If automatic installation is unavailable, '
+        . 'run <code>composer install</code> in the berliCRM directory and reload this page.</p>'
+        . '</body></html>';
+    exit;
 }

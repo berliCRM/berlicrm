@@ -27,11 +27,6 @@ class BerliCRM_Composer_Update
         $projectRoot = $this->normalizeProjectRoot($projectRoot);
         $this->requireProjectFiles($projectRoot);
 
-        $composer = $this->findComposer($projectRoot);
-        if ($composer === null) {
-            $composer = $this->installComposerPhar($projectRoot);
-        }
-
         $composerHome = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR)
             . DIRECTORY_SEPARATOR . 'berlicrm-composer';
         if (!is_dir($composerHome) && !mkdir($composerHome, 0700, true) && !is_dir($composerHome)) {
@@ -41,6 +36,11 @@ class BerliCRM_Composer_Update
         $previousComposerHome = getenv('COMPOSER_HOME');
         putenv('COMPOSER_HOME=' . $composerHome);
         try {
+            $composer = $this->findComposer($projectRoot);
+            if ($composer === null) {
+                $composer = $this->installComposerPhar($projectRoot);
+            }
+
             $installCommand = array_merge($composer['argv'], array(
                 'install',
                 '--working-dir=' . $projectRoot,
@@ -78,26 +78,74 @@ class BerliCRM_Composer_Update
      */
     public function findComposer($projectRoot)
     {
-        $candidates = array(
-            array('argv' => array('composer'), 'display' => 'composer'),
-            array(
-                'argv' => array(PHP_BINARY, $projectRoot . DIRECTORY_SEPARATOR . 'composer.phar'),
-                'display' => 'php composer.phar',
-            ),
-        );
+        $candidate = array('argv' => array('composer'), 'display' => 'composer');
+        $result = call_user_func($this->runner, array('composer', '--version'), $projectRoot);
+        if ($result['code'] === 0 && stripos(implode(' ', $result['output']), 'composer') !== false) {
+            $candidate['version'] = trim(implode(' ', $result['output']));
+            return $candidate;
+        }
 
-        foreach ($candidates as $candidate) {
-            if (count($candidate['argv']) > 1 && !is_file($candidate['argv'][1])) {
-                continue;
-            }
-            $result = call_user_func($this->runner, array_merge($candidate['argv'], array('--version')), $projectRoot);
-            if ($result['code'] === 0 && stripos(implode(' ', $result['output']), 'composer') !== false) {
-                $candidate['version'] = trim(implode(' ', $result['output']));
-                return $candidate;
-            }
+        $composerPhar = $projectRoot . DIRECTORY_SEPARATOR . 'composer.phar';
+        if (!is_file($composerPhar)) {
+            return null;
+        }
+
+        $php = $this->findPhpCli($projectRoot);
+        $candidate = array(
+            'argv' => array_merge($php['argv'], array($composerPhar)),
+            'display' => 'php composer.phar',
+        );
+        $result = call_user_func($this->runner, array_merge($candidate['argv'], array('--version')), $projectRoot);
+        if ($result['code'] === 0 && stripos(implode(' ', $result['output']), 'composer') !== false) {
+            $candidate['version'] = trim(implode(' ', $result['output']));
+            return $candidate;
         }
 
         return null;
+    }
+
+    /**
+     * Finds a real PHP CLI command even when PHP_BINARY is empty under a web SAPI.
+     *
+     * @return array{argv:array<int,string>,display:string,version:string,sapi:string}
+     */
+    public function findPhpCli($projectRoot)
+    {
+        $candidates = array();
+        if (defined('PHP_BINARY') && trim((string) PHP_BINARY) !== '') {
+            $candidates[] = PHP_BINARY;
+        }
+        if (defined('PHP_BINDIR') && trim((string) PHP_BINDIR) !== '') {
+            $candidates[] = rtrim(PHP_BINDIR, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR
+                . (DIRECTORY_SEPARATOR === '\\' ? 'php.exe' : 'php');
+        }
+        $candidates[] = 'php';
+
+        foreach (array_values(array_unique($candidates)) as $candidate) {
+            $result = call_user_func($this->runner, array(
+                $candidate,
+                '-r',
+                'echo PHP_SAPI . "|" . PHP_VERSION;',
+            ), $projectRoot);
+            if ($result['code'] !== 0) {
+                continue;
+            }
+
+            $identity = trim(implode('', $result['output']));
+            $parts = explode('|', $identity, 2);
+            if (count($parts) === 2 && strtolower($parts[0]) === 'cli' && $parts[1] !== '') {
+                return array(
+                    'argv' => array($candidate),
+                    'display' => $candidate,
+                    'version' => $parts[1],
+                    'sapi' => $parts[0],
+                );
+            }
+        }
+
+        throw new RuntimeException(
+            'No usable PHP CLI binary was found. Install PHP CLI or make the php command available to the web server.'
+        );
     }
 
     /**
@@ -105,6 +153,7 @@ class BerliCRM_Composer_Update
      */
     public function installComposerPhar($projectRoot)
     {
+        $php = $this->findPhpCli($projectRoot);
         $setupFile = tempnam(sys_get_temp_dir(), 'berlicrm-composer-setup-');
         $signatureFile = tempnam(sys_get_temp_dir(), 'berlicrm-composer-signature-');
         if ($setupFile === false || $signatureFile === false) {
@@ -125,14 +174,13 @@ class BerliCRM_Composer_Update
                 throw new RuntimeException('Composer installer signature verification failed.');
             }
 
-            $result = call_user_func($this->runner, array(
-                PHP_BINARY,
+            $result = call_user_func($this->runner, array_merge($php['argv'], array(
                 $setupFile,
                 '--install-dir=' . $projectRoot,
                 '--filename=composer.phar',
                 '--2',
                 '--quiet',
-            ), $projectRoot);
+            )), $projectRoot);
             if ($result['code'] !== 0) {
                 throw new RuntimeException(
                     'Composer installer failed with exit code ' . $result['code'] . ': ' . implode(PHP_EOL, $result['output'])

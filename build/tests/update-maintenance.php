@@ -48,6 +48,12 @@ function updateTestExpectFailure($callback, $messagePart)
     throw new RuntimeException('Expected failure did not occur: ' . $messagePart);
 }
 
+function updateTestIsPhpProbe($arguments)
+{
+    return in_array('-r', $arguments, true)
+        && in_array('echo PHP_SAPI . "|" . PHP_VERSION;', $arguments, true);
+}
+
 $project = updateTestProject();
 try {
     $commands = array();
@@ -88,7 +94,12 @@ try {
 
 $project = updateTestProject();
 try {
-    $runner = function () { return array('code' => 127, 'output' => array('not found')); };
+    $runner = function ($arguments) {
+        if (updateTestIsPhpProbe($arguments)) {
+            return array('code' => 0, 'output' => array('cli|8.2.test'));
+        }
+        return array('code' => 127, 'output' => array('not found'));
+    };
     $downloadFailure = function () { return false; };
     updateTestExpectFailure(function () use ($project, $runner, $downloadFailure) {
         (new BerliCRM_Composer_Update($runner, $downloadFailure))->installLockedDependencies($project);
@@ -213,6 +224,9 @@ try {
         if ($arguments[0] === 'composer') {
             return array('code' => 127, 'output' => array('not found'));
         }
+        if (updateTestIsPhpProbe($arguments)) {
+            return array('code' => 0, 'output' => array('cli|8.2.test'));
+        }
         if (in_array('--version', $arguments, true)) {
             return array('code' => 0, 'output' => array('Composer version 2.local'));
         }
@@ -235,11 +249,20 @@ try {
         $contents = strpos($url, 'installer.sig') !== false ? hash('sha384', $setupContents) : $setupContents;
         return file_put_contents($destination, $contents) !== false;
     };
-    $runner = function ($arguments) use ($project) {
+    $commands = array();
+    $composerHomeDuringInstaller = false;
+    $runner = function ($arguments) use ($project, &$commands, &$composerHomeDuringInstaller) {
+        $commands[] = $arguments;
         if ($arguments[0] === 'composer') {
             return array('code' => 127, 'output' => array('not found'));
         }
+        if (updateTestIsPhpProbe($arguments)) {
+            return $arguments[0] === 'php'
+                ? array('code' => 0, 'output' => array('cli|8.2.test'))
+                : array('code' => 127, 'output' => array('not usable'));
+        }
         if (isset($arguments[1]) && strpos($arguments[1], 'berlicrm-composer-setup-') !== false) {
+            $composerHomeDuringInstaller = getenv('COMPOSER_HOME');
             file_put_contents($project . '/composer.phar', 'phar');
             return array('code' => 0, 'output' => array());
         }
@@ -254,13 +277,23 @@ try {
     };
     $result = (new BerliCRM_Composer_Update($runner, $downloader))->installLockedDependencies($project);
     updateTestCheck($result['version'] === 'Composer version 2.downloaded', 'Verified Composer download was not used');
+    $installerCommands = array_values(array_filter($commands, function ($arguments) {
+        return isset($arguments[1]) && strpos($arguments[1], 'berlicrm-composer-setup-') !== false;
+    }));
+    updateTestCheck(count($installerCommands) === 1 && $installerCommands[0][0] === 'php', 'Composer installer did not use fallback PHP CLI');
+    updateTestCheck(is_string($composerHomeDuringInstaller) && $composerHomeDuringInstaller !== '', 'Composer installer ran without COMPOSER_HOME');
 } finally {
     updateTestRemove($project);
 }
 
 $project = updateTestProject();
 try {
-    $runner = function () { return array('code' => 127, 'output' => array('not found')); };
+    $runner = function ($arguments) {
+        if (updateTestIsPhpProbe($arguments)) {
+            return array('code' => 0, 'output' => array('cli|8.2.test'));
+        }
+        return array('code' => 127, 'output' => array('not found'));
+    };
     $badSignature = function ($url, $destination) {
         return file_put_contents($destination, strpos($url, 'installer.sig') !== false ? str_repeat('0', 96) : 'installer') !== false;
     };
@@ -268,6 +301,21 @@ try {
         (new BerliCRM_Composer_Update($runner, $badSignature))->installLockedDependencies($project);
     }, 'signature verification failed');
     updateTestCheck(!is_file($project . '/composer.phar'), 'Invalid installer created composer.phar');
+} finally {
+    updateTestRemove($project);
+}
+
+$project = updateTestProject();
+try {
+    $runner = function ($arguments) {
+        if (updateTestIsPhpProbe($arguments)) {
+            return array('code' => 0, 'output' => array('apache2handler|8.2.test'));
+        }
+        return array('code' => 127, 'output' => array('not found'));
+    };
+    updateTestExpectFailure(function () use ($project, $runner) {
+        (new BerliCRM_Composer_Update($runner))->findPhpCli($project);
+    }, 'No usable PHP CLI binary');
 } finally {
     updateTestRemove($project);
 }
@@ -290,6 +338,7 @@ try {
 $updater = file_get_contents(dirname(__DIR__, 2) . '/db_update.php');
 $moduleBasic = file_get_contents(dirname(__DIR__, 2) . '/vtlib/Vtiger/ModuleBasic.php');
 $pbxCleanup = file_get_contents(dirname(__DIR__, 2) . '/include/utils/PBXManagerCleanup.php');
+$composerBootstrap = file_get_contents(dirname(__DIR__, 2) . '/installComposer.php');
 $composerPosition = strpos($updater, 'installLockedDependencies(__DIR__)');
 $firstDatabaseChange = strpos($updater, 'installWorkflowMailTracking()');
 $pbxPosition = strpos($updater, 'new BerliCRM_PBXManager_Cleanup');
@@ -298,6 +347,8 @@ updateTestCheck($composerPosition !== false && $composerPosition < $firstDatabas
 updateTestCheck($pbxPosition !== false && $pbxPosition < $currentReleaseCheck, 'PBX cleanup does not run for current releases');
 updateTestCheck(strpos($pbxCleanup, '$module->delete(false)') !== false, 'PBX cleanup can still run the legacy uninstall handler');
 updateTestCheck(strpos($moduleBasic, 'if($triggerPreUninstall)') !== false, 'Module deletion cannot suppress legacy uninstall handlers');
+updateTestCheck(strpos($composerBootstrap, 'throw $exception;') !== false, 'Composer bootstrap still suppresses dependency failures');
+updateTestCheck(strpos($composerBootstrap, 'Required PHP dependencies could not be installed.') !== false, 'Composer bootstrap has no controlled browser error');
 
 ob_start();
 BerliCRM_Update_Page::render(
