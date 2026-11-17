@@ -9,6 +9,23 @@
  * Reviewed by crm-now GmbH
  *************************************************************************************/
 $languageStrings = array(
+    'LBL_DATEV_EXPORT' => 'DATEV-Export (Beta)',
+    'LBL_DATEV_BETA_HEADING' => 'Beta-Funktion',
+    'LBL_DATEV_BETA_DISCLAIMER' => 'Für Vollständigkeit und Richtigkeit der exportierten Daten wird keine Gewähr übernommen. Die erzeugten Daten und Belege müssen vor der endgültigen Verwendung beziehungsweise dem Import durch das zuständige Steuerbüro geprüft und freigegeben werden.',
+    'LBL_DATEV_CONFIRM_BETA' => 'Ich habe den Beta-Hinweis gelesen und bestätige, dass das zuständige Steuerbüro die Daten und Belege vor der endgültigen Verwendung prüft.',
+    'LBL_DATEV_BETA_CONFIRM_REQUIRED' => 'Der DATEV-Export ist eine Beta-Funktion. Bitte bestätigen Sie vor dem Download den Hinweis zur erforderlichen Prüfung durch das Steuerbüro.',
+    'LBL_DATEV_PERIOD_FROM' => 'Zeitraum von',
+    'LBL_DATEV_PERIOD_TO' => 'Zeitraum bis',
+    'LBL_DATEV_VALIDATE' => 'Prüfen',
+    'LBL_DATEV_INVOICES' => 'Rechnungen',
+    'LBL_DATEV_BOOKINGS' => 'Buchungszeilen',
+    'LBL_DATEV_DEBTORS' => 'Debitoren-Stammsätze',
+    'LBL_DATEV_PREVIOUSLY_EXPORTED' => 'Bereits exportierte Rechnungen',
+    'LBL_DATEV_CONFIRM_REEXPORT' => 'Ich bestätige, dass bereits exportierte Rechnungen erneut ausgegeben werden dürfen.',
+    'LBL_DATEV_DOWNLOAD' => 'DATEV-ZIP erstellen',
+    'LBL_DATEV_OPEN_SETTINGS' => 'DATEV-Einstellungen öffnen',
+    'LBL_DATEV_PDF_NOTE' => 'Das ZIP ist ein DATEV-Belegtransferpaket und enthält den Buchungsstapel, die Debitoren-Stammdaten sowie die verknüpften Rechnungs-PDFs. Übertragen Sie das vollständige, nicht entpackte ZIP mit DATEV Belegtransfer nach DATEV Unternehmen online; der Buchungsstapel enthält die zugehörigen BEDI-Beleglinks.',
+    'LBL_DATEV_ZIP_REQUIRED' => 'Für den DATEV-Export wird die PHP-ZIP-Erweiterung benötigt.',
 	'Account and Contact Reports'=>'Organisations- und Personenberichte',
 	'Accounts Email Report'=>'Organisationen E-Mail Bericht',
 	'Activity Reports'=>'Aktivitätenberichte',

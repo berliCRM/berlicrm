@@ -1705,6 +1705,11 @@ berli_outlookAddinUpdate();
 echo "<br>\n Install Outlook Add-in menu and webservices END ";
 // Outlook add-in update END
 
+echo "<br>\n Install DATEV export START ";
+require_once 'modules/Settings/Datev/models/Module.php';
+Settings_Datev_Module_Model::registerAll();
+echo "<br>\n Install DATEV export END ";
+
 // Update all packaged modules before recording the successfully installed release.
 berli_updateAllModules();
 
