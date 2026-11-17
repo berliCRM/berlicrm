@@ -1,5 +1,10 @@
 <?php
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("Dieses Skript darf nur auf der Konsole ausgefuehrt werden.\n");
+}
+
 // Capture the legacy updater output and render it safely inside the final page.
 ob_start();
 
@@ -22,6 +27,7 @@ require_once 'include/utils/VersionUtils.php';
 require_once __DIR__ . '/include/utils/ComposerUpdate.php';
 require_once __DIR__ . '/include/utils/PBXManagerCleanup.php';
 require_once __DIR__ . '/include/utils/UpdatePage.php';
+require_once __DIR__ . '/include/utils/HelpDeskEmailTemplate.php';
 include_once 'vtlib/Vtiger/Module.php';
 include_once 'include/Webservices/Utils.php';
 require_once 'vtlib/Vtiger/Package.php';
@@ -352,6 +358,16 @@ echo "<br>\n Install or upgrade workflow email tracking END ";
 echo "<br>\n Register inactive-user data settings START ";
 Install_InitSchema_Model::installInactiveUserData();
 echo "<br>\n Register inactive-user data settings END ";
+try {
+    $templateId = BerliCRM_HelpDesk_Email_Template::ensure($adb, __DIR__);
+    echo "\nTicket email template configured: " . $templateId . "\n";
+} catch (Throwable $exception) {
+    $updateStatuses['crm']['state'] = 'error';
+    $updateStatuses['crm']['message'] = 'Ticket email template configuration failed.';
+    echo PHP_EOL . $exception->getMessage() . PHP_EOL;
+    $renderUpdatePage('Ticket email template could not be configured.', 'error');
+    exit(1);
+}
 if ($installedtag == $current_release_tag) {
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'The installed release is already current.';

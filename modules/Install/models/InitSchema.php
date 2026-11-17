@@ -768,6 +768,8 @@ class Install_InitSchema_Model
         $adb = PearDatabase::getInstance();
 
         //set tag
+        require_once dirname(__DIR__, 3) . '/include/utils/HelpDeskEmailTemplate.php';
+        BerliCRM_HelpDesk_Email_Template::ensure($adb, dirname(__DIR__, 3));
         file_put_contents($path, "[".date('Y-m-d h:i:s')."] Update version table\n", FILE_APPEND);
         self::setCurrentVersionTag();
 

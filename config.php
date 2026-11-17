@@ -32,7 +32,8 @@ $modCommentsColors = array(
 			'internal' => 'yellow'
 			);
 
-$HELPDESK_SUPPORT_EMAIL_TEMPLATE = 3;
+// Installation/update stores the actual tenant-specific ticket template ID here.
+$HELPDESK_SUPPORT_EMAIL_TEMPLATE = 0;
 $PORTAL_EMAIL_TEMPLATE_DE = 1;
 $PORTAL_EMAIL_TEMPLATE_EN = 2;
 
