@@ -10,6 +10,7 @@ class BerliCRM_Composer_Update
 {
     const MINIMUM_PHP_VERSION_ID = 80200;
     const MAXIMUM_PHP_VERSION_ID = 80600;
+    const ROOT_PACKAGE_VERSION = 'dev-master';
 
     private $runner;
     private $downloader;
@@ -40,7 +41,11 @@ class BerliCRM_Composer_Update
         }
 
         $previousComposerHome = getenv('COMPOSER_HOME');
+        $previousRootVersion = getenv('COMPOSER_ROOT_VERSION');
         putenv('COMPOSER_HOME=' . $composerHome);
+        // Prevent Composer from inspecting the deployment's Git repository to
+        // guess the root package version. The updater only needs locked packages.
+        putenv('COMPOSER_ROOT_VERSION=' . self::ROOT_PACKAGE_VERSION);
         try {
             $this->reportProgress('locating_composer');
             $php = $this->findPhpCli($projectRoot);
@@ -63,6 +68,11 @@ class BerliCRM_Composer_Update
                 putenv('COMPOSER_HOME');
             } else {
                 putenv('COMPOSER_HOME=' . $previousComposerHome);
+            }
+            if ($previousRootVersion === false) {
+                putenv('COMPOSER_ROOT_VERSION');
+            } else {
+                putenv('COMPOSER_ROOT_VERSION=' . $previousRootVersion);
             }
         }
 
@@ -95,14 +105,22 @@ class BerliCRM_Composer_Update
         $composerPhar = $projectRoot . DIRECTORY_SEPARATOR . 'composer.phar';
         if (is_file($composerPhar)) {
             $candidate = $this->localComposerCandidate($composerPhar, $php);
-            $result = call_user_func($this->runner, array_merge($candidate['argv'], array('--version')), $projectRoot);
+            $result = call_user_func(
+                $this->runner,
+                array_merge($candidate['argv'], array('--version')),
+                $this->composerProbeDirectory()
+            );
             if ($result['code'] === 0 && stripos(implode(' ', $result['output']), 'composer') !== false) {
                 $candidate['version'] = trim(implode(' ', $result['output']));
                 return $candidate;
             }
         }
 
-        $result = call_user_func($this->runner, array('composer', '--version', '--no-ansi'), $projectRoot);
+        $result = call_user_func(
+            $this->runner,
+            array('composer', '--version', '--no-ansi'),
+            $this->composerProbeDirectory()
+        );
         $versionOutput = trim(implode(' ', $result['output']));
         $globalPhp = $this->parseComposerPhpRuntime($versionOutput);
         if ($result['code'] === 0
@@ -244,7 +262,11 @@ class BerliCRM_Composer_Update
 
         $composerPhar = $projectRoot . DIRECTORY_SEPARATOR . 'composer.phar';
         $composer = $this->localComposerCandidate($composerPhar, $php);
-        $result = call_user_func($this->runner, array_merge($composer['argv'], array('--version')), $projectRoot);
+        $result = call_user_func(
+            $this->runner,
+            array_merge($composer['argv'], array('--version')),
+            $this->composerProbeDirectory()
+        );
         if ($result['code'] !== 0 || stripos(implode(' ', $result['output']), 'composer') === false) {
             throw new RuntimeException('The downloaded composer.phar is not executable with the current PHP binary.');
         }
@@ -278,6 +300,12 @@ class BerliCRM_Composer_Update
     {
         return $versionId >= self::MINIMUM_PHP_VERSION_ID
             && $versionId < self::MAXIMUM_PHP_VERSION_ID;
+    }
+
+    private function composerProbeDirectory()
+    {
+        $directory = sys_get_temp_dir();
+        return is_dir($directory) ? $directory : DIRECTORY_SEPARATOR;
     }
 
     private function reportProgress($state)

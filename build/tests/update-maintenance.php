@@ -119,16 +119,30 @@ try {
     updateTestRemove($project);
 }
 
+$previousRootVersion = getenv('COMPOSER_ROOT_VERSION');
+putenv('COMPOSER_ROOT_VERSION=original-test-version');
 $project = updateTestProject();
 try {
     $commands = array();
+    $workingDirectories = array();
+    $rootVersions = array();
     $progressStates = array();
-    $runner = function ($arguments) use (&$commands, $project) {
+    $runner = function ($arguments, $workingDirectory) use (
+        &$commands,
+        &$workingDirectories,
+        &$rootVersions,
+        $project
+    ) {
         $commands[] = $arguments;
+        $workingDirectories[] = $workingDirectory;
+        $rootVersions[] = getenv('COMPOSER_ROOT_VERSION');
         if (updateTestIsPhpProbe($arguments)) {
             return array('code' => 0, 'output' => array('cli|80200|8.2.0'));
         }
         if ($arguments[0] === 'composer' && in_array('--version', $arguments, true)) {
+            if (realpath($workingDirectory) === realpath($project)) {
+                return array('code' => 128, 'output' => array('fatal: detected dubious ownership in repository'));
+            }
             return array('code' => 0, 'output' => array('Composer version 2.test PHP version 8.2.0 (/usr/bin/php8.2)'));
         }
         if (in_array('install', $arguments, true)) {
@@ -142,6 +156,28 @@ try {
     updateTestCheck($result['command'] === 'composer', 'Global Composer was not selected');
     updateTestCheck($result['php_version'] === '8.2.0', 'Global Composer PHP version was not reported');
     updateTestCheck($result['php_binary'] === '/usr/bin/php8.2', 'Global Composer PHP binary was not reported');
+    updateTestCheck(
+        count(array_unique($rootVersions)) === 1 && $rootVersions[0] === BerliCRM_Composer_Update::ROOT_PACKAGE_VERSION,
+        'Composer commands ran without the explicit root package version'
+    );
+    updateTestCheck(
+        getenv('COMPOSER_ROOT_VERSION') === 'original-test-version',
+        'Previous Composer root package version was not restored'
+    );
+    foreach ($commands as $index => $command) {
+        if (in_array('--version', $command, true)) {
+            updateTestCheck(
+                realpath($workingDirectories[$index]) !== realpath($project),
+                'Composer version detection inspected the project Git repository'
+            );
+        }
+        if (in_array('install', $command, true)) {
+            updateTestCheck(
+                realpath($workingDirectories[$index]) === realpath($project),
+                'Composer install did not run against the project directory'
+            );
+        }
+    }
     $flatCommands = implode(' ', array_map(function ($command) { return implode(' ', $command); }, $commands));
     updateTestCheck(strpos($flatCommands, ' install ') !== false, 'Composer install was not executed');
     updateTestCheck(strpos($flatCommands, ' update ') === false, 'Composer update must never be executed');
@@ -150,6 +186,11 @@ try {
     ), 'Unexpected progress states for global Composer');
 } finally {
     updateTestRemove($project);
+    if ($previousRootVersion === false) {
+        putenv('COMPOSER_ROOT_VERSION');
+    } else {
+        putenv('COMPOSER_ROOT_VERSION=' . $previousRootVersion);
+    }
 }
 
 $project = updateTestProject();
