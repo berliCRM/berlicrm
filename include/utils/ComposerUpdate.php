@@ -8,6 +8,9 @@
  */
 class BerliCRM_Composer_Update
 {
+    const MINIMUM_PHP_VERSION_ID = 80200;
+    const MAXIMUM_PHP_VERSION_ID = 80600;
+
     private $runner;
     private $downloader;
     private $progressReporter;
@@ -22,7 +25,7 @@ class BerliCRM_Composer_Update
     /**
      * Installs the exact dependency versions recorded in composer.lock.
      *
-     * @return array{command:string,version:string,output:array<int,string>}
+     * @return array{command:string,version:string,php_binary:string,php_version:string,output:array<int,string>}
      */
     public function installLockedDependencies($projectRoot)
     {
@@ -40,9 +43,10 @@ class BerliCRM_Composer_Update
         putenv('COMPOSER_HOME=' . $composerHome);
         try {
             $this->reportProgress('locating_composer');
-            $composer = $this->findComposer($projectRoot);
+            $php = $this->findPhpCli($projectRoot);
+            $composer = $this->findComposer($projectRoot, $php);
             if ($composer === null) {
-                $composer = $this->installComposerPhar($projectRoot);
+                $composer = $this->installComposerPhar($projectRoot, $php);
             }
 
             $this->reportProgress('installing_dependencies');
@@ -75,6 +79,8 @@ class BerliCRM_Composer_Update
         return array(
             'command' => $composer['display'],
             'version' => $composer['version'],
+            'php_binary' => $composer['php_binary'],
+            'php_version' => $composer['php_version'],
             'output' => $result['output'],
         );
     }
@@ -82,29 +88,35 @@ class BerliCRM_Composer_Update
     /**
      * Returns a working global or project-local Composer command.
      */
-    public function findComposer($projectRoot)
+    public function findComposer($projectRoot, $php = null)
     {
-        $candidate = array('argv' => array('composer'), 'display' => 'composer');
-        $result = call_user_func($this->runner, array('composer', '--version'), $projectRoot);
-        if ($result['code'] === 0 && stripos(implode(' ', $result['output']), 'composer') !== false) {
-            $candidate['version'] = trim(implode(' ', $result['output']));
-            return $candidate;
-        }
+        $php = $php ?: $this->findPhpCli($projectRoot);
 
         $composerPhar = $projectRoot . DIRECTORY_SEPARATOR . 'composer.phar';
-        if (!is_file($composerPhar)) {
-            return null;
+        if (is_file($composerPhar)) {
+            $candidate = $this->localComposerCandidate($composerPhar, $php);
+            $result = call_user_func($this->runner, array_merge($candidate['argv'], array('--version')), $projectRoot);
+            if ($result['code'] === 0 && stripos(implode(' ', $result['output']), 'composer') !== false) {
+                $candidate['version'] = trim(implode(' ', $result['output']));
+                return $candidate;
+            }
         }
 
-        $php = $this->findPhpCli($projectRoot);
-        $candidate = array(
-            'argv' => array_merge($php['argv'], array($composerPhar)),
-            'display' => 'php composer.phar',
-        );
-        $result = call_user_func($this->runner, array_merge($candidate['argv'], array('--version')), $projectRoot);
-        if ($result['code'] === 0 && stripos(implode(' ', $result['output']), 'composer') !== false) {
-            $candidate['version'] = trim(implode(' ', $result['output']));
-            return $candidate;
+        $result = call_user_func($this->runner, array('composer', '--version', '--no-ansi'), $projectRoot);
+        $versionOutput = trim(implode(' ', $result['output']));
+        $globalPhp = $this->parseComposerPhpRuntime($versionOutput);
+        if ($result['code'] === 0
+            && stripos($versionOutput, 'composer') !== false
+            && $globalPhp !== null
+            && $this->isSupportedPhpVersion($globalPhp['version_id'])
+        ) {
+            return array(
+                'argv' => array('composer'),
+                'display' => 'composer',
+                'version' => $versionOutput,
+                'php_binary' => $globalPhp['binary'],
+                'php_version' => $globalPhp['version'],
+            );
         }
 
         return null;
@@ -113,7 +125,7 @@ class BerliCRM_Composer_Update
     /**
      * Finds a real PHP CLI command even when PHP_BINARY is empty under a web SAPI.
      *
-     * @return array{argv:array<int,string>,display:string,version:string,sapi:string}
+     * @return array{argv:array<int,string>,display:string,version:string,version_id:int,sapi:string}
      */
     public function findPhpCli($projectRoot)
     {
@@ -122,44 +134,71 @@ class BerliCRM_Composer_Update
             $candidates[] = PHP_BINARY;
         }
         if (defined('PHP_BINDIR') && trim((string) PHP_BINDIR) !== '') {
+            $phpBindir = rtrim(PHP_BINDIR, DIRECTORY_SEPARATOR);
+            if (DIRECTORY_SEPARATOR !== '\\') {
+                $candidates[] = $phpBindir . DIRECTORY_SEPARATOR . 'php' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+            }
+        }
+        if (DIRECTORY_SEPARATOR !== '\\') {
+            $candidates[] = 'php' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+            foreach (array('8.5', '8.4', '8.3', '8.2') as $version) {
+                if (isset($phpBindir)) {
+                    $candidates[] = $phpBindir . DIRECTORY_SEPARATOR . 'php' . $version;
+                }
+                $candidates[] = 'php' . $version;
+            }
+        }
+        if (defined('PHP_BINDIR') && trim((string) PHP_BINDIR) !== '') {
             $candidates[] = rtrim(PHP_BINDIR, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR
                 . (DIRECTORY_SEPARATOR === '\\' ? 'php.exe' : 'php');
         }
-        $candidates[] = 'php';
+        $candidates[] = DIRECTORY_SEPARATOR === '\\' ? 'php.exe' : 'php';
+
+        $rejections = array();
 
         foreach (array_values(array_unique($candidates)) as $candidate) {
             $result = call_user_func($this->runner, array(
                 $candidate,
                 '-r',
-                'echo PHP_SAPI . "|" . PHP_VERSION;',
+                'echo PHP_SAPI . "|" . PHP_VERSION_ID . "|" . PHP_VERSION;',
             ), $projectRoot);
             if ($result['code'] !== 0) {
+                $rejections[] = $candidate . ': unavailable';
                 continue;
             }
 
             $identity = trim(implode('', $result['output']));
-            $parts = explode('|', $identity, 2);
-            if (count($parts) === 2 && strtolower($parts[0]) === 'cli' && $parts[1] !== '') {
+            $parts = explode('|', $identity, 3);
+            if (count($parts) !== 3 || strtolower($parts[0]) !== 'cli') {
+                $rejections[] = $candidate . ': not a PHP CLI binary';
+                continue;
+            }
+
+            $versionId = (int) $parts[1];
+            if ($this->isSupportedPhpVersion($versionId)) {
                 return array(
                     'argv' => array($candidate),
                     'display' => $candidate,
-                    'version' => $parts[1],
+                    'version' => $parts[2],
+                    'version_id' => $versionId,
                     'sapi' => $parts[0],
                 );
             }
+            $rejections[] = $candidate . ': unsupported PHP ' . $parts[2];
         }
 
         throw new RuntimeException(
-            'No usable PHP CLI binary was found. Install PHP CLI or make the php command available to the web server.'
+            'No supported PHP CLI binary was found. berliCRM requires PHP >= 8.2 and < 8.6. Checked: '
+            . implode('; ', $rejections)
         );
     }
 
     /**
      * Downloads Composer 2 only after verifying the official SHA-384 signature.
      */
-    public function installComposerPhar($projectRoot)
+    public function installComposerPhar($projectRoot, $php = null)
     {
-        $php = $this->findPhpCli($projectRoot);
+        $php = $php ?: $this->findPhpCli($projectRoot);
         $this->reportProgress('downloading_composer');
         $setupFile = tempnam(sys_get_temp_dir(), 'berlicrm-composer-setup-');
         $signatureFile = tempnam(sys_get_temp_dir(), 'berlicrm-composer-signature-');
@@ -203,11 +242,42 @@ class BerliCRM_Composer_Update
             }
         }
 
-        $composer = $this->findComposer($projectRoot);
-        if ($composer === null) {
+        $composerPhar = $projectRoot . DIRECTORY_SEPARATOR . 'composer.phar';
+        $composer = $this->localComposerCandidate($composerPhar, $php);
+        $result = call_user_func($this->runner, array_merge($composer['argv'], array('--version')), $projectRoot);
+        if ($result['code'] !== 0 || stripos(implode(' ', $result['output']), 'composer') === false) {
             throw new RuntimeException('The downloaded composer.phar is not executable with the current PHP binary.');
         }
+        $composer['version'] = trim(implode(' ', $result['output']));
         return $composer;
+    }
+
+    private function localComposerCandidate($composerPhar, $php)
+    {
+        return array(
+            'argv' => array_merge($php['argv'], array($composerPhar)),
+            'display' => $php['display'] . ' composer.phar',
+            'php_binary' => $php['display'],
+            'php_version' => $php['version'],
+        );
+    }
+
+    private function parseComposerPhpRuntime($output)
+    {
+        if (!preg_match('/PHP version\s+(\d+)\.(\d+)\.(\d+)(?:\s+\(([^)]+)\))?/i', $output, $matches)) {
+            return null;
+        }
+        return array(
+            'version' => $matches[1] . '.' . $matches[2] . '.' . $matches[3],
+            'version_id' => ((int) $matches[1] * 10000) + ((int) $matches[2] * 100) + (int) $matches[3],
+            'binary' => isset($matches[4]) && $matches[4] !== '' ? $matches[4] : 'composer-managed PHP',
+        );
+    }
+
+    private function isSupportedPhpVersion($versionId)
+    {
+        return $versionId >= self::MINIMUM_PHP_VERSION_ID
+            && $versionId < self::MAXIMUM_PHP_VERSION_ID;
     }
 
     private function reportProgress($state)

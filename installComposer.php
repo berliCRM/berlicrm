@@ -15,10 +15,12 @@ function installComposer($progressReporter = null)
     $result = $composer->installLockedDependencies(__DIR__);
     file_put_contents(
         $logFile,
-        '[' . date('Y-m-d H:i:s') . '] Composer dependencies installed via ' . $result['command'] . PHP_EOL,
+        '[' . date('Y-m-d H:i:s') . '] Composer dependencies installed via ' . $result['command']
+        . ' using PHP ' . $result['php_version'] . ' (' . $result['php_binary'] . ')' . PHP_EOL,
         FILE_APPEND
     );
-    return 'Composer dependencies installed via: ' . $result['command'];
+    return 'Composer dependencies installed via: ' . $result['command']
+        . ' using PHP ' . $result['php_version'] . ' (' . $result['php_binary'] . ')';
 }
 
 function composerBootstrapRuntimePath($type)

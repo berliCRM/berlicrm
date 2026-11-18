@@ -311,7 +311,8 @@ if ($installedtag != $current_release_tag) {
     try {
         $composerResult = (new BerliCRM_Composer_Update())->installLockedDependencies(__DIR__);
         $updateStatuses['composer']['state'] = 'success';
-        $updateStatuses['composer']['message'] = 'Dependencies installed with ' . $composerResult['command'] . '.';
+        $updateStatuses['composer']['message'] = 'Dependencies installed with ' . $composerResult['command']
+            . ' using PHP ' . $composerResult['php_version'] . ' (' . $composerResult['php_binary'] . ').';
         echo PHP_EOL . 'Composer: ' . $composerResult['version'] . PHP_EOL;
         echo implode(PHP_EOL, $composerResult['output']) . PHP_EOL;
     } catch (Throwable $exception) {

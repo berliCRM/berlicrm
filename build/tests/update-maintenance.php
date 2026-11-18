@@ -51,7 +51,72 @@ function updateTestExpectFailure($callback, $messagePart)
 function updateTestIsPhpProbe($arguments)
 {
     return in_array('-r', $arguments, true)
-        && in_array('echo PHP_SAPI . "|" . PHP_VERSION;', $arguments, true);
+        && in_array('echo PHP_SAPI . "|" . PHP_VERSION_ID . "|" . PHP_VERSION;', $arguments, true);
+}
+
+foreach (array(
+    array(80200, '8.2.0'),
+    array(80599, '8.5.99'),
+) as $supportedPhp) {
+    $runner = function ($arguments) use ($supportedPhp) {
+        return updateTestIsPhpProbe($arguments)
+            ? array('code' => 0, 'output' => array('cli|' . $supportedPhp[0] . '|' . $supportedPhp[1]))
+            : array('code' => 127, 'output' => array('not found'));
+    };
+    $php = (new BerliCRM_Composer_Update($runner))->findPhpCli(__DIR__);
+    updateTestCheck($php['version_id'] === $supportedPhp[0], 'Supported PHP version was rejected: ' . $supportedPhp[1]);
+}
+
+foreach (array(
+    array(70433, '7.4.33'),
+    array(80199, '8.1.99'),
+    array(80600, '8.6.0'),
+) as $unsupportedPhp) {
+    $runner = function ($arguments) use ($unsupportedPhp) {
+        return updateTestIsPhpProbe($arguments)
+            ? array('code' => 0, 'output' => array('cli|' . $unsupportedPhp[0] . '|' . $unsupportedPhp[1]))
+            : array('code' => 127, 'output' => array('not found'));
+    };
+    updateTestExpectFailure(function () use ($runner) {
+        (new BerliCRM_Composer_Update($runner))->findPhpCli(__DIR__);
+    }, 'requires PHP >= 8.2 and < 8.6');
+}
+
+$runner = function ($arguments) {
+    if (!updateTestIsPhpProbe($arguments)) {
+        return array('code' => 127, 'output' => array('not found'));
+    }
+    return $arguments[0] === 'php8.4'
+        ? array('code' => 0, 'output' => array('cli|80427|8.4.27'))
+        : array('code' => 0, 'output' => array('cli|70433|7.4.33'));
+};
+$php = (new BerliCRM_Composer_Update($runner))->findPhpCli(__DIR__);
+updateTestCheck($php['display'] === 'php8.4', 'PHP 7.4 was not skipped in favor of PHP 8.4');
+
+$project = updateTestProject();
+try {
+    $runner = function ($arguments) {
+        if ($arguments[0] === 'composer') {
+            return array(
+                'code' => 0,
+                'output' => array('Composer version 2.7.9 PHP version 7.4.33 (/usr/bin/php7.4)'),
+            );
+        }
+        return array('code' => 127, 'output' => array('not found'));
+    };
+    $php = array(
+        'argv' => array('php8.4'),
+        'display' => 'php8.4',
+        'version' => '8.4.27',
+        'version_id' => 80427,
+        'sapi' => 'cli',
+    );
+    updateTestCheck(
+        (new BerliCRM_Composer_Update($runner))->findComposer($project, $php) === null,
+        'Global Composer running under PHP 7.4 was accepted'
+    );
+} finally {
+    updateTestRemove($project);
 }
 
 $project = updateTestProject();
@@ -60,8 +125,11 @@ try {
     $progressStates = array();
     $runner = function ($arguments) use (&$commands, $project) {
         $commands[] = $arguments;
+        if (updateTestIsPhpProbe($arguments)) {
+            return array('code' => 0, 'output' => array('cli|80200|8.2.0'));
+        }
         if ($arguments[0] === 'composer' && in_array('--version', $arguments, true)) {
-            return array('code' => 0, 'output' => array('Composer version 2.test'));
+            return array('code' => 0, 'output' => array('Composer version 2.test PHP version 8.2.0 (/usr/bin/php8.2)'));
         }
         if (in_array('install', $arguments, true)) {
             file_put_contents($project . '/vendor/autoload.php', '<?php');
@@ -72,6 +140,8 @@ try {
     $progressReporter = function ($state) use (&$progressStates) { $progressStates[] = $state; };
     $result = (new BerliCRM_Composer_Update($runner, null, $progressReporter))->installLockedDependencies($project);
     updateTestCheck($result['command'] === 'composer', 'Global Composer was not selected');
+    updateTestCheck($result['php_version'] === '8.2.0', 'Global Composer PHP version was not reported');
+    updateTestCheck($result['php_binary'] === '/usr/bin/php8.2', 'Global Composer PHP binary was not reported');
     $flatCommands = implode(' ', array_map(function ($command) { return implode(' ', $command); }, $commands));
     updateTestCheck(strpos($flatCommands, ' install ') !== false, 'Composer install was not executed');
     updateTestCheck(strpos($flatCommands, ' update ') === false, 'Composer update must never be executed');
@@ -85,8 +155,11 @@ try {
 $project = updateTestProject();
 try {
     $runner = function ($arguments) {
+        if (updateTestIsPhpProbe($arguments)) {
+            return array('code' => 0, 'output' => array('cli|80200|8.2.0'));
+        }
         if (in_array('--version', $arguments, true)) {
-            return array('code' => 0, 'output' => array('Composer version 2.test'));
+            return array('code' => 0, 'output' => array('Composer version 2.test PHP version 8.2.0 (/usr/bin/php8.2)'));
         }
         return array('code' => 0, 'output' => array('install reported success'));
     };
@@ -101,7 +174,7 @@ $project = updateTestProject();
 try {
     $runner = function ($arguments) {
         if (updateTestIsPhpProbe($arguments)) {
-            return array('code' => 0, 'output' => array('cli|8.2.test'));
+            return array('code' => 0, 'output' => array('cli|80200|8.2.0'));
         }
         return array('code' => 127, 'output' => array('not found'));
     };
@@ -226,11 +299,13 @@ $project = updateTestProject();
 try {
     file_put_contents($project . '/composer.phar', 'phar');
     $runner = function ($arguments) use ($project) {
+        if (updateTestIsPhpProbe($arguments)) {
+            return $arguments[0] === 'php8.2'
+                ? array('code' => 0, 'output' => array('cli|80200|8.2.0'))
+                : array('code' => 127, 'output' => array('not usable'));
+        }
         if ($arguments[0] === 'composer') {
             return array('code' => 127, 'output' => array('not found'));
-        }
-        if (updateTestIsPhpProbe($arguments)) {
-            return array('code' => 0, 'output' => array('cli|8.2.test'));
         }
         if (in_array('--version', $arguments, true)) {
             return array('code' => 0, 'output' => array('Composer version 2.local'));
@@ -242,7 +317,8 @@ try {
         return array('code' => 1, 'output' => array());
     };
     $result = (new BerliCRM_Composer_Update($runner))->installLockedDependencies($project);
-    updateTestCheck($result['command'] === 'php composer.phar', 'Local composer.phar was not selected');
+    updateTestCheck($result['command'] === 'php8.2 composer.phar', 'Local composer.phar was not selected');
+    updateTestCheck($result['php_version'] === '8.2.0', 'Local Composer did not retain the validated PHP version');
 } finally {
     updateTestRemove($project);
 }
@@ -259,13 +335,13 @@ try {
     $progressStates = array();
     $runner = function ($arguments) use ($project, &$commands, &$composerHomeDuringInstaller) {
         $commands[] = $arguments;
+        if (updateTestIsPhpProbe($arguments)) {
+            return $arguments[0] === 'php8.2'
+                ? array('code' => 0, 'output' => array('cli|80200|8.2.0'))
+                : array('code' => 127, 'output' => array('not usable'));
+        }
         if ($arguments[0] === 'composer') {
             return array('code' => 127, 'output' => array('not found'));
-        }
-        if (updateTestIsPhpProbe($arguments)) {
-            return $arguments[0] === 'php'
-                ? array('code' => 0, 'output' => array('cli|8.2.test'))
-                : array('code' => 127, 'output' => array('not usable'));
         }
         if (isset($arguments[1]) && strpos($arguments[1], 'berlicrm-composer-setup-') !== false) {
             $composerHomeDuringInstaller = getenv('COMPOSER_HOME');
@@ -287,7 +363,7 @@ try {
     $installerCommands = array_values(array_filter($commands, function ($arguments) {
         return isset($arguments[1]) && strpos($arguments[1], 'berlicrm-composer-setup-') !== false;
     }));
-    updateTestCheck(count($installerCommands) === 1 && $installerCommands[0][0] === 'php', 'Composer installer did not use fallback PHP CLI');
+    updateTestCheck(count($installerCommands) === 1 && $installerCommands[0][0] === 'php8.2', 'Composer installer did not use validated PHP CLI');
     updateTestCheck(is_string($composerHomeDuringInstaller) && $composerHomeDuringInstaller !== '', 'Composer installer ran without COMPOSER_HOME');
     updateTestCheck($progressStates === array(
         'checking_environment', 'locating_composer', 'downloading_composer',
@@ -301,7 +377,7 @@ $project = updateTestProject();
 try {
     $runner = function ($arguments) {
         if (updateTestIsPhpProbe($arguments)) {
-            return array('code' => 0, 'output' => array('cli|8.2.test'));
+            return array('code' => 0, 'output' => array('cli|80200|8.2.0'));
         }
         return array('code' => 127, 'output' => array('not found'));
     };
@@ -320,13 +396,13 @@ $project = updateTestProject();
 try {
     $runner = function ($arguments) {
         if (updateTestIsPhpProbe($arguments)) {
-            return array('code' => 0, 'output' => array('apache2handler|8.2.test'));
+            return array('code' => 0, 'output' => array('apache2handler|80200|8.2.0'));
         }
         return array('code' => 127, 'output' => array('not found'));
     };
     updateTestExpectFailure(function () use ($project, $runner) {
         (new BerliCRM_Composer_Update($runner))->findPhpCli($project);
-    }, 'No usable PHP CLI binary');
+    }, 'No supported PHP CLI binary');
 } finally {
     updateTestRemove($project);
 }
@@ -334,8 +410,11 @@ try {
 $project = updateTestProject();
 try {
     $runner = function ($arguments) {
+        if (updateTestIsPhpProbe($arguments)) {
+            return array('code' => 0, 'output' => array('cli|80200|8.2.0'));
+        }
         if (in_array('--version', $arguments, true)) {
-            return array('code' => 0, 'output' => array('Composer version 2.test'));
+            return array('code' => 0, 'output' => array('Composer version 2.test PHP version 8.2.0 (/usr/bin/php8.2)'));
         }
         return array('code' => 7, 'output' => array('install failed'));
     };
