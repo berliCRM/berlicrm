@@ -1,10 +1,5 @@
 <?php
 
-if (PHP_SAPI !== 'cli') {
-    http_response_code(403);
-    exit("Dieses Skript darf nur auf der Konsole ausgefuehrt werden.\n");
-}
-
 // Capture the legacy updater output and render it safely inside the final page.
 ob_start();
 
