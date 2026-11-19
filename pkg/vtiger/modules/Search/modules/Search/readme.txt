@@ -110,3 +110,8 @@ Version 3.33 makes the per-module "more matches" indicators open the detailed
 results for that module in a new tab. The current search term is retained;
 global-popup links also preserve global search settings. Link generation adds
 no database queries or record loads.
+
+Version 3.34 shows "7 of 100+" instead of "7+" when the bounded query confirms
+at least 101 permitted matches for that module. Exact totals and clickable
+further-results links remain available. Permission checks and known failed loads
+are respected before claiming 100+. No additional queries or loads are needed.

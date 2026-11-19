@@ -743,6 +743,10 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 					'total' => $boundedModules[$matchedModule] ? null : count($records) + $remaining,
 					'has_more' => $remaining > 0,
 					'may_have_more' => $boundedModules[$matchedModule]);
+				if ($boundedModules[$matchedModule] && count($records) + $remaining > $resultLimit) {
+					// Only claim 100+ after permission checks and known failed loads.
+					$modulePreviews[$matchedModule]['more_than'] = $resultLimit;
+				}
 			}
 		}
 		if ($includeCounts) {

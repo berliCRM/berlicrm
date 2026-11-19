@@ -67,7 +67,14 @@
 		{foreach key=module item=searchRecords from=$MATCHING_RECORDS name=matchingRecords}
 			{assign var="modulesCount" value=count($searchRecords)}
 			<label class="clearfix">
-				<strong>{vtranslate($module)}&nbsp;({if !empty($SEARCH_MODULE_PREVIEWS[$module]) && $SEARCH_MODULE_PREVIEWS[$module].total !== null && $SEARCH_MODULE_PREVIEWS[$module].total gt $modulesCount}{vtranslate('LBL_GLOBAL_SEARCH_PREVIEW_OF','Search')|sprintf:$modulesCount:$SEARCH_MODULE_PREVIEWS[$module].total}{else}{$modulesCount}{if !empty($SEARCH_MODULE_PREVIEWS[$module].has_more)}+{/if}{/if})</strong>
+				<strong>{vtranslate($module)}&nbsp;(
+					{if !empty($SEARCH_MODULE_PREVIEWS[$module].more_than)}
+						{assign var="previewMinimum" value=$SEARCH_MODULE_PREVIEWS[$module].more_than|cat:'+'}
+						{vtranslate('LBL_GLOBAL_SEARCH_PREVIEW_OF','Search')|sprintf:$modulesCount:$previewMinimum}
+					{elseif !empty($SEARCH_MODULE_PREVIEWS[$module]) && $SEARCH_MODULE_PREVIEWS[$module].total !== null && $SEARCH_MODULE_PREVIEWS[$module].total gt $modulesCount}
+						{vtranslate('LBL_GLOBAL_SEARCH_PREVIEW_OF','Search')|sprintf:$modulesCount:$SEARCH_MODULE_PREVIEWS[$module].total}
+					{else}{$modulesCount}{if !empty($SEARCH_MODULE_PREVIEWS[$module].has_more)}+{/if}{/if}
+				)</strong>
 				{if !empty($SEARCH_MODULE_PREVIEWS[$module].has_more) || !empty($SEARCH_MODULE_PREVIEWS[$module].may_have_more)}
 					{assign var="moreLabel" value='LBL_GLOBAL_SEARCH_MORE_POSSIBLE'}
 					{if !empty($SEARCH_MODULE_PREVIEWS[$module].has_more)}{assign var="moreLabel" value='LBL_GLOBAL_SEARCH_MORE_MATCHES'}{/if}
