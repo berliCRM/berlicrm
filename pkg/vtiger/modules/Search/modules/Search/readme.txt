@@ -99,3 +99,14 @@ Version 3.31 decodes HTML5 entities in popup result labels before HTML escaping.
 Apostrophes, including &apos; emitted by text UI types, now display as characters
 instead of visible entity codes. Result text remains escaped, and reference-field
 links are removed before decoding. No database changes are needed.
+
+Version 3.32 shows whether each popup module has further matches. Exhausted ID
+queries expose an exact total (for example, 50 of 80); capped queries show 49+
+and a short "more matches" hint. Complete modules retain their displayed count.
+The indicators reuse the existing LIMIT 101 queries and unconsumed candidate IDs;
+there are no additional count queries, record loads, or database changes.
+
+Version 3.33 makes the per-module "more matches" indicators open the detailed
+results for that module in a new tab. The current search term is retained;
+global-popup links also preserve global search settings. Link generation adds
+no database queries or record loads.

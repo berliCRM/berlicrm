@@ -532,7 +532,7 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 	 * @param int|null $modulePage Optional server page for a single-module search (ten records per page).
 	 * @param array $pagingOptions Optional first_page_size (1-10) and global_scope for overview continuation.
 	 * @return array{records: array, skipped_modules: string[], limit: int, limit_reached: bool,
-	 *     module_counts: array, count_failed_modules: string[], server_paged: bool, page: int,
+	 *     module_counts: array, module_previews: array, count_failed_modules: string[], server_paged: bool, page: int,
 	 *     page_size: int, page_offset: int, first_page_size: int, has_next: bool} Results and module paging.
 	 */
 	public static function getSearchResultWithDiagnostics($searchKey, $moduleName = false, $includeCounts = false, $recordOrder = '', $modulePage = null, $pagingOptions = array()) {
@@ -542,6 +542,8 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 		$candidateModules = array();
 		$countQueries = array();
 		$moduleCounts = array();
+		$modulePreviews = array();
+		$boundedModules = array();
 		$countFailedModules = array();
 		$skippedModules = array();
 		$serverPaged = !empty($moduleName) && $modulePage !== null;
@@ -724,6 +726,7 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 						if ($includeCounts) {
 							$countQueries[$iModuleName]['candidate_rows'] = $candidateRows;
 						}
+						$boundedModules[$iModuleName] = $candidateRows >= $queryLimit;
 					}
 				}
 			}
@@ -731,6 +734,17 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 		$loaded = self::loadGlobalSearchCandidates($candidateModules, $resultLimit);
 		$matchingRecords = $loaded['records'];
 		$limitReached = $loaded['limit_reached'];
+		if (!$serverPaged) {
+			foreach ($matchingRecords as $matchedModule => $records) {
+				$remaining = $loaded['remaining_counts'][$matchedModule];
+				// Reuse bounded IDs only: no aggregate queries or extra record loads.
+				// Failed loads were consumed by the loader and do not inflate the total.
+				$modulePreviews[$matchedModule] = array(
+					'total' => $boundedModules[$matchedModule] ? null : count($records) + $remaining,
+					'has_more' => $remaining > 0,
+					'may_have_more' => $boundedModules[$matchedModule]);
+			}
+		}
 		if ($includeCounts) {
 			$modulesToCount = $serverPaged ? array_fill_keys(array_keys($countQueries), array()) : $matchingRecords;
 			foreach ($modulesToCount as $matchedModule => $records) {
@@ -757,6 +771,7 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 		}
 		return array('records'=>$matchingRecords, 'skipped_modules'=>$skippedModules,
 			'limit'=>$resultLimit, 'limit_reached'=>$serverPaged ? false : $limitReached, 'module_counts'=>$moduleCounts,
+			'module_previews'=>$modulePreviews,
 			'count_failed_modules'=>$countFailedModules, 'server_paged'=>$serverPaged, 'page'=>$pageNumber,
 			'page_size'=>$serverPaged ? $resultLimit : 0, 'page_offset'=>$pageOffset,
 			'first_page_size'=>$firstPageSize, 'has_next'=>$serverPaged && $serverHasNext);
@@ -772,7 +787,7 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 	 *
 	 * @param array $candidateModules Distinct permitted IDs and display fields by module.
 	 * @param int $resultLimit Maximum total number of loaded results.
-	 * @return array{records: array, limit_reached: bool} Grouped records and truncation flag.
+	 * @return array{records: array, limit_reached: bool, remaining_counts: array} Records and unconsumed IDs by module.
 	 */
 	protected static function loadGlobalSearchCandidates($candidateModules, $resultLimit) {
 		$matchingRecords = array();
@@ -808,7 +823,12 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 			unset($candidates);
 		} while ($hasCandidates);
 		unset($candidates);
-		return array('records' => $matchingRecords, 'limit_reached' => $limitReached);
+		$remainingCounts = array();
+		foreach ($candidateModules as $moduleName => $candidates) {
+			$remainingCounts[$moduleName] = count($candidates['ids']);
+		}
+		return array('records' => $matchingRecords, 'limit_reached' => $limitReached,
+			'remaining_counts' => $remainingCounts);
 	}
 
 	public static function getEntitySearchResult($searchKey, $module=false) {

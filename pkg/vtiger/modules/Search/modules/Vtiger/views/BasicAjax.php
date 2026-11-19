@@ -115,6 +115,8 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		$matchingRecords = array();
 		$skippedModules = array();
 		$searchLimitReached = false;
+		$modulePreviews = array();
+		$modulePreviewUrls = array();
 		if(is_array($advFilterList) && count($advFilterList) > 0) {
 			$isAdvanceSearch = true;
 
@@ -213,6 +215,14 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 			$skippedModules = $searchResult['skipped_modules'];
 			$rowsLimit = $searchResult['limit'];
 			$searchLimitReached = $searchResult['limit_reached'];
+			$modulePreviews = $searchResult['module_previews'];
+			foreach ($modulePreviews as $previewModule => $preview) {
+				if ($preview['has_more'] || $preview['may_have_more']) {
+					// Global-popup links retain global search settings for that module.
+					$modulePreviewUrls[$previewModule] = Vtiger_GlobalSearch_Model::getUrl(
+						$searchKey, $previewModule, '', 1, empty($searchModule) ? 10 : null);
+				}
+			}
 		}
 
 		$matchingRecordsList = array();
@@ -227,6 +237,8 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		$viewer->assign('MATCHING_RECORDS', $matchingRecordsList);
 		$viewer->assign('SEARCH_SKIPPED_MODULES', $skippedModules);
 		$viewer->assign('SEARCH_LIMIT_REACHED', $searchLimitReached);
+		$viewer->assign('SEARCH_MODULE_PREVIEWS', $modulePreviews);
+		$viewer->assign('SEARCH_MODULE_PREVIEW_URLS', $modulePreviewUrls);
 		$viewer->assign('IS_ADVANCE_SEARCH', $isAdvanceSearch);
 		$viewer->assign('ALL_RESULT_COUNT', $allResultCount);
 		$viewer->assign('ROWS_LIMIT', $rowsLimit);

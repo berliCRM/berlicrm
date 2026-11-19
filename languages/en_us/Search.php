@@ -8,6 +8,9 @@
  * All Rights Reserved.
  *************************************************************************************/
 $languageStrings = array(
+    'LBL_GLOBAL_SEARCH_PREVIEW_OF' => '%s of %s',
+    'LBL_GLOBAL_SEARCH_MORE_MATCHES' => 'more matches',
+    'LBL_GLOBAL_SEARCH_MORE_POSSIBLE' => 'more matches possible',
     'LBL_GLOBAL_SEARCH_DETAILED' => 'Detailed search results',
     'LBL_GLOBAL_SEARCH_PREVIOUS' => 'Previous page',
     'LBL_GLOBAL_SEARCH_NEXT' => 'Next page',
