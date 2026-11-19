@@ -94,3 +94,8 @@ Version 3.30 restores the established popup scroll height, removing the new
 container-based calculation that could collapse the results area. The downward
 opening position is retained. Browser checks exercise a populated popup through
 the actual search caller and scrollbar plugin.
+
+Version 3.31 decodes HTML5 entities in popup result labels before HTML escaping.
+Apostrophes, including &apos; emitted by text UI types, now display as characters
+instead of visible entity codes. Result text remains escaped, and reference-field
+links are removed before decoding. No database changes are needed.

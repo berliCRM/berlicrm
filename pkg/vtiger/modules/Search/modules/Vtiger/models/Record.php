@@ -454,7 +454,9 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 					$displayValue = $recordModel->getDisplayValue($fieldModel->get('name'));
 					if (is_scalar($displayValue)) {
 						// Reference UI types can return links; this label is inside a link itself.
-						$displayValue = trim(strip_tags((string)$displayValue));
+						// Decode HTML5 entities (including &apos;) before getName() escapes
+						// the label. Legacy decode_html() only understands HTML4 entities.
+						$displayValue = trim(html_entity_decode(strip_tags((string)$displayValue), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 						if ($displayValue !== '') {
 							$displayValues[] = $displayValue;
 						}
