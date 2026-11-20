@@ -23,7 +23,17 @@
     <input type="hidden" name="action" value="SaveLetterhead">
     <div class="well">
         <h4>{vtranslate('LBL_GLOBAL_LETTERHEAD',$MODULE)}</h4>
-        <p class="muted">{vtranslate('LBL_LETTERHEAD_HELP',$MODULE)}</p>
+        <div class="muted">
+            {vtranslate('LBL_LETTERHEAD_HELP_SHORT_FILES',$MODULE)}<br>
+            {vtranslate('LBL_LETTERHEAD_HELP_SHORT_PAGES',$MODULE)}<br>
+            {vtranslate('LBL_LETTERHEAD_HELP_SHORT_EMPTY',$MODULE)}
+        </div>
+        <p><a href="#pdfLetterheadHelp" data-toggle="collapse" aria-controls="pdfLetterheadHelp">{vtranslate('LBL_LETTERHEAD_MORE_HELP',$MODULE)} <i class="icon-chevron-down"></i></a></p>
+        <div id="pdfLetterheadHelp" class="collapse">
+            <p class="muted">{vtranslate('LBL_LETTERHEAD_HELP',$MODULE)}</p>
+            <p class="muted">{vtranslate('LBL_LETTERHEAD_HELP_REUSE',$MODULE)}</p>
+            <p class="muted">{vtranslate('LBL_LETTERHEAD_HELP_PREVIEW',$MODULE)}</p>
+        </div>
         <hr>
         <div class="row-fluid">
             <div class="span6">
@@ -31,9 +41,8 @@
                 <input type="hidden" id="first_document_id" name="first_document_id" value="{$LETTERHEAD_IDS.first_document_id}">
                 <input type="text" id="first_document_label" class="input-block-level" readonly value="{$LETTERHEAD_FIRST_STATUS.label|escape}" placeholder="{vtranslate('LBL_NO_LETTERHEAD',$MODULE)}">
                 <div class="btn-toolbar">
-                    <button type="button" class="btn selectPdfLetterhead" data-target="first_document_id" data-label-target="first_document_label" data-preview-target="first_document_preview">{vtranslate('LBL_SELECT_DOCUMENT',$MODULE)}</button>
-                    <button type="button" class="btn clearPdfLetterhead" data-target="first_document_id" data-label-target="first_document_label" data-preview-target="first_document_preview">{vtranslate('LBL_REMOVE','Vtiger')}</button>
-                    <a id="first_document_preview" class="btn{if !$LETTERHEAD_FIRST_STATUS.valid or !$LETTERHEAD_FIRST_STATUS.id} hide{/if}" target="_blank" href="index.php?module=Documents&action=DownloadFile&mode=preview&record={$LETTERHEAD_FIRST_STATUS.id}">{vtranslate('LBL_PREVIEW',$MODULE)}</a>
+                    <button type="button" class="btn selectPdfLetterhead" data-target="first_document_id" data-label-target="first_document_label">{vtranslate('LBL_SELECT_DOCUMENT',$MODULE)}</button>
+                    <button type="button" class="btn clearPdfLetterhead" data-target="first_document_id" data-label-target="first_document_label">{vtranslate('LBL_REMOVE','Vtiger')}</button>
                 </div>
                 {if !$LETTERHEAD_FIRST_STATUS.valid}<div class="alert alert-error">{vtranslate('LBL_LETTERHEAD_INVALID',$MODULE)} {$LETTERHEAD_FIRST_STATUS.message|escape}</div>{/if}
             </div>
@@ -42,14 +51,17 @@
                 <input type="hidden" id="continuation_document_id" name="continuation_document_id" value="{$LETTERHEAD_IDS.continuation_document_id}">
                 <input type="text" id="continuation_document_label" class="input-block-level" readonly value="{$LETTERHEAD_CONTINUATION_STATUS.label|escape}" placeholder="{vtranslate('LBL_NO_LETTERHEAD',$MODULE)}">
                 <div class="btn-toolbar">
-                    <button type="button" class="btn selectPdfLetterhead" data-target="continuation_document_id" data-label-target="continuation_document_label" data-preview-target="continuation_document_preview">{vtranslate('LBL_SELECT_DOCUMENT',$MODULE)}</button>
-                    <button type="button" class="btn clearPdfLetterhead" data-target="continuation_document_id" data-label-target="continuation_document_label" data-preview-target="continuation_document_preview">{vtranslate('LBL_REMOVE','Vtiger')}</button>
-                    <a id="continuation_document_preview" class="btn{if !$LETTERHEAD_CONTINUATION_STATUS.valid or !$LETTERHEAD_CONTINUATION_STATUS.id} hide{/if}" target="_blank" href="index.php?module=Documents&action=DownloadFile&mode=preview&record={$LETTERHEAD_CONTINUATION_STATUS.id}">{vtranslate('LBL_PREVIEW',$MODULE)}</a>
+                    <button type="button" class="btn selectPdfLetterhead" data-target="continuation_document_id" data-label-target="continuation_document_label">{vtranslate('LBL_SELECT_DOCUMENT',$MODULE)}</button>
+                    <button type="button" class="btn clearPdfLetterhead" data-target="continuation_document_id" data-label-target="continuation_document_label">{vtranslate('LBL_REMOVE','Vtiger')}</button>
                 </div>
                 {if !$LETTERHEAD_CONTINUATION_STATUS.valid}<div class="alert alert-error">{vtranslate('LBL_LETTERHEAD_INVALID',$MODULE)} {$LETTERHEAD_CONTINUATION_STATUS.message|escape}</div>{/if}
             </div>
         </div>
-        <div class="clearfix"><button type="button" id="savePdfLetterhead" class="btn btn-success pull-right"><strong>{vtranslate('LBL_SAVE_LETTERHEAD',$MODULE)}</strong></button></div>
+        <div class="row-fluid">
+            <div class="span4" aria-hidden="true">&nbsp;</div>
+            <div class="span4 textAlignCenter"><button type="button" id="previewPdfLetterhead" class="btn" title="{vtranslate('LBL_LETTERHEAD_PREVIEW_TITLE',$MODULE)}"{if !$LETTERHEAD_FIRST_STATUS.id and !$LETTERHEAD_CONTINUATION_STATUS.id} disabled="disabled"{/if}><i class="icon-eye-open"></i> {vtranslate('LBL_PREVIEW',$MODULE)}</button></div>
+            <div class="span4 textAlignRight"><button type="button" id="savePdfLetterhead" class="btn btn-success"><strong>{vtranslate('LBL_SAVE_LETTERHEAD',$MODULE)}</strong></button></div>
+        </div>
     </div>
 </form>
 {/if}

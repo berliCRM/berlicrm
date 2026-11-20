@@ -33,3 +33,9 @@ logs/installLog.txt
 /build/tests/office-addin-languages.test.cjs
 /build/tests/office-addins-php.php
 /build/tests/word-addin-settings.php
+/build/berlicrm-pdfsettings-ui-update-2.6-20261120.zip
+/build/package-pdfsettings-ui-update.ps1
+/build/pdfsettings-layout-preview.png
+/build/README-pdfsettings-ui-update.txt
+/build/tests/pdfsettings-layout.php
+/build/tests/pdfsettings-layout-browser.js
