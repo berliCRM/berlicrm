@@ -60,6 +60,11 @@ class VTSimpleTemplate{
 						if (in_array($fieldname, array('lastComment', 'last5Comments', 'allComments'))) {
 							return $this->getComments($referenceModule, $fieldname, $referenceId);
 						}
+						
+						// do workaround for UserPicklist here
+						if ($referenceModule == 'Users' && strpos($referenceId, 'x') === false) {
+							$referenceId = vtws_getWebserviceEntityId($referenceModule, $referenceId);
+						}
 
 						if ($referenceField === 'contact_id') {
 							$referenceIdsList = explode(',', $referenceId);
