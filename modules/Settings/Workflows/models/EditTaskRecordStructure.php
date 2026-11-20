@@ -91,11 +91,11 @@ class Settings_Workflows_EditTaskRecordStructure_Model extends Settings_Workflow
 		}
 
 		//All the reference fields should also be sent
-		$fields = $moduleModel->getFieldsByType(array('reference', 'owner', 'multireference'));
+		$fields = $moduleModel->getFieldsByType(array('reference', 'owner', 'multireference', 'UserPicklist'));
 		foreach($fields as $parentFieldName => $field) {
 			$type = $field->getFieldDataType();
 			$referenceModules = $field->getReferenceList();
-			if($type == 'owner') $referenceModules = array('Users');
+			if($type == 'owner' || $type == 'UserPicklist') $referenceModules = array('Users');
 			foreach($referenceModules as $refModule) {
 				$moduleModel = Vtiger_Module_Model::getInstance($refModule);
 				$blockModelList = $moduleModel->getBlocks();
