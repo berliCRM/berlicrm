@@ -162,13 +162,13 @@ class InventoryPdfLetterheadResolver
 
             $label = decode_html((string)$adb->query_result($result, 0, 'notes_title'));
             $filename = decode_html((string)$adb->query_result($result, 0, 'name'));
-            $filetype = strtolower(trim((string)$adb->query_result($result, 0, 'filetype')));
             if ($adb->query_result($result, 0, 'filelocationtype') !== 'I'
                 || !(int)$adb->query_result($result, 0, 'filestatus')) {
                 return self::$cache[$documentId] = self::invalid($documentId, $label, 'Letterhead Documents must be active, internally stored files.');
             }
-            if (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) !== 'pdf'
-                || ($filetype !== '' && strpos($filetype, 'pdf') === false)) {
+            // Upload MIME metadata comes from the browser and can be generic or incorrect.
+            // Validate the extension here, then the actual PDF signature and pages below.
+            if (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) !== 'pdf') {
                 return self::$cache[$documentId] = self::invalid($documentId, $label, 'The selected letterhead Document is not a PDF.');
             }
 
