@@ -86,27 +86,23 @@ class Documents extends CRMEntity {
 		}
 		$filetype_fieldname = $this->getFileTypeFieldName();
 		$filename_fieldname = $this->getFile_FieldName();
+		$hasUpload = !empty($_FILES[$filename_fieldname]['name']);
+		$filename = '';
+		$filetype = '';
+		$filesize = 0;
+		$filedownloadcount = 0;
 		if($this->column_fields[$filetype_fieldname] == 'I' ) {
-			if($_FILES[$filename_fieldname]['name'] != '') {
-				$errCode=$_FILES[$filename_fieldname]['error'];
-				if($errCode == 0) {
-					$attachmentRow = Vtiger_Functions::getAttachmentInfo($this->id);
-					if($attachmentRow) {
-						Vtiger_Functions::deleteAttachment($attachmentRow);
-					}
-					foreach($_FILES as $fileindex => $files) {
-						if($files['name'] != '' && $files['size'] > 0) {
-							$filename = $_FILES[$filename_fieldname]['name'];
-							$filename = from_html(preg_replace('/\s+/', '_', $filename));
-							$filetype = $_FILES[$filename_fieldname]['type'];
-							$filesize = $_FILES[$filename_fieldname]['size'];
-							$filelocationtype = 'I';
-							$binFile = sanitizeUploadFileName($filename, $upload_badext);
-							//allowed filename like UTF-8 characters
-							$filename = ltrim(basename(" ".$binFile));
-						}
-					}
+			$filelocationtype = 'I';
+			if($hasUpload) {
+				$upload = $_FILES[$filename_fieldname];
+				if ((int)$upload['error'] !== UPLOAD_ERR_OK || (int)$upload['size'] <= 0) {
+					throw new AppException(vtranslate('LBL_UPLOAD_ERROR', 'Vtiger'));
 				}
+				$filename = from_html(preg_replace('/\s+/', '_', $upload['name']));
+				$filetype = $upload['type'];
+				$filesize = $upload['size'];
+				$binFile = sanitizeUploadFileName($filename, $upload_badext);
+				$filename = ltrim(basename(" ".$binFile));
 			}
 			elseif($this->mode == 'edit') {
 				$fileres = $adb->pquery("select filetype, filesize,filename,filedownloadcount,filelocationtype from vtiger_notes where notesid=?", array($this->id));
@@ -153,17 +149,22 @@ class Documents extends CRMEntity {
 			$filesize = 0;
 			$filedownloadcount = null;
 		}
-		$query = "UPDATE vtiger_notes SET filename = ? ,filesize = ?, filetype = ? , filelocationtype = ? , filedownloadcount = ? WHERE notesid = ?";
- 		$re=$adb->pquery($query,array(decode_html($filename),$filesize,$filetype,$filelocationtype,$filedownloadcount,$this->id));
 		//Inserting into attachments table
 		if($filelocationtype == 'I') {
-			$this->insertIntoAttachment($this->id,'Documents');
+			// The shared uploader must use the replacement name, not the old record value.
+			$this->column_fields[$filename_fieldname] = $filename;
+			$fileSaved = $this->insertIntoAttachment($this->id,'Documents');
+			if ($hasUpload && !$fileSaved) {
+				throw new AppException(vtranslate('LBL_UPLOAD_ERROR', 'Vtiger'));
+			}
 		}
 		else {
 			$query = "delete from vtiger_seattachmentsrel where crmid = ?";
 			$qparams = array($this->id);
 			$adb->pquery($query, $qparams);
 		}
+		$query = "UPDATE vtiger_notes SET filename = ? ,filesize = ?, filetype = ? , filelocationtype = ? , filedownloadcount = ? WHERE notesid = ?";
+		$adb->pquery($query,array(decode_html($filename),$filesize,$filetype,$filelocationtype,$filedownloadcount,$this->id));
         //set the column_fields so that its available in the event handlers
         $this->column_fields['filename'] = $filename;
         $this->column_fields['filesize'] = $filesize;
@@ -187,10 +188,16 @@ class Documents extends CRMEntity {
 		{
 			if($files['name'] != '' && $files['size'] > 0)
 			{
-				$files['original_name'] = vtlib_purify($_REQUEST[$fileindex.'_hidden']);
+				$files['original_name'] = vtlib_purify($_REQUEST[$fileindex.'_hidden'] ?? '');
+				$previousAttachment = Vtiger_Functions::getAttachmentInfo($id);
 				$file_saved = $this->uploadAndSaveFile($id,$module,$files);
+				// Keep cleanup local to Documents and independent of the HTTP request mode.
+				if ($file_saved && $previousAttachment) {
+					Vtiger_Functions::deleteAttachment($previousAttachment);
+				}
 			}
 		}
+		return $file_saved;
 	}
 
 	/**    Function used to get the sort order for Documents listview
