@@ -32,6 +32,11 @@ $languageStrings = Array(
 	'LBL_SAVE_LETTERHEAD' => 'Save letterhead',
 	'LBL_SELECT_DOCUMENT' => 'Select Document',
 	'LBL_PREVIEW' => 'Preview',
+	'LBL_PDF_TAB_GENERAL' => 'General',
+	'LBL_PDF_TAB_GROUP' => 'Group tax',
+	'LBL_PDF_TAB_INDIVIDUAL' => 'Individual tax',
+	'LBL_PDF_APPEARANCE' => 'Format and typography',
+	'LBL_PDF_CONTENT' => 'Content and display',
 
 );
 
@@ -48,9 +53,9 @@ $jsLanguageStrings = array(
 	'TAB_GENERAL' => 'General',
 	'TAB_GROUP' => 'group Tax',
 	'TAB_INDIVIDUAL' => 'individual Tax',
- 	'LBL_SUCCESS' => 'Your PDF settings have been saved.',
+	'LBL_SUCCESS' => 'Your PDF settings have been saved.',
 	'LBL_LETTERHEAD_SUCCESS' => 'The global letterheads have been saved.',
-    
+
 );
 
 ?>

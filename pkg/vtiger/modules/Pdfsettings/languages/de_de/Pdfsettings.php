@@ -32,6 +32,11 @@ $languageStrings = Array(
 	'LBL_SAVE_LETTERHEAD' => 'Briefbogen speichern',
 	'LBL_SELECT_DOCUMENT' => 'Dokument auswählen',
 	'LBL_PREVIEW' => 'Vorschau',
+	'LBL_PDF_TAB_GENERAL' => 'Allgemein',
+	'LBL_PDF_TAB_GROUP' => 'Gruppen-MwSt.',
+	'LBL_PDF_TAB_INDIVIDUAL' => 'Individuelle MwSt.',
+	'LBL_PDF_APPEARANCE' => 'Format und Schrift',
+	'LBL_PDF_CONTENT' => 'Inhalt und Darstellung',
 
 );
 $jsLanguageStrings = array(
