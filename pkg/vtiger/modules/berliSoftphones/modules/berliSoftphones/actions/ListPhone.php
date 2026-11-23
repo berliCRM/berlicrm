@@ -66,11 +66,11 @@ class berliSoftphones_ListPhone_Action extends Vtiger_IndexAjax_View {
     /*
      * Override default preProcess
      */
-	function preProcess(Vtiger_Request $request, $display=true):void {
-		$this->preProcessDisplay($request);
+	function preProcess(Vtiger_Request $request, $display=true): void {
+			$this->preProcessDisplay($request);
 	}
 
-	function postProcess(Vtiger_Request $request):void {
+	function postProcess(Vtiger_Request $request): void {
 		return;
 	}
 

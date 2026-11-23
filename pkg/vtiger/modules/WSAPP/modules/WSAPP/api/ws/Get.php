@@ -10,6 +10,11 @@
 require_once 'include/Webservices/GetUpdates.php';
 require_once 'modules/WSAPP/Utils.php';
 
+/**
+ * @berli-openapi-begin
+ * {"summary":"Download synchronization changes","description":"Returns WSAPP changes for a module after the supplied synchronization token.","tags":["WSAPP"],"parameters":{"key":{"required":true,"description":"Registered synchronization client key.","example":"client-key"},"module":{"required":true,"description":"CRM module name.","example":"Contacts"},"token":{"required":false,"description":"Token returned by the previous synchronization response.","example":"1710000000"}},"result":{"schema":{"type":"object","additionalProperties":true},"example":{"created":[],"updated":[],"deleted":[],"token":"1710000000"}}}
+ * @berli-openapi-end
+ */
 function wsapp_get ($key, $module, $token, $user) {
         $name = wsapp_getApplicationName($key);
         $handlerDetails  = wsapp_getHandler($name);

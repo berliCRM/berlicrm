@@ -135,6 +135,8 @@ class EmailTemplates_Module_Model extends Vtiger_Module_Model {
         $allFields[] = $option;
         $option = array(vtranslate('Kundenportal Link'), '$custom-kundenportallink$');
         $allFields[] = $option;
+        $option = array(vtranslate('LBL_ACCOUNT_DATASHEET_PDF', 'EmailTemplates'), '$custom-accountdatasheet$');
+        $allFields[] = $option;
         $allOptions['generalFields'] = $allFields;
         return $allOptions;
     }

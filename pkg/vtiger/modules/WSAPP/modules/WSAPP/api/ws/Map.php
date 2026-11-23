@@ -9,6 +9,11 @@
  *************************************************************************************/
 require_once 'modules/WSAPP/Utils.php';
 
+/**
+ * @berli-openapi-begin
+ * {"summary":"Map an external synchronization record","description":"Maps an application record to its CRM representation for the registered WSAPP client.","tags":["WSAPP"],"parameters":{"key":{"required":true,"description":"Registered synchronization client key.","example":"client-key"},"element":{"required":true,"description":"JSON external record to map.","example":"{\"module\":\"Contacts\",\"id\":\"external-1\"}","decodedSchema":{"type":"object","additionalProperties":true}}},"result":{"schema":{"type":"object","additionalProperties":true},"example":{"id":"12x345"}}}
+ * @berli-openapi-end
+ */
 function wsapp_map ($key, $element, $user) {
         $name = wsapp_getApplicationName($key);
         $handlerDetails  = wsapp_getHandler($name);

@@ -38,15 +38,13 @@ Settings_Vtiger_List_Js("Settings_SMSNotifier_List_Js",{
 				
 				var callBackFunction = function(data) {
 					var form = jQuery('#smsConfig');
-
+					
 					thisInstance.registerProviderTypeChangeEvent(form);
 					
 					var params = app.getvalidationEngineOptions(true);
 					params.onValidationComplete = function(form, valid){
 						if(valid) {
-							var providerFields = jQuery('.configContent div:visible').find("select,input");
-							var recordId= jQuery('#recordId').val();
-							thisInstance.saveConfiguration(providerFields,recordId).then(
+							thisInstance.saveConfiguration(form).then(
 								function(data) {
 									if(data['success']) {
 										var params = {};
@@ -96,7 +94,7 @@ Settings_Vtiger_List_Js("Settings_SMSNotifier_List_Js",{
 	/**
 	 * Function to save the SMS Server Configuration Details from edit and Add new configuration 
 	 */
-	saveConfiguration : function(providerFields,recordId) {
+	saveConfiguration : function(form) {
 		var thisInstance = this;
 		var aDeferred = jQuery.Deferred();
 		var progressIndicatorElement = jQuery.progressIndicator({
@@ -106,11 +104,7 @@ Settings_Vtiger_List_Js("Settings_SMSNotifier_List_Js",{
 			}
 		});
 		
-		var params = [];
-		var configfields = providerFields.serialize();
-
-		params['record'] = recordId;
-		params['configfields'] = configfields;
+		var params = form.serializeFormData();
 		params['module'] = app.getModuleName();
 		params['parent'] = app.getParentModuleName();
 		params['action'] = 'SaveAjax';
