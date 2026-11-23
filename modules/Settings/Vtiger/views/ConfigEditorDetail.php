@@ -9,6 +9,7 @@
  ************************************************************************************/
 require_once 'modules/Settings/Vtiger/models/ConfigSignature.php';
 require_once 'modules/Settings/Vtiger/models/ConfigTicketEmailAddress.php';
+require_once 'modules/Settings/Vtiger/models/ConfigLoginProtection.php';
 
 class Settings_Vtiger_ConfigEditorDetail_View extends Settings_Vtiger_Index_View {
 
@@ -18,10 +19,14 @@ class Settings_Vtiger_ConfigEditorDetail_View extends Settings_Vtiger_Index_View
 
 		$signatureModel = Settings_Vtiger_ConfigSignature::getInstance();
 		$emailForTicketModel = Settings_Vtiger_ConfigTicketEmailAddress::getInstance();
+		$loginProtectionModel = Settings_Vtiger_ConfigLoginProtection::getInstance();
 
 		$viewer = $this->getViewer($request);
 		$viewer->assign('SIGNATURE_DATA', $signatureModel->getData());
 		$viewer->assign('TICKETEMAIL_DATA', $emailForTicketModel->getData());
+		$viewer->assign('LOGIN_PROTECTION_DATA', array(
+			'ip_whitelist' => (string)$loginProtectionModel->get('ip_whitelist'),
+		));
 		$viewer->assign('MODEL', $moduleModel);
 		$viewer->assign('QUALIFIED_MODULE', $qualifiedName);
 		$viewer->assign('CURRENT_USER_MODEL', Users_Record_Model::getCurrentUserModel());

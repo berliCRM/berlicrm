@@ -435,6 +435,12 @@ $languageStrings = array(
 	'LBL_LAST_CHANGED' => 'zuletzt geändert',
 	'LBL_LAST_CHANGED_BY' => 'gändert durch',
     'LBL_CONFIGTICKETMAIL_ATTACHMENT_FOLDER_EDITOR' => 'Dokumentenverzeichnis für Ticket-Kommentar-Anhänge',
+	'LBL_LOGIN_PROTECTION_CONFIG' => 'Login-Schutz – IP-Whitelist',
+	'LBL_LOGIN_PROTECTION_DESCRIPTION' => 'Fehlgeschlagene Anmeldungen aus freigegebenen IP-Adressen werden nicht gezählt und führen nicht zur Deaktivierung eines Benutzers.',
+	'LBL_LOGIN_PROTECTION_IP_WHITELIST' => 'Freigegebene IP-Adressen und Netze',
+	'LBL_LOGIN_PROTECTION_IP_WHITELIST_HELP' => 'Ein Eintrag pro Zeile. Unterstützt werden einzelne IPv4-/IPv6-Adressen und CIDR-Netze. Reverse-Proxies müssen die vertrauenswürdige Client-IP als REMOTE_ADDR bereitstellen.',
+	'LBL_LOGIN_PROTECTION_INVALID_ENTRY' => 'Ungültiger Eintrag in Zeile %1$d: %2$s',
+	'LBL_LOGIN_PROTECTION_EMPTY' => 'Keine IP-Adressen freigegeben',
 
 
 );

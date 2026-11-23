@@ -430,6 +430,12 @@ $languageStrings = array(
     'LBL_LAST_CHANGED' => 'last changed',
     'LBL_LAST_CHANGED_BY' => 'changed by',
     'LBL_CONFIGTICKETMAIL_ATTACHMENT_FOLDER_EDITOR' => 'Document folder for ticket comment attachments',
+	'LBL_LOGIN_PROTECTION_CONFIG' => 'Login protection – IP whitelist',
+	'LBL_LOGIN_PROTECTION_DESCRIPTION' => 'Failed logins from approved IP addresses are not counted and do not deactivate a user.',
+	'LBL_LOGIN_PROTECTION_IP_WHITELIST' => 'Approved IP addresses and networks',
+	'LBL_LOGIN_PROTECTION_IP_WHITELIST_HELP' => 'One entry per line. Individual IPv4/IPv6 addresses and CIDR networks are supported. Reverse proxies must provide the trusted client IP as REMOTE_ADDR.',
+	'LBL_LOGIN_PROTECTION_INVALID_ENTRY' => 'Invalid entry on line %1$d: %2$s',
+	'LBL_LOGIN_PROTECTION_EMPTY' => 'No IP addresses approved',
 
 );
 
