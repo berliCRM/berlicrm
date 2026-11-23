@@ -8,6 +8,7 @@
  * All Rights Reserved.
  ************************************************************************************/
 include_once 'include/Webservices/Retrieve.php';
+require_once 'vtlib/Vtiger/Utils.php';
 
 class Settings_LoginHistory_exportLoginHistory_Action {
 	
@@ -17,7 +18,15 @@ class Settings_LoginHistory_exportLoginHistory_Action {
 	public function loginRequired() {
 		return true;
 	}
-	public function checkPermission() { }
+	public function checkPermission(Vtiger_Request $request) {
+		self::assertExportPermission();
+	}
+
+	private static function assertExportPermission() {
+		if (!Users_Record_Model::getCurrentUserModel()->isAdminUser()) {
+			throw new AppException(vtranslate('LBL_PERMISSION_DENIED', 'Vtiger'));
+		}
+	}
 	
 	function preProcess(Vtiger_Request $request) {
 		return true;
@@ -29,18 +38,29 @@ class Settings_LoginHistory_exportLoginHistory_Action {
 	
 	function process(Vtiger_Request $request) {
 		$mode = $request->get('mode');
-		$offset = $request->get('offset');
+		$offset = $request->get('offset', 0);
 		$selecteduser = $request->get('selecteduser');
         $filetyp = $request->get('filetyp');
 
-		if(!empty($mode)) {
-			$this->export($mode, $offset ,$selecteduser, $filetyp);
-		}
+		$this->export($mode, $offset ,$selecteduser, $filetyp);
 		return;
 	}
 	
 	static function export($mode, $offset, $selecteduser, $filetyp) {
-		global $current_user;
+		self::assertExportPermission();
+		$numberPerBatch = 50000;
+		// These values also form the storage filename, so accept only the UI's fixed choices.
+		if (!in_array($mode, array('exportUserByTime', 'exportUserByName'), true) || $filetyp !== 'csv') {
+			throw new AppException('Invalid login history export parameters.');
+		}
+		$offset = Vtiger_Utils::validateInteger($offset, 0, PHP_INT_MAX - $numberPerBatch);
+		if ($offset === false) {
+			throw new AppException('Invalid login history export offset.');
+		}
+		if ($selecteduser !== null && !is_scalar($selecteduser)) {
+			throw new AppException('Invalid login history export user.');
+		}
+		$selecteduser = (string)$selecteduser;
 		$db = PearDatabase::getInstance();
 		if ($mode == "exportUserByName") {
 			$orderBy = " vtiger_loginhistory.user_name, vtiger_loginhistory.login_time DESC ";
@@ -50,12 +70,13 @@ class Settings_LoginHistory_exportLoginHistory_Action {
 		}
 
 		$whereuseris = "";
-		if(!empty($selecteduser) && strlen($selecteduser) > 0 && $selecteduser != "undefined"){
-			$whereuseris = " WHERE vtiger_loginhistory.user_name = '".$selecteduser."' ";
+		$params = array();
+		if($selecteduser !== '' && $selecteduser !== 'undefined'){
+			$whereuseris = " WHERE vtiger_loginhistory.user_name = ? ";
+			$params[] = $selecteduser;
 			$orderBy = " vtiger_loginhistory.login_time DESC ";
 		}
 
-		$numberPerBatch = 50000;
 		$numRows = 1;
 
 		$query =
@@ -74,9 +95,11 @@ class Settings_LoginHistory_exportLoginHistory_Action {
         $startednow = 0;
 
 		// add to query new dynamic params
-		$query = $query." LIMIT $numberPerBatch OFFSET $offset ";
+		$query .= ' LIMIT ? OFFSET ?';
+		$params[] = $numberPerBatch;
+		$params[] = $offset;
 
-		$result = $db->pquery($query, array( ));
+		$result = $db->pquery($query, $params);
 		$numRows = $db->num_rows($result);
 
 		// Open FILE
