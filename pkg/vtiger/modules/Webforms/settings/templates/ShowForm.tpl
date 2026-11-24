@@ -25,7 +25,6 @@
   method="post" accept-charset="utf-8" enctype="multipart/form-data">
 	<input type="hidden" name="publicid" value="{$RECORD_MODEL->get('publicid')}" />
 	<input type="hidden" name="name" value="{$RECORD_MODEL->getName()}" />
-        <input type="hidden" name="VTIGER_RECAPTCHA_PUBLIC_KEY" value="{$VTIGER_RECAPTCHA_PUBLIC_KEY}" />
     {assign var=IS_CAPTCHA_ENABLED value=$RECORD_MODEL->isCaptchaEnabled()}
 	<table>
                             {foreach item=FIELD_MODEL key=FIELD_NAME from=$SELECTED_FIELD_MODELS_LIST}
@@ -38,7 +37,7 @@
 {if $FIELD_MODEL->get('hidden') neq 1}<td><label>{vtranslate($FIELD_MODEL->get('label'), {$SOURCE_MODULE})}{if $FIELD_MODEL->get('required') eq 1}*{/if}</label></td>{/if}
 <td>
                                         {if ($DATA_TYPE eq 'picklist' || $DATA_TYPE eq 'multipicklist')}
-                                            {assign var="FIELD_INFO" value=Zend_Json::encode($FIELD_MODEL->getFieldInfo())}
+                                            {assign var="FIELD_INFO" value=json_encode($FIELD_MODEL->getFieldInfo())}
                                             {assign var=PICKLIST_VALUES value=$FIELD_MODEL->getPicklistValues()}
                                             {assign var="SPECIAL_VALIDATOR" value=$FIELD_MODEL->getValidator()}
                                             {if Settings_Webforms_Record_Model::isCustomField($FIELD_NAME)}

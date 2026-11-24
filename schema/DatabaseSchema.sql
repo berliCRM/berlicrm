@@ -6391,7 +6391,7 @@ CREATE TABLE IF NOT EXISTS `vtiger_organizationdetails` (
 --
 
 INSERT INTO `vtiger_organizationdetails` (`organization_id`, `organizationname`, `address`, `city`, `state`, `country`, `code`, `phone`, `fax`, `website`, `logoname`, `logo`, `vatid`, `management`, `irsname`, `tax_id`, `bankname`, `bankstreet`, `bankcity`, `bankzip`, `bankcountry`, `bankaccount`, `bankrouting`, `bankswift`, `bankiban`) VALUES
-(1, 'crm-now', 'Karl-Heinrich-Ulrichs-Str. 20c', 'Berlin', 'Berlin', 'Deutschland', '10785', '+49 30 3900 1800', '+49 30 3900 1899', 'www.crm-now.de', 'crm-now-logo.jpg', NULL, '1234-5678-9012', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+(1, 'crm-now GmbH', 'Karl-Heinrich-Ulrichs-Str. 20c', 'Berlin', 'Berlin', 'Deutschland', '10785', '+49 30 3900 1800', '+49 30 3900 1899', 'www.crm-now.de', 'crm-now-logo.jpg', NULL, '1234-5678-9012', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'DE02120300000000202051');
 
 -- --------------------------------------------------------
 

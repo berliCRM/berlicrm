@@ -18,6 +18,11 @@ Copyright (C) crm-now GmbH
 All Rights Reserved.
 ************************************************************************************************************************************************************ */
 
+/**
+ * @berli-openapi-begin
+ * {"summary":"List campaign contacts","description":"Returns the accessible Contacts related to a Campaign. The legacy returnresults parameter is accepted for compatibility; the current implementation returns the Contacts group only.","tags":["Relations"],"parameters":{"campaignid":{"required":true,"description":"Campaign webservice ID.","example":"17x100","schema":{"type":"string","pattern":"^[0-9]+x[0-9]+$"}},"returnresults":{"required":false,"description":"Legacy result selector. Invalid values are normalized to Both, but the current implementation still returns Contacts only.","example":"Both","default":"Both","schema":{"type":"string","enum":["Leads","Contacts","Accounts","Both"]}}},"result":{"schema":{"type":"object","required":["Contacts"],"properties":{"Contacts":{"type":"string","description":"Comma-separated Contact webservice IDs."}},"additionalProperties":false},"example":{"Contacts":"12x345,12x346"}}}
+ * @berli-openapi-end
+ */
 function vtws_get_campaign_entities($campaignid, $returnresults='Both') {
   global $adb, $current_user;
   

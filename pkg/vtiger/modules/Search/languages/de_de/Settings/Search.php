@@ -30,7 +30,7 @@ $languageStrings = array(
 	'LBL_SAVE_SETTINGS' => 'Einstellungen speichern',
 
 	'LBL_SEARCH_SETUP_DESCRIPTION' => 'Felder für Globale Suche und Suchergebnis festlegen',
-
+	
 );
 
 $jsLanguageStrings = array(

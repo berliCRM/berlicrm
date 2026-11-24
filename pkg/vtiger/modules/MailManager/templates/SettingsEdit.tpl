@@ -101,7 +101,7 @@
 									<label class="muted pull-right marginRight10px">{$OAUTH_KEY}</label>
 								</td>
 								<td class="fieldValue narrowWidthType" nowrap>
-									<input name="{$OAUTH_KEY}" id={$OAUTH_KEY}" value="{$OAUTH_VALUE}" type="text" class="detailedViewTextBox" onblur="this.className='detailedViewTextBox'" onfocus="this.className='detailedViewTextBoxOn'">
+									<input name="{$OAUTH_KEY}" id="{$OAUTH_KEY}" value="{$OAUTH_VALUE}" type="text" class="detailedViewTextBox" onblur="this.className='detailedViewTextBox'" onfocus="this.className='detailedViewTextBoxOn'">
 								</td>
 							</tr>
 					{/foreach}

@@ -302,4 +302,9 @@ REGEX;
 		return '?module=Vtiger&parent=Settings&view=ConfigEditorEditTicketEmailAddress&block='.$menuItem->get('blockid').'&fieldid='.$menuItem->get('fieldid');
 	}
 
+	public function getEditViewUrlLoginProtection() {
+		$menuItem = $this->getMenuItem();
+		return '?module=Vtiger&parent=Settings&view=ConfigEditorEditLoginProtection&block='.$menuItem->get('blockid').'&fieldid='.$menuItem->get('fieldid');
+	}
+
 }

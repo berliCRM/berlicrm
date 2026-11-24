@@ -13,6 +13,11 @@ Copyright (C) crm-now GmbH
 All Rights Reserved.
 ************************************************************************************************************************************************************ */
 
+/**
+ * @berli-openapi-begin
+ * {"summary":"List document relations","description":"Returns accessible records related to the supplied Documents and reports inaccessible or missing Documents separately.","tags":["Documents","Relations"],"parameters":{"docids":{"required":true,"description":"JSON array of Document webservice IDs.","example":"[\"15x900\"]","schema":{"type":"string"}}},"result":{"schema":{"type":"object","properties":{"found":{"type":"object","additionalProperties":{"type":"object","additionalProperties":{"type":"array","items":{"type":"string"}}}},"failed":{"type":"object","additionalProperties":{"type":"string"}}},"additionalProperties":false},"example":{"found":{"Contacts":{"12x345":["15x900"]}},"failed":{}}}}
+ * @berli-openapi-end
+ */
 function vtws_get_document_relations($docids) {
 	global $adb, $current_user;
 	$arr_docs = json_decode($docids);

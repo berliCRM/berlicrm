@@ -224,12 +224,18 @@ class Mobile_WS_Operation {
 		global $adb;
 		$checkresult = $adb->pquery("SELECT 1 FROM vtiger_ws_operation WHERE name = ?", array($this->opName));
 		if($adb->num_rows($checkresult)) {
-			return;
+			$operationResult = $adb->pquery("SELECT operationid FROM vtiger_ws_operation WHERE name = ?", array($this->opName));
+			$operationid = $adb->query_result($operationResult, 0, 'operationid');
+			$adb->pquery(
+				"UPDATE vtiger_ws_operation SET handler_path = ?, handler_method = ?, type = ?, prelogin = 0 WHERE operationid = ?",
+				array($this->opFile, $this->opClass, $this->opType, $operationid)
+			);
+			$adb->pquery("DELETE FROM vtiger_ws_operation_parameters WHERE operationid = ?", array($operationid));
+			Vtiger_Utils::Log("Repairing webservice operation {$this->opName}", true);
+		} else {
+			Vtiger_Utils::Log("Enabling webservice operation {$this->opName}", true);
+			$operationid = vtws_addWebserviceOperation($this->opName, $this->opFile, $this->opClass, $this->opType);
 		}
-		
-		Vtiger_Utils::Log("Enabling webservice operation {$this->opName}", true);
-		
-		$operationid = vtws_addWebserviceOperation($this->opName, $this->opFile, $this->opClass, $this->opType);
 		for($index = 0; $index < count($this->parameters); ++$index) {
 			vtws_addWebserviceOperationParam($operationid, $this->parameters[$index]['name'], $this->parameters[$index]['type'], ($index+1));
 		}

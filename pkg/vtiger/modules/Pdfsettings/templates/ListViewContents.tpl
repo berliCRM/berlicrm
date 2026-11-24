@@ -9,7 +9,7 @@
 *
  ********************************************************************************/
 -->*}
-<script language="JavaScript" type="text/javascript" src="modules/Pdfsettings/languages/{$LANGUAGE}/{$LANGUAGE}.lang.js"></script>
+<script language="JavaScript" type="text/javascript" src="modules/Pdfsettings/languages/{$CURRENT_USER_MODEL->get('language')}/{$CURRENT_USER_MODEL->get('language')}.lang.js"></script>
 {strip}
 <input type="hidden" id="sourceModule" value="{$MODULE}" />
 <div class="listViewEntriesDiv"><div class="PdfsettingsContainer">
@@ -68,7 +68,7 @@
 <form enctype="multipart/form-data" action="index.php?" id="pdfsettings" name="pdfsettings" method="post" >
 	<input type="hidden" name="module" value="Pdfsettings">
 	<input type="hidden" name="parenttab" value="Tools">
-	<input type="hidden" name="fld_module" id="fld_module" value="{$MODULEVIEW }">
+	<input type="hidden" name="fld_module" id="fld_module" value="{$MODULEVIEW}">
 	<input type="hidden" name="action" id="action" value="UpdatePDFSettings">
 <div class="well"><div class="row-fluid"><div class="span8"><label for="displaymodul"><strong>{vtranslate('LBL_SELECT_MODULE',$MODULE)}</strong></label><select name="displaymodul" id="displaymodul" class="input-xlarge"  onchange="tableswitch(this.value);">
 										{foreach item=module from=$FIELD_INFO}
