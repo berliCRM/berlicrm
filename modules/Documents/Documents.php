@@ -200,21 +200,29 @@ class Documents extends CRMEntity {
 		return $file_saved;
 	}
 
-	/**    Function used to get the sort order for Documents listview
-	*      @return string  $sorder - first check the $_REQUEST['sorder'] if request value is empty then check in the $_SESSION['NOTES_SORT_ORDER'] if this session value is empty then default sort order will be returned.
-	*/
+	/**
+	 * Read and validate the legacy list sort direction: request, session, then default.
+	 * @return string Normalized ASC or DESC; an explicit empty direction means ASC.
+	 * @throws AppException When the selected direction is invalid.
+	 */
 	function getSortOrder()
 	{
-		if(isset($_REQUEST['sorder']))
-			$sorder = $this->db->sql_escape_string($_REQUEST['sorder']);
-		else
-			$sorder = (($_SESSION['NOTES_SORT_ORDER'] != '')?($_SESSION['NOTES_SORT_ORDER']):($this->default_sort_order));
-		return $sorder;
+		if (isset($_REQUEST['sorder'])) {
+			$sorder = $_REQUEST['sorder'];
+		} else {
+			$sorder = $_SESSION['NOTES_SORT_ORDER'] ?? '';
+			if ($sorder === '') {
+				$sorder = $this->default_sort_order;
+			}
+		}
+		return $this->validateSortDirection($sorder);
 	}
 
-	/**     Function used to get the order by value for Documents listview
-	*       @return string  $order_by  - first check the $_REQUEST['order_by'] if request value is empty then check in the $_SESSION['NOTES_ORDER_BY'] if this session value is empty then default order by will be returned.
-	*/
+	/**
+	 * Resolve the legacy list sort field from request, session, or enabled default sorting.
+	 * @return string Registered database column, or an empty string for no sort override.
+	 * @throws AppException When the selected field is not a valid Documents field.
+	 */
 	function getOrderBy()
 	{
 		$use_default_order_by = '';
@@ -222,47 +230,111 @@ class Documents extends CRMEntity {
 			$use_default_order_by = $this->default_order_by;
 		}
 
-		if (isset($_REQUEST['order_by']))
-			$order_by = $this->db->sql_escape_string($_REQUEST['order_by']);
-		else
-			$order_by = (($_SESSION['NOTES_ORDER_BY'] != '')?($_SESSION['NOTES_ORDER_BY']):($use_default_order_by));
-		return $order_by;
+		if (isset($_REQUEST['order_by'])) {
+			$order_by = $_REQUEST['order_by'];
+		} else {
+			$order_by = $_SESSION['NOTES_ORDER_BY'] ?? '';
+			if ($order_by === '') {
+				$order_by = $use_default_order_by;
+			}
+		}
+		return $this->validateSortColumn($order_by);
 	}
 
 	/**
-	 * Function used to get the sort order for Documents listview
-	 * @return String $sorder - sort order for a given folder.
+	 * Read a folder's sort direction, applying request values only to the matching folder.
+	 * @param int|string $folderId Document folder identifier.
+	 * @return string Validated ASC or DESC from request, folder session, or default.
+	 * @throws AppException When the selected direction is invalid.
 	 */
 	function getSortOrderForFolder($folderId) {
-		if(isset($_REQUEST['sorder']) && $_REQUEST['folderid'] == $folderId) {
-			$sorder = $this->db->sql_escape_string($_REQUEST['sorder']);
-		} elseif(is_array($_SESSION['NOTES_FOLDER_SORT_ORDER']) &&
-					!empty($_SESSION['NOTES_FOLDER_SORT_ORDER'][$folderId])) {
+		if (isset($_REQUEST['sorder'], $_REQUEST['folderid']) && $_REQUEST['folderid'] == $folderId) {
+			$sorder = $_REQUEST['sorder'];
+		} elseif (is_array($_SESSION['NOTES_FOLDER_SORT_ORDER'] ?? null) &&
+				isset($_SESSION['NOTES_FOLDER_SORT_ORDER'][$folderId]) &&
+				$_SESSION['NOTES_FOLDER_SORT_ORDER'][$folderId] !== '') {
 				$sorder = $_SESSION['NOTES_FOLDER_SORT_ORDER'][$folderId];
 		} else {
 			$sorder = $this->default_sort_order;
 		}
-		return $sorder;
+		return $this->validateSortDirection($sorder);
 	}
 
 	/**
-	 * Function used to get the order by value for Documents listview
-	 * @return String order by column for a given folder.
+	 * Resolve a folder's sort field through Documents metadata, including custom fields.
+	 * @param int|string $folderId Document folder identifier.
+	 * @return string Registered column, or an empty string when no sort override applies.
+	 * @throws AppException When the selected field or table qualification is invalid.
 	 */
 	function getOrderByForFolder($folderId) {
 		$use_default_order_by = '';
 		if(PerformancePrefs::getBoolean('LISTVIEW_DEFAULT_SORTING', true)) {
 			$use_default_order_by = $this->default_order_by;
 		}
-		if (isset($_REQUEST['order_by'])  && $_REQUEST['folderid'] == $folderId) {
-			$order_by = $this->db->sql_escape_string($_REQUEST['order_by']);
-		} elseif(is_array($_SESSION['NOTES_FOLDER_ORDER_BY']) &&
-				!empty($_SESSION['NOTES_FOLDER_ORDER_BY'][$folderId])) {
+		if (isset($_REQUEST['order_by'], $_REQUEST['folderid']) && $_REQUEST['folderid'] == $folderId) {
+			$order_by = $_REQUEST['order_by'];
+		} elseif (is_array($_SESSION['NOTES_FOLDER_ORDER_BY'] ?? null) &&
+				isset($_SESSION['NOTES_FOLDER_ORDER_BY'][$folderId]) &&
+				$_SESSION['NOTES_FOLDER_ORDER_BY'][$folderId] !== '') {
 			$order_by = $_SESSION['NOTES_FOLDER_ORDER_BY'][$folderId];
 		} else {
 			$order_by = ($use_default_order_by);
 		}
-		return $order_by;
+		return $this->validateSortColumn($order_by);
+	}
+
+	/**
+	 * Validate SQL grammar separately from SQL string values, which escaping cannot protect.
+	 * @param mixed $sortOrder Requested direction; an empty string retains SQL's ASC default.
+	 * @return string ASC or DESC.
+	 * @throws AppException When the value is not a supported sort direction.
+	 */
+	private function validateSortDirection($sortOrder) {
+		if ($sortOrder === '') {
+			return 'ASC';
+		}
+		if (is_string($sortOrder)) {
+			$sortOrder = strtoupper(trim($sortOrder));
+		}
+		if (!in_array($sortOrder, array('ASC', 'DESC'), true)) {
+			throw new AppException('Invalid document sort direction.');
+		}
+		return $sortOrder;
+	}
+
+	/**
+	 * Map a field name, column or matching table-qualified key to a trusted document column.
+	 * Return a bare column because legacy export callers add the table name themselves.
+	 * @param mixed $orderBy Requested sort key, or an empty string for no override.
+	 * @return string Canonical database column obtained from registered Documents metadata.
+	 * @throws AppException When the field, SQL identifier or table qualification is invalid.
+	 */
+	private function validateSortColumn($orderBy) {
+		if ($orderBy === '') {
+			return '';
+		}
+		if (!is_string($orderBy) || !Vtiger_Util_Helper::validateStringForSql($orderBy)) {
+			throw new AppException('Invalid document sort field.');
+		}
+		$parts = explode('.', $orderBy);
+		if (count($parts) > 2) {
+			throw new AppException('Invalid document sort field.');
+		}
+		$column = end($parts);
+		$moduleModel = Vtiger_Module_Model::getInstance('Documents');
+		$columnFields = $moduleModel->getColumnFieldMapping();
+		$field = $moduleModel->getField($columnFields[$column] ?? $column);
+		if (!$field) {
+			throw new AppException('Invalid document sort field.');
+		}
+		$table = $field->get('table');
+		$column = $field->get('column');
+		if ((count($parts) === 2 && $parts[0] !== $table)
+			|| !is_string($table) || !preg_match('/\A[a-zA-Z_][a-zA-Z0-9_]*\z/', $table)
+			|| !is_string($column) || !preg_match('/\A[a-zA-Z_][a-zA-Z0-9_]*\z/', $column)) {
+			throw new AppException('Invalid document sort field.');
+		}
+		return $column;
 	}
 
 	/** Function to export the notes in CSV Format
