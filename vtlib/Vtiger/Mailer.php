@@ -176,7 +176,7 @@ class Vtiger_Mailer extends PHPMailer {
 			$this->SMTPAuth = $adb->query_result($result, 0, 'smtp_auth');
 			$fromValue = $adb->query_result($result, 0, 'from_email_field');
 		} else {
-			throw new Exception(vtranslate('LBL_EMAIL_SERVER_CONFIGURATION'));
+			$this->Host = '';
 		}
         
 		if (!empty($this->Host)) {
@@ -326,6 +326,12 @@ class Vtiger_Mailer extends PHPMailer {
 	 */
 	function Send($sync=false, $linktoid=false, $ignoreConfigCheck = false) {
 		Emails_MailTracker_Service::beginMailer($this, $linktoid);
+		if (empty($this->Host)) {
+			$error = vtranslate('LBL_EMAIL_SERVER_CONFIGURATION');
+			$this->ErrorInfo = $error;
+			Emails_MailTracker_Service::finish($this, false, $error);
+			return false;
+		}
 		$smtp = $this->getSMTPInstance();
 		if ($smtp instanceof Emails_MailTracker_Smtp) $smtp->resetTracking();
 		Emails_MailTracker_Service::sending($this, $sync);
