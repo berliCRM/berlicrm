@@ -148,7 +148,7 @@ if ((PHP_SAPI === "cgi-fcgi" && empty($_SESSION)) || empty($_SERVER['REMOTE_ADDR
     global $current_user, $site_URL;
     $current_user = Users::getActiveAdminUser();
     $cronMailConfig = Settings_CronTasks_Config_Model::getInstance()->getData();
-    $cronMailRecipientEmail = trim((string)$cronMailConfig['sender_email']);
+    $cronMailSenderEmail = trim((string)$cronMailConfig['sender_email']);
     $cronMailNotificationEmails = vtigerCronSplitRecipients($cronMailConfig['notification_email']);
     $cronConfiguration = file_exists('config.cron.php') ? require 'config.cron.php' : array();
     if (!is_array($cronConfiguration)) {
@@ -160,10 +160,9 @@ if ((PHP_SAPI === "cgi-fcgi" && empty($_SESSION)) || empty($_SERVER['REMOTE_ADDR
         : array();
     $cronMailRecipients = vtigerCronGetNotificationRecipients(
         $current_user,
-        array_merge(array($cronMailRecipientEmail), $cronMailNotificationEmails, $cronConfiguredRecipients)
+        array_merge($cronMailNotificationEmails, $cronConfiguredRecipients)
     );
     $cronAdminEmail = vtigerCronGetUserEmail($current_user);
-    $cronMailSenderEmail = $cronMailRecipientEmail;
     $cronMailSenderName = trim((string)$cronMailConfig['sender_name']);
     if ($cronMailSenderEmail === '') {
         $cronMailSenderEmail = isset($HELPDESK_SUPPORT_EMAIL_ID)
