@@ -709,7 +709,11 @@ class Import_Data_Action extends Vtiger_Action_Controller {
 				$vtigerMailer->setFrom($HELPDESK_SUPPORT_EMAIL_ID, $HELPDESK_SUPPORT_NAME);
 				$vtigerMailer->Subject = $emailSubject;
 				$vtigerMailer->Body    = $emailData;
-				$vtigerMailer->Send(true);
+				try {
+					$vtigerMailer->Send(true);
+				} catch (Exception $e) {
+					$vtigerMailer->ErrorInfo = $e->getMessage();
+				}
 				$importDataController->finishImport();
 			}
 		}
