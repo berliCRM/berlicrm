@@ -909,6 +909,8 @@ $languageStrings = array(
     'LBL_EMAILCON_FIRSTNAME' => 'First name',
     'LBL_EMAILCON_LASTNAME' => 'Last name',
     'LBL_EMAILCON_NOTE' => 'Description / Purpose',
+	
+	'LBL_EMAIL_SERVER_CONFIGURATION' => 'Please configure your outgoing server settings from the settings page',
 
 );
 

@@ -175,6 +175,8 @@ class Vtiger_Mailer extends PHPMailer {
 			$this->Password = decode_html($adb->query_result($result, 0, 'server_password'));
 			$this->SMTPAuth = $adb->query_result($result, 0, 'smtp_auth');
 			$fromValue = $adb->query_result($result, 0, 'from_email_field');
+		} else {
+			throw new Exception(vtranslate('LBL_EMAIL_SERVER_CONFIGURATION'));
 		}
         
 		if (!empty($this->Host)) {

@@ -908,6 +908,8 @@ $languageStrings = array(
     'LBL_EMAILCON_FIRSTNAME' => 'Vorname',
     'LBL_EMAILCON_LASTNAME' => 'Nachname',
     'LBL_EMAILCON_NOTE' => 'Beschreibung / Zweck',
+	
+	'LBL_EMAIL_SERVER_CONFIGURATION' => 'Bitte den ausgehenden E-Mail Server konfigurieren',
 
 );
 
