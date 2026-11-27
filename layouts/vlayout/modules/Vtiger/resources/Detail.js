@@ -2231,7 +2231,6 @@ jQuery.Class("Vtiger_Detail_Js", {
 	 * Function to register event for emails related record click
 	 */
 	registerEventForEmailsRelatedRecord: function () {
-		var thisInstance = this;
 		var parentId = this.getRecordId();
 
 		if (this.emailsRelatedRecordClickHandler) {
@@ -2244,22 +2243,41 @@ jQuery.Class("Vtiger_Detail_Js", {
 				return;
 			}
 
+			// Let relation deletion and reference links reach their own click handlers.
+			if (e.target.closest('a.relationDelete, a[href]')) {
+				return;
+			}
+
 			e.preventDefault();
 			e.stopPropagation();
 
 			var element = jQuery(el);
 			var recordId = element.data('id');
+			var isEditAction = e.target.closest('[name="emailsEditView"]');
 
 			var popupInstance = Vtiger_Popup_Js.getInstance();
 
-			popupInstance.show({
+			var params = {
 				module: "Emails",
 				view: "ComposeEmail",
-				mode: "emailPreview",
+				mode: isEditAction ? "emailEdit" : "emailPreview",
 				record: recordId,
 				parentId: parentId,
 				relatedLoad: true
-			});
+			};
+
+			if (isEditAction) {
+				params.selected_ids = [parentId];
+				Vtiger_Helper_Js.checkServerConfig('Emails').then(function (data) {
+					if (data == true) {
+						popupInstance.show(params);
+					} else {
+						Vtiger_Helper_Js.showPnotify(app.vtranslate('JS_EMAIL_SERVER_CONFIGURATION'));
+					}
+				});
+			} else {
+				popupInstance.show(params);
+			}
 		};
 
 		document.addEventListener('click', this.emailsRelatedRecordClickHandler, true);
