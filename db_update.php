@@ -16,19 +16,9 @@ ob_start();
  * @package berliCRM
  */
 
-require_once 'includes/main/WebUI.php';
-require_once 'include/utils/utils.php';
-require_once 'include/utils/VersionUtils.php';
 require_once __DIR__ . '/include/utils/ComposerUpdate.php';
-require_once __DIR__ . '/include/utils/PBXManagerCleanup.php';
 require_once __DIR__ . '/include/utils/UpdatePage.php';
-require_once __DIR__ . '/include/utils/HelpDeskEmailTemplate.php';
-include_once 'vtlib/Vtiger/Module.php';
-include_once 'include/Webservices/Utils.php';
-require_once 'vtlib/Vtiger/Package.php';
 require_once 'vtigerversion.php';
-require_once('modules/Install/models/InitSchema.php');
-
 
 ini_set('display_errors','on'); error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING);
 global $adb;
@@ -36,7 +26,7 @@ global $adb;
 $updatePageRendered = false;
 $installedVersionLabel = 'Unknown installation';
 $updateStatuses = array(
-    'composer' => array('title' => 'Composer dependencies', 'state' => 'pending', 'message' => 'Waiting for the release check.'),
+    'composer' => array('title' => 'Composer dependencies', 'state' => 'pending', 'message' => 'Waiting for dependency installation.'),
     'pbx' => array('title' => 'PBXManager cleanup', 'state' => 'pending', 'message' => 'Waiting for cleanup.'),
     'crm' => array('title' => 'CRM update', 'state' => 'pending', 'message' => 'Waiting for prerequisites.'),
 );
@@ -80,6 +70,36 @@ register_shutdown_function(function () use (&$updatePageRendered, &$updateStatus
         $renderUpdatePage('The update stopped because of a fatal PHP error.', 'error');
     }
 });
+
+// Install locked dependencies before loading any CRM code or its autoloader.
+$updateStatuses['composer']['state'] = 'running';
+$updateStatuses['composer']['message'] = 'Installing the versions recorded in composer.lock.';
+try {
+    $composerResult = (new BerliCRM_Composer_Update())->installLockedDependencies(__DIR__);
+    $updateStatuses['composer']['state'] = 'success';
+    $updateStatuses['composer']['message'] = 'Dependencies installed with ' . $composerResult['command']
+        . ' using PHP ' . $composerResult['php_version'] . ' (' . $composerResult['php_binary'] . ').';
+    echo PHP_EOL . 'Composer: ' . $composerResult['version'] . PHP_EOL;
+    echo implode(PHP_EOL, $composerResult['output']) . PHP_EOL;
+} catch (Throwable $exception) {
+    $updateStatuses['composer']['state'] = 'error';
+    $updateStatuses['composer']['message'] = 'Dependency installation failed before database changes were made.';
+    $updateStatuses['crm']['state'] = 'skipped';
+    $updateStatuses['crm']['message'] = 'CRM changes were not started.';
+    echo PHP_EOL . 'Composer error: ' . $exception->getMessage() . PHP_EOL;
+    $renderUpdatePage('Composer dependencies could not be installed.', 'error');
+    return;
+}
+
+require_once 'includes/main/WebUI.php';
+require_once 'include/utils/utils.php';
+require_once 'include/utils/VersionUtils.php';
+require_once __DIR__ . '/include/utils/PBXManagerCleanup.php';
+require_once __DIR__ . '/include/utils/HelpDeskEmailTemplate.php';
+include_once 'vtlib/Vtiger/Module.php';
+include_once 'include/Webservices/Utils.php';
+require_once 'vtlib/Vtiger/Package.php';
+require_once('modules/Install/models/InitSchema.php');
 
 /**
  * Updates installed modules from available mandatory and optional ZIP packages.
@@ -303,31 +323,6 @@ $installedtag = BerliCRM_Version_Utils::getInstalledTag($adb);
 $installedVersionLabel = ($installedtag === null || $installedtag === '')
     ? 'Unversioned installation'
     : $installedtag;
-
-// Composer must succeed before an actual release update changes the database.
-if ($installedtag != $current_release_tag) {
-    $updateStatuses['composer']['state'] = 'running';
-    $updateStatuses['composer']['message'] = 'Installing the versions recorded in composer.lock.';
-    try {
-        $composerResult = (new BerliCRM_Composer_Update())->installLockedDependencies(__DIR__);
-        $updateStatuses['composer']['state'] = 'success';
-        $updateStatuses['composer']['message'] = 'Dependencies installed with ' . $composerResult['command']
-            . ' using PHP ' . $composerResult['php_version'] . ' (' . $composerResult['php_binary'] . ').';
-        echo PHP_EOL . 'Composer: ' . $composerResult['version'] . PHP_EOL;
-        echo implode(PHP_EOL, $composerResult['output']) . PHP_EOL;
-    } catch (Throwable $exception) {
-        $updateStatuses['composer']['state'] = 'error';
-        $updateStatuses['composer']['message'] = 'Dependency installation failed before database changes were made.';
-        $updateStatuses['crm']['state'] = 'skipped';
-        $updateStatuses['crm']['message'] = 'CRM changes were not started.';
-        echo PHP_EOL . 'Composer error: ' . $exception->getMessage() . PHP_EOL;
-        $renderUpdatePage('Composer dependencies could not be installed.', 'error');
-        return;
-    }
-} else {
-    $updateStatuses['composer']['state'] = 'skipped';
-    $updateStatuses['composer']['message'] = 'No dependency update is required for the current release.';
-}
 
 // Always repair retired PBXManager installations, including systems whose CRM
 // release tag is already current.
