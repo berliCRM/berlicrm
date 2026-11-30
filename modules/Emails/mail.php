@@ -39,7 +39,9 @@ function send_mail($module, $to_email, $from_name, $from_email, $subject, $conte
 			$recordModel = Emails_Record_Model::getCleanInstance('Emails');
 		}
 
-		$to_email = array_filter(explode(',', $to_email));
+		if (!is_array($to_email)) {
+			$to_email = array_filter(explode(',', $to_email));
+		}
 		$toMails = array();
 		foreach($to_email AS $toMail) {
 			$toMails[] = array($toMail);
