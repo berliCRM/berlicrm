@@ -1,9 +1,9 @@
 # Dateisystem nach Updates prüfen
 
 ```sh
-php tools/check-filesystem.php
-php tools/check-filesystem.php --root /var/www/berlicrm --json
-php tools/check-filesystem.php --ignore modules/MeineErweiterung --ignore lokale-datei.php
+php tools/check-filesystem/check-filesystem.php
+php tools/check-filesystem/check-filesystem.php --root /var/www/berlicrm --json
+php tools/check-filesystem/check-filesystem.php --ignore modules/MeineErweiterung --ignore lokale-datei.php
 ```
 
 Das ausschließlich per CLI aufrufbare Tool liest das Dateisystem und meldet
@@ -51,8 +51,8 @@ Bei `--json` stehen Scanfehler in `errors`; Aufruf- und Referenzfehler gehen nac
 ## Interaktive Auswahl und Löschen
 
 ```sh
-php tools/check-filesystem.php --interactive
-php tools/check-filesystem.php --interactive --root /var/www/berlicrm
+php tools/check-filesystem/check-filesystem.php --interactive
+php tools/check-filesystem/check-filesystem.php --interactive --root /var/www/berlicrm
 ```
 
 Die Baumansicht benötigt ein ANSI-fähiges Unix-Terminal für Ein- und Ausgabe,
@@ -122,7 +122,7 @@ belegen daher nicht, dass die betreffenden Dateien überflüssig sind.
 Aus einem vollständigen, sauberen Release-Verzeichnis vor der Installation:
 
 ```sh
-php tools/check-filesystem.php --reference /tmp/sauberer-release \
+php tools/check-filesystem/check-filesystem.php --reference /tmp/sauberer-release \
   --build-manifest /tmp/filesystem-manifest.json
 ```
 
@@ -137,8 +137,8 @@ Hierfür wird zusätzlich die PHP-Erweiterung `zip` benötigt.
 Alternativ direkt gegen einen sauberen Release prüfen:
 
 ```sh
-php tools/check-filesystem.php --reference /tmp/sauberer-release
-php tools/check-filesystem.php --manifest /tmp/filesystem-manifest.json
+php tools/check-filesystem/check-filesystem.php --reference /tmp/sauberer-release
+php tools/check-filesystem/check-filesystem.php --manifest /tmp/filesystem-manifest.json
 ```
 
 Eine Referenz mit `config.inc.php` wird als bereits installiert abgewiesen.
