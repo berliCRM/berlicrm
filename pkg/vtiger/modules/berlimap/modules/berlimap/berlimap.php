@@ -1,4 +1,8 @@
 <?php
+/**
+ * Registers the native berlimap Module Manager lifecycle.
+ * @package berlimap
+ */
 /*+**********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -10,12 +14,14 @@
 
 include_once 'modules/Vtiger/CRMEntity.php';
 
+/** Integrates the map extension with the native CRM module lifecycle. */
 class berlimap extends Vtiger_CRMEntity {
 
 	/**
 	* Invoked when special actions are performed on the module.
-	* @param String Module name
-	* @param String Event Type
+	* @param string $moduleName Module name
+	* @param string $eventType Module Manager lifecycle event.
+	* @return void
 	*/
 	function vtlib_handler($moduleName, $eventType) {
 		global $adb;

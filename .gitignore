@@ -39,3 +39,8 @@ logs/installLog.txt
 /build/README-pdfsettings-ui-update.txt
 /build/tests/pdfsettings-layout.php
 /build/tests/pdfsettings-layout-browser.js
+
+# berlimap: keep local tooling and older builds out of commits.
+/build/berlimap/
+/build/berlimap-*.zip
+!/build/berlimap-3.3.1.zip
