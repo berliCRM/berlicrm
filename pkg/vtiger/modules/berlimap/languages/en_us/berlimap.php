@@ -85,7 +85,7 @@ $jsLanguageStrings += [
     'JS_MAP_LOCATION_FOUND' => 'Your location is now the search centre. Check the radius and choose Search.',
     'JS_MAP_SELECT_LIST' => 'Please select an accessible CRM list first.',
     'JS_MAP_SEARCHING' => 'Searching stored positions within the selected area …',
-    'JS_MAP_LOADING' => 'Loading list locations. Missing coordinates are resolved using the existing geocoder …',
+    'JS_MAP_LOADING' => 'Loading locations from the selected list …',
     'JS_MAP_SEARCH_RESULT' => '{shown} of {matched} results in the search area · {total} visible records in the list.',
     'JS_MAP_MISSING' => '{count} list records have no valid stored position and could not be checked geographically.',
     'JS_MAP_TRUNCATED' => 'Only 500 results are displayed. Narrow the area or list further. Radius searches show the nearest results.',
@@ -107,3 +107,11 @@ $languageStrings += [
     'LBL_MAP_INVALID_COORDINATES' => 'Please provide valid coordinates for both positions.',
 ];
 $jsLanguageStrings['JS_MAP_FOCUS_NOTICE'] = 'The initial view is centred on the main geographic group. Distant locations: {count}. Choose Show all results to see every location.';
+
+// Bounded SQL-backed map results for all core modules.
+$jsLanguageStrings += [
+    'JS_MAP_DATA_RESULT' => '{matched} of {total} stored locations in this view · {groups} map elements · {rows} detail rows.',
+    'JS_MAP_DATA_GROUPS' => 'Large result sets are grouped. Zoom in or click a group to see individual locations. The table shows up to 500 matches.',
+    'JS_MAP_SCOPE_VIEWPORT' => 'Current map extent · stored positions',
+    'JS_MAP_LARGE_STORED_ONLY' => 'Lists with more than 500 records only use stored positions. Resolve missing coordinates through smaller CRM lists when needed.',
+];

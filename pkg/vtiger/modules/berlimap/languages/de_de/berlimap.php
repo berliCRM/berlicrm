@@ -87,7 +87,7 @@ $jsLanguageStrings += [
     'JS_MAP_LOCATION_FOUND' => 'Eigener Standort als Suchmittelpunkt übernommen. Radius prüfen und „Suchen“ wählen.',
     'JS_MAP_SELECT_LIST' => 'Bitte zuerst eine zugängliche CRM-Liste auswählen.',
     'JS_MAP_SEARCHING' => 'Gespeicherte Positionen werden im gewählten Bereich gesucht …',
-    'JS_MAP_LOADING' => 'Standorte der Liste werden geladen. Fehlende Geodaten werden über die vorhandene Methode ermittelt …',
+    'JS_MAP_LOADING' => 'Standorte der Liste werden geladen …',
     'JS_MAP_SEARCH_RESULT' => '{shown} von {matched} Treffern im Suchbereich · {total} sichtbare Datensätze in der Liste.',
     'JS_MAP_MISSING' => '{count} Datensätze der Liste ohne gültige gespeicherte Position; diese konnten räumlich nicht geprüft werden.',
     'JS_MAP_TRUNCATED' => 'Die Anzeige ist auf 500 Treffer begrenzt. Bitte Suchbereich oder Liste weiter eingrenzen. Bei Umkreisen werden die nächsten Treffer angezeigt.',
@@ -109,3 +109,11 @@ $languageStrings += [
     'LBL_MAP_INVALID_COORDINATES' => 'Bitte gültige Koordinaten für beide Positionen angeben.',
 ];
 $jsLanguageStrings['JS_MAP_FOCUS_NOTICE'] = 'Startansicht auf den räumlichen Schwerpunkt zentriert. Entfernte Standorte: {count}. Für die Gesamtansicht „Alle Treffer zeigen“ wählen.';
+
+// Bounded SQL-backed map results for all core modules.
+$jsLanguageStrings += [
+    'JS_MAP_DATA_RESULT' => '{matched} von {total} gespeicherten Standorten in dieser Ansicht · {groups} Kartenelemente · {rows} Detailzeilen.',
+    'JS_MAP_DATA_GROUPS' => 'Große Treffermengen werden gruppiert. Hineinzoomen oder eine Gruppe anklicken, um einzelne Standorte zu sehen. Die Tabelle zeigt höchstens 500 Treffer.',
+    'JS_MAP_SCOPE_VIEWPORT' => 'Aktueller Kartenausschnitt · gespeicherte Positionen',
+    'JS_MAP_LARGE_STORED_ONLY' => 'Listen mit mehr als 500 Datensätzen verwenden ausschließlich gespeicherte Positionen. Fehlende Geodaten bei Bedarf über kleinere CRM-Listen ermitteln.',
+];

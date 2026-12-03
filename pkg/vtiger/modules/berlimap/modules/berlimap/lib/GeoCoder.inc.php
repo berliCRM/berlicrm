@@ -213,7 +213,7 @@ class GeoCoder {
 		string $postalCode, 
 		string $street = "", 
 		string $country = ""
-	): GeoCode|string|null {
+	) {
         $GoogleGeoApiKey = (Settings_Google_Module_Model::getGoogleGeoApikey() ?: getenv('GOOGLE_GEO_API_KEY'));
         if (empty($GoogleGeoApiKey)) {
             // toDo error handling

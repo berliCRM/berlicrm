@@ -14,6 +14,7 @@
  *************************************************************************************/
 require_once 'modules/berlimap/lib/Spatial.php';
 require_once 'modules/berlimap/lib/Records.php';
+require_once 'modules/berlimap/lib/MapData.php';
 require_once 'modules/berlimap/lib/GeoCoder.inc.php';
 
 /** Serves the map workspace using native module, list, sharing and field permissions. */
@@ -48,16 +49,26 @@ class berlimap_ListAjax_Action extends Vtiger_BasicAjax_Action
     }
 
     /**
-     * Resolve up to 500 authorized list addresses and retain per-record cache entries for area searches.
+     * Group large cached lists in SQL; resolve addresses only for lists with at most 500 records.
      * @param Vtiger_Request $request Current CRM request.
      * @return void
      */
     public function getGeoData(Vtiger_Request $request): void
     {
         $module = $request->get('targetModule');
+        $stored = BerliMapData::load($request);
+        if ($stored['total'] > BerliMapData::LIMIT || $stored['viewport']) {
+            $response = new Vtiger_Response();
+            $response->setResult($stored);
+            $response->emit();
+            return;
+        }
         $context = BerliMapRecords::query($module, $request->get('vid'), false);
         $db = PearDatabase::getInstance();
-        if ($db->num_rows($context['result']) > 500) { throw new AppException(vtranslate('LBL_MAP_LIST_LIMIT', 'berlimap')); }
+        // A concurrent list change must not turn a bounded request into mass geocoding.
+        if ($db->num_rows($context['result']) > BerliMapData::LIMIT) {
+            $response = new Vtiger_Response(); $response->setResult(BerliMapData::load($request)); $response->emit(); return;
+        }
         $mapping = $context['mapping'];
         $coder = new GeoCoder();
         $locations = []; $total = 0; $missing = 0; $limit = 0;

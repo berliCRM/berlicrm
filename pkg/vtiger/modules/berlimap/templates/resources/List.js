@@ -13,10 +13,13 @@ Vtiger_List_Js('berlimap_List_Js', {
         this.area = null;
         this.center = null;
         this.locations = [];
+        this.mapLocations = [];
         this.features = {};
         this.requestVersion = 0;
         this.centerVersion = 0;
         this.distanceAscending = true;
+        this.mapDataReady = false;
+        this.locationViewportActive = false;
     },
 
     /** Translate a module message and substitute named placeholders as plain text. */
@@ -46,6 +49,23 @@ Vtiger_List_Js('berlimap_List_Js', {
             target: 'map', layers: [new ol.layer.Tile({ source: new ol.source.OSM() }), this.areaLayer, this.vectorLayer],
             overlays: [this.overlay], view: new ol.View({ center: ol.proj.fromLonLat([10.45, 51.16]), zoom: 6 })
         });
+        ['pointerdown','wheel','keydown'].forEach(function (name) {
+            // OpenLayers may consume wheel events before they reach a bubbling jQuery listener.
+            document.getElementById('map').addEventListener(name, function () {
+                self.userMapMove = !self.draw && !self.pickCenter;
+            }, true);
+        });
+        this.map.on('moveend', function () {
+            if (!self.userMapMove || !self.mapDataReady || (!self.groupedLocations && !self.locationViewportActive)) { return; }
+            self.userMapMove = false;
+            clearTimeout(self.viewportRefreshTimer);
+            self.viewportRefreshTimer = setTimeout(function () {
+                if (!self.mapDataReady) { return; }
+                self.map.updateSize();
+                var viewport = self.areaFromExtent(self.map.getView().calculateExtent(self.map.getSize()));
+                self.loadLocations(self.lastSpatialMode, viewport);
+            }, 200);
+        });
         jQuery('#popup-closer').on('click.berlimap', function () { self.closePopup(); });
         this.map.on('singleclick', function (event) {
             if (self.pickCenter) { self.setCenter(ol.proj.toLonLat(event.coordinate)); return; }
@@ -74,8 +94,11 @@ Vtiger_List_Js('berlimap_List_Js', {
         var self = this;
         jQuery('#showButton').on('click.berlimap', function (event) { event.preventDefault(); self.resetArea(false); self.loadLocations(false); });
         jQuery('#modulefilter').on('change.berlimap', function () {
+            clearTimeout(self.viewportRefreshTimer);
             ++self.requestVersion;
             self.locations = [];
+            self.mapLocations = [];
+            self.mapDataReady = false;
             self.markerSource.clear();
             self.renderResults();
             self.closePopup();
@@ -108,7 +131,10 @@ Vtiger_List_Js('berlimap_List_Js', {
         jQuery('#berliSearchButton').on('click.berlimap', function () { if (self.area) { self.cancelDrawing(); self.loadLocations(true); } });
         jQuery('#berliReset').on('click.berlimap', function () { self.resetArea(true); });
         jQuery('#berliLocate').on('click.berlimap', function () { self.locate(); });
-        jQuery('#berliFit').on('click.berlimap', function () { self.fitLocations(true); });
+        jQuery('#berliFit').on('click.berlimap', function () {
+            if (self.locationViewportActive) { self.loadLocations(self.lastSpatialMode, null, true); }
+            else { self.fitLocations(true); }
+        });
         jQuery('#berliDistanceSort').on('click.berlimap', function () {
             self.distanceAscending = !self.distanceAscending;
             self.renderResults();
@@ -116,7 +142,16 @@ Vtiger_List_Js('berlimap_List_Js', {
         jQuery('#berliResultsBody').on('click.berlimap', 'button[data-record]', function () {
             var id = jQuery(this).attr('data-record');
             var feature = self.features[id];
-            if (!feature) { return; }
+            if (!feature) {
+                var record = self.locations.filter(function (item) { return String(item.id) === id; })[0];
+                if (!record) { return; }
+                if (self.selectedFeature) {
+                    self.markerSource.removeFeature(self.selectedFeature);
+                    delete self.features[self.selectedFeature.get('location').id];
+                }
+                feature = self.addMapFeature(record);
+                self.selectedFeature = feature;
+            }
             self.map.getView().animate({ center: feature.getGeometry().getCoordinates(), zoom: 15, duration: 250 });
             self.openLocation(feature.get('location'));
         });
@@ -266,7 +301,7 @@ Vtiger_List_Js('berlimap_List_Js', {
         var version = ++this.centerVersion;
         jQuery('#berliFindCenter').prop('disabled', true);
         this.status(this.message('FINDING_CENTER'));
-        AppConnector.request({ module: 'berlimap', action: 'SpatialSearch', mode: 'center', address: address }).then(function (response) {
+        AppConnector.request({ module: 'berlimap', action: 'SpatialSearch', mode: 'center', address: address, targetModule: jQuery('#modulefilter option:selected').attr('data-module') }).then(function (response) {
             if (version !== self.centerVersion) { return; }
             jQuery('#berliFindCenter').prop('disabled', false);
             if (!response.success) { self.status(self.errorText(response), 'error'); return; }
@@ -296,8 +331,12 @@ Vtiger_List_Js('berlimap_List_Js', {
 
     /** Discard responses and results belonging to a previous geographic selection. */
     invalidateResults: function () {
+        clearTimeout(this.viewportRefreshTimer);
+        this.mapDataReady = false;
+        this.locationViewportActive = false;
         ++this.requestVersion;
         this.locations = [];
+        this.mapLocations = [];
         this.features = {};
         this.markerSource.clear();
         this.renderResults();
@@ -316,7 +355,7 @@ Vtiger_List_Js('berlimap_List_Js', {
     },
 
     /** Retrieve native list markers or search all stored coordinates in the selected authorized list. */
-    loadLocations: function (spatial) {
+    loadLocations: function (spatial, viewport, showAll) {
         var self = this;
         var selected = jQuery('#modulefilter option:selected');
         var module = selected.attr('data-module');
@@ -325,20 +364,32 @@ Vtiger_List_Js('berlimap_List_Js', {
         var version = ++this.requestVersion;
         var params = { module: 'berlimap', targetModule: module, vid: selected.val(), action: spatial ? 'SpatialSearch' : 'ListAjax', mode: spatial ? 'search' : 'getGeoData' };
         if (spatial) { params.area = JSON.stringify(this.area); }
+        if (viewport) { params.viewport = JSON.stringify(viewport); }
+        clearTimeout(this.viewportRefreshTimer);
+        this.userMapMove = false;
         this.busy(true);
         this.closePopup();
-        this.status(this.message(spatial ? 'SEARCHING' : 'LOADING'));
+        this.status(this.message(spatial || viewport ? 'SEARCHING' : 'LOADING'));
         AppConnector.request(params).then(function (response) {
             if (version !== self.requestVersion) { return; }
             self.busy(false);
             if (!response.success) { self.status(self.errorText(response), 'error'); return; }
             var result = response.result;
-            self.showMapOverlay(result.locations || {});
+            self.mapDataReady = result.mapData === true;
+            self.groupedLocations = result.grouped === true;
+            self.locationViewportActive = result.viewport === true;
+            self.lastSpatialMode = spatial;
+            self.showMapOverlay(result.locations || {}, result.records);
             self.renderResults();
             var shown = self.locations.length;
             var text;
             var warning = false;
-            if (spatial) {
+            if (result.mapData) {
+                text = self.message('DATA_RESULT', {matched: self.number(result.matched, 0), total: self.number(result.globalMatched, 0), groups: self.mapLocations.length, rows: self.locations.length});
+                if (result.truncated) { text += ' ' + self.message('DATA_GROUPS'); }
+                if (result.missing) { text += ' ' + self.message('MISSING', {count: result.missing}); warning = true; }
+                if (!spatial && result.total > 500 && result.missing) { text += ' ' + self.message('LARGE_STORED_ONLY'); }
+            } else if (spatial) {
                 text = self.message('SEARCH_RESULT', { shown: shown, matched: result.matched, total: result.total });
                 if (result.missing) { text += ' ' + self.message('MISSING', { count: result.missing }); warning = true; }
                 if (result.truncated) { text += ' ' + self.message('TRUNCATED'); warning = true; }
@@ -348,8 +399,8 @@ Vtiger_List_Js('berlimap_List_Js', {
                 if (result.limitwarning) { text += ' ' + self.message('QUOTA'); warning = true; }
             }
             self.status(text, warning ? 'warning' : '');
-            jQuery('#berliResultScope').text(self.message(spatial ? 'SCOPE_AREA' : 'SCOPE_LIST'));
-            if (!spatial) { self.fitLocations(false); }
+            jQuery('#berliResultScope').text(self.message(result.viewport ? 'SCOPE_VIEWPORT' : (spatial ? 'SCOPE_AREA' : 'SCOPE_LIST')));
+            if (!viewport && (!spatial || showAll)) { self.fitLocations(!!showAll); }
         }, function () {
             if (version !== self.requestVersion) { return; }
             self.busy(false);
@@ -368,58 +419,81 @@ Vtiger_List_Js('berlimap_List_Js', {
         return jQuery('<textarea>').html(String(value == null ? '' : value).replace(/</g, '&lt;').replace(/>/g, '&gt;')).text();
     },
 
-    /** Replace markers using numeric WGS84 positions; construct detail links from validated record IDs. */
-    showMapOverlay: function (geodata) {
+    /** Normalize authorized record labels without interpreting HTML or external links. */
+    normaliseLocation: function (value, key) {
+        if (value.latitude === '' || value.longitude === '' || value.latitude == null || value.longitude == null) { return null; }
+        var longitude = Number(value.longitude), latitude = Number(value.latitude), id = Number(value.id || key);
+        var module = value.targetModule || jQuery('#modulefilter option:selected').attr('data-module');
+        if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || Math.abs(longitude) > 180 || Math.abs(latitude) > 90 || !Number.isInteger(id) || id < 1
+                || ['Accounts', 'Contacts', 'Leads'].indexOf(module) < 0) { return null; }
+        return Object.assign({}, value, {id: id, longitude: longitude, latitude: latitude,
+            name: value.label != null ? String(value.label) : this.plainText(value.name || '#' + id),
+            targetURL: 'index.php?module=' + encodeURIComponent(module) + '&view=Detail&record=' + id});
+    },
+
+    /** Add one bounded record/group feature; group counts replace thousands of individual markers. */
+    addMapFeature: function (location) {
+        var feature = new ol.Feature({geometry: new ol.geom.Point(ol.proj.fromLonLat([location.longitude, location.latitude])), location: location});
+        if (location.cluster) {
+            feature.setStyle(new ol.style.Style({
+                image: new ol.style.Circle({radius: Math.min(28, 14 + Math.log(location.count) / Math.log(10) * 3), fill: new ol.style.Fill({color:'#17617a'}), stroke: new ol.style.Stroke({color:'#fff',width:2})}),
+                text: new ol.style.Text({text:String(location.count),fill:new ol.style.Fill({color:'#fff'}),font:'bold 12px Arial'})
+            }));
+        } else {
+            var icon = /^modules\/berlimap\/icons\/[a-zA-Z0-9_-]+\.png$/.test(location.iconpath || '') ? location.iconpath : 'modules/berlimap/icons/blueIcon.png';
+            feature.setStyle(new ol.style.Style({image:new ol.style.Icon({anchor:[0.5,1],src:icon})}));
+        }
+        this.markerSource.addFeature(feature);
+        this.features[location.id] = feature;
+        return feature;
+    },
+
+    /** Replace a bounded marker layer and independently render at most 500 detail rows. */
+    showMapOverlay: function (geodata, records) {
         var self = this;
         jQuery('#berliFocusNote').prop('hidden', true).text('');
-        this.markerSource.clear();
-        this.features = {};
-        this.locations = [];
+        this.markerSource.clear(); this.features = {}; this.locations = []; this.mapLocations = []; this.selectedFeature = null;
         Object.keys(geodata).forEach(function (key) {
-            var value = geodata[key];
-            if (value.latitude === '' || value.longitude === '' || value.latitude == null || value.longitude == null) { return; }
-            var longitude = Number(value.longitude), latitude = Number(value.latitude), id = Number(value.id || key);
-            if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || Math.abs(longitude) > 180 || Math.abs(latitude) > 90 || !Number.isInteger(id) || id < 1) { return; }
-            var module = value.targetModule || jQuery('#modulefilter option:selected').attr('data-module');
-            if (['Accounts', 'Contacts', 'Leads'].indexOf(module) < 0) { return; }
-            var location = Object.assign({}, value, { id: id, longitude: longitude, latitude: latitude, name: value.label != null ? String(value.label) : self.plainText(value.name || '#' + id), targetURL: 'index.php?module=' + encodeURIComponent(module) + '&view=Detail&record=' + id });
-            var feature = new ol.Feature({ geometry: new ol.geom.Point(ol.proj.fromLonLat([longitude, latitude])), location: location });
-            var icon = /^modules\/berlimap\/icons\/[a-zA-Z0-9_-]+\.png$/.test(value.iconpath || '') ? value.iconpath : 'modules/berlimap/icons/blueIcon.png';
-            feature.setStyle(new ol.style.Style({ image: new ol.style.Icon({ anchor: [0.5, 1], src: icon }) }));
-            self.markerSource.addFeature(feature);
-            self.features[id] = feature;
-            self.locations.push(location);
+            var value = geodata[key], location;
+            if (value.cluster === true) {
+                if (!/^group_-?\d+_-?\d+$/.test(key) || !Number.isFinite(value.latitude) || !Number.isFinite(value.longitude)
+                    || !Array.isArray(value.bounds) || value.bounds.length !== 4 || !value.bounds.every(Number.isFinite) || !(value.count > 1)) { return; }
+                location = Object.assign({},value,{id:key});
+            } else { location = self.normaliseLocation(value,key); }
+            if (!location) { return; }
+            self.addMapFeature(location); self.mapLocations.push(location);
+            if (!location.cluster) { self.locations.push(location); }
         });
+        if (Array.isArray(records)) {
+            this.locations = records.map(function (record) { return self.normaliseLocation(record,record.id); }).filter(function (record) { return record !== null; });
+        }
     },
-
-    /** Choose a compact, clear geographic majority for the initial view while retaining all locations. */
+    /** Choose the geographic majority, weighting database groups by their actual record counts. */
     focusLocations: function () {
-        var locations = this.locations;
-        if (locations.length < 5) { return locations; }
+        var locations = this.mapLocations;
+        var total = locations.reduce(function (sum,item) { return sum + (item.count || 1); },0);
+        if (total < 5) { return locations; }
         var median = function (values) {
-            var sorted = values.slice().sort(function (a, b) { return a - b; });
-            var middle = Math.floor(sorted.length / 2);
-            return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+            var sorted = values.map(function (value,index) { return {value:value,weight:locations[index].count || 1}; }).sort(function (a,b) { return a.value-b.value; });
+            var weight = 0;
+            for (var index=0; index<sorted.length; ++index) {
+                weight += sorted[index].weight;
+                if (weight === total/2 && index+1<sorted.length) { return (sorted[index].value+sorted[index+1].value)/2; }
+                if (weight >= total/2) { return sorted[index].value; }
+            }
+            return sorted[sorted.length-1].value;
         };
-        // Unwrap around a circular longitude mean so a majority near the date line stays together.
-        var sine = 0, cosine = 0;
-        locations.forEach(function (item) { var angle = item.longitude * Math.PI / 180; sine += Math.sin(angle); cosine += Math.cos(angle); });
-        var anchor = Math.atan2(sine, cosine) * 180 / Math.PI;
-        var longitude = median(locations.map(function (item) { return anchor + ((item.longitude - anchor + 540) % 360) - 180; }));
-        longitude = ((longitude + 540) % 360) - 180;
-        var latitude = median(locations.map(function (item) { return item.latitude; }));
-        var distances = locations.map(function (item) { return ol.sphere.getDistance([longitude, latitude], [item.longitude, item.latitude]); });
-        var threshold = Math.max(1500000, median(distances) * 6);
-        var nearby = [], furthestNearby = 0, closestRemote = Infinity;
-        locations.forEach(function (item, index) {
-            if (distances[index] <= threshold) { nearby.push(item); furthestNearby = Math.max(furthestNearby, distances[index]); }
-            else { closestRemote = Math.min(closestRemote, distances[index]); }
-        });
-        if (nearby.length < locations.length && nearby.length >= Math.ceil(locations.length * 0.8)
-                && closestRemote > Math.max(2500000, furthestNearby * 3)) { return nearby; }
-        return locations;
+        var sine=0,cosine=0;
+        locations.forEach(function (item) { var angle=item.longitude*Math.PI/180,weight=item.count || 1;sine+=Math.sin(angle)*weight;cosine+=Math.cos(angle)*weight; });
+        var anchor=Math.atan2(sine,cosine)*180/Math.PI;
+        var longitude=median(locations.map(function (item) { return anchor+((item.longitude-anchor+540)%360)-180; }));
+        longitude=((longitude+540)%360)-180;
+        var latitude=median(locations.map(function (item) { return item.latitude; }));
+        var distances=locations.map(function (item) { return ol.sphere.getDistance([longitude,latitude],[item.longitude,item.latitude]); });
+        var threshold=Math.max(1500000,median(distances)*6),nearby=[],nearbyWeight=0,furthest=0,closest=Infinity;
+        locations.forEach(function (item,index) { if(distances[index]<=threshold){nearby.push(item);nearbyWeight+=item.count || 1;furthest=Math.max(furthest,distances[index]);}else{closest=Math.min(closest,distances[index]);} });
+        return nearby.length<locations.length && nearbyWeight>=Math.ceil(total*0.8) && closest>Math.max(2500000,furthest*3) ? nearby : locations;
     },
-
     /** Synchronize the physical map dimensions before calculating a camera fit. */
     fitExtent: function (extent, maxZoom) {
         this.map.updateSize();
@@ -432,13 +506,18 @@ Vtiger_List_Js('berlimap_List_Js', {
 
     /** Fit the initial majority or, on explicit request, every marker without changing the result set. */
     fitLocations: function (showAll) {
-        var locations = showAll ? this.locations : this.focusLocations();
-        var distant = this.locations.length - locations.length;
+        this.userMapMove = false;
+        clearTimeout(this.viewportRefreshTimer);
+        var locations = showAll ? this.mapLocations : this.focusLocations();
+        var weight = function (items) { return items.reduce(function (sum,item) { return sum+(item.count || 1); },0); };
+        var distant = weight(this.mapLocations)-weight(locations);
         jQuery('#berliFocusNote').prop('hidden', !distant).text(distant ? this.message('FOCUS_NOTICE', { count: distant }) : '');
         if (!locations.length) { return; }
         var self = this;
         var coordinates = locations.map(function (item) { return self.features[item.id].getGeometry().getCoordinates(); });
-        this.fitExtent(ol.extent.boundingExtent(coordinates), 16);
+        var extent = ol.extent.boundingExtent(coordinates);
+        locations.forEach(function (item) { if (item.cluster) { ol.extent.extend(extent,ol.proj.transformExtent(item.bounds,'EPSG:4326','EPSG:3857')); } });
+        this.fitExtent(extent,16);
     },
     /** Format area/distance values using the browser's locale. */
     number: function (value, digits) {
@@ -468,6 +547,14 @@ Vtiger_List_Js('berlimap_List_Js', {
 
     /** Build the popup from text-only CRM values and an internal detail link. */
     openLocation: function (location) {
+        if (location.cluster) {
+            this.closePopup(); this.userMapMove = false;
+            this.fitExtent(ol.proj.transformExtent(location.bounds,'EPSG:4326','EPSG:3857'),18);
+            // A majority-focused group may already fill the view, so do not depend on moveend.
+            var viewport = this.areaFromExtent(this.map.getView().calculateExtent(this.map.getSize()));
+            this.loadLocations(this.lastSpatialMode, viewport);
+            return;
+        }
         var content = jQuery('#popup-content').empty();
         content.append(jQuery('<a>').attr('href', location.targetURL).text(location.name));
         if (location.city) { content.append(jQuery('<p>').text(this.plainText(location.city))); }

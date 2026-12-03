@@ -31,9 +31,9 @@ final class BerliMapRecords
      * @param mixed $module Requested core module.
      * @param mixed $viewId Requested custom-view identifier.
      * @param bool $withCache Whether to join the existing per-record geographic cache.
-     * @return array Result cursor, field mapping and visible field metadata.
+     * @return array Authorized SQL, field mapping and visible field metadata.
      */
-    public static function query($module, $viewId, bool $withCache): array
+    public static function context($module, $viewId, bool $withCache): array
     {
         self::requireModule('berlimap');
         if (!is_string($module) || !isset(self::MODULES[$module]) || !(is_int($viewId) || is_string($viewId)) || !ctype_digit((string)$viewId) || (int)$viewId < 1) {
@@ -58,15 +58,31 @@ final class BerliMapRecords
         $generator->initForCustomViewById((int)$viewId);
         $generator->setFields($selected);
         $sql = $generator->getQuery();
+        // Related-record filters may join several rows for one entity.
+        if (!preg_match('/^SELECT\s+DISTINCT\b/i', $sql)) { $sql = preg_replace('/^SELECT\s+/i', 'SELECT DISTINCT ', $sql, 1); }
         if ($withCache) {
             $sql = 'SELECT spatial_source.*, spatial_geo.lat AS spatial_lat, spatial_geo.lng AS spatial_lng,'
                 . ' spatial_geo.street AS spatial_street, spatial_geo.city AS spatial_city, spatial_geo.state AS spatial_state,'
                 . ' spatial_geo.postalCode AS spatial_zip, spatial_geo.country AS spatial_country'
                 . ' FROM (' . $sql . ') spatial_source LEFT JOIN berli_map spatial_geo ON spatial_geo.mapid=spatial_source.' . $mapping['id'];
         }
-        $result = $db->pquery($sql, []);
-        if (!$result) { throw new RuntimeException(vtranslate('LBL_MAP_REQUEST_FAILED', 'berlimap')); }
-        return ['result' => $result, 'mapping' => $mapping, 'visible' => $visible];
+        return ['sql' => $sql, 'mapping' => $mapping, 'visible' => $visible];
+    }
+
+    /**
+     * Execute the native query only for a bounded small-list geocoding operation.
+     * @param mixed $module Requested core module.
+     * @param mixed $viewId Accessible custom-view identifier.
+     * @param bool $withCache Whether to join stored coordinates.
+     * @return array Bounded result cursor and visible field metadata.
+     */
+    public static function query($module, $viewId, bool $withCache): array
+    {
+        $context = self::context($module, $viewId, $withCache);
+        $db = PearDatabase::getInstance();
+        $context['result'] = $db->pquery($context['sql'] . ' LIMIT 501', []);
+        if (!$context['result']) { throw new RuntimeException(vtranslate('LBL_MAP_REQUEST_FAILED', 'berlimap')); }
+        return $context;
     }
 
     /**

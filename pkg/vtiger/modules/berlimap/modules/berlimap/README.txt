@@ -1,9 +1,9 @@
-berlimap 3.3.1 – Core-Version
+berlimap 3.4 – Core-Version
 ==========================
 
 Installation / Aktualisierung
 -----------------------------
-Das Paket build/berlimap-3.3.1.zip über den Modulmanager manuell installieren
+Das Paket build/berlimap-3.4.zip über den Modulmanager manuell installieren
 beziehungsweise das vorhandene Modul damit aktualisieren. Identischer
 Paketstand: packages/vtiger/optional/berlimap.zip.
 Nach dem Update die CRM-Seite mit geleertem Browsercache neu laden.
@@ -13,9 +13,10 @@ berli_map wird weiterverwendet; es werden keine Immobilienmodule benötigt.
 Bedienung
 ---------
 1. Eine zugängliche Liste aus Unternehmen, Kontakten oder Leads auswählen.
-2. „Liste anzeigen“ lädt die Standorte. Fehlende Geodaten werden über die
-   bestehende Google-Methode und den unter Einstellungen > Google
-   hinterlegten Schlüssel ermittelt. Ein vorhandener Environment-Schlüssel
+2. „Liste anzeigen“ lädt die Standorte. Bei Listen mit höchstens 500
+   Datensätzen werden fehlende Geodaten über die bestehende Google-Methode
+   und den unter Einstellungen > Google hinterlegten Schlüssel ermittelt.
+   Ein vorhandener Environment-Schlüssel
    bleibt als Rückfall erhalten.
 3. Bereich über „Rechteck aufziehen“, „Umkreis suchen“ oder
    „Kartenausschnitt übernehmen“ auswählen. Ein Rechteck kann gezogen oder
@@ -33,12 +34,20 @@ Bedienung
 Rechte und Grenzen
 ------------------
 Es gelten die nativen Modul-, Listen-, Datensatz- und Feldberechtigungen.
-Die Bereichssuche prüft alle zugänglichen Datensätze der gewählten Liste,
-bevor die ausgegebenen Treffer auf 500 begrenzt werden. Beim Umkreis werden
-die nächsten 500 Treffer ausgewählt. Datensätze ohne gültige gespeicherte
-Position werden getrennt ausgewiesen. Veraltete Adress-Caches werden nicht
-als gültige Positionen übernommen. Die normale Listenanzeige ist vor der
-Geokodierung auf Listen mit höchstens 500 Datensätzen begrenzt.
+Rechteck, Umkreis und Kartenausschnitt filtern die gespeicherten Positionen
+in der Datenbank. Große Trefferbestände werden dort zu Kartengruppen
+zusammengefasst; pro Antwort kommen höchstens 500 Kartenelemente und 500
+Detailzeilen zum Browser. Alle gültigen Treffer bleiben über Gruppenzahlen
+und Zoom erreichbar. Beim Umkreis zeigt die Tabelle die nächsten Treffer.
+Klick auf eine Gruppe sowie Verschieben oder Zoomen laden die Positionen
+im aktuellen Kartenausschnitt nach. „Alle Treffer zeigen“ lädt die gesamte
+gewählte Liste beziehungsweise den Suchbereich wieder als Übersicht.
+Globale Trefferzahl und Ausschnitt-Trefferzahl werden getrennt angezeigt.
+Listen mit mehr als 500 Datensätzen verwenden ausschließlich vorhandene
+Koordinaten aus berli_map. Fehlende Geodaten bei Bedarf durch kleinere
+CRM-Listen (höchstens 500 Datensätze) über „Liste anzeigen“ ermitteln.
+Datensätze ohne gültige Koordinaten und veraltete Adress-Caches werden
+getrennt ausgewiesen. Kartenbewegungen lösen keine Google-Abfragen aus.
 Der Browserstandort wird erst nach einem ausdrücklichen Klick abgefragt.
 Es werden Punktpositionen gesucht; Umkreisentfernungen sind Luftlinien.
 
@@ -54,7 +63,7 @@ targetModule behält die manuelle Anzeige bei.
 Erstellung und lokale Prüfungen
 ------------------------------
 php -d extension=zip build/berlimap/package.php
-php -d extension=pdo_sqlite -d extension=mbstring build/berlimap/tests/core.php
+php -d extension=pdo_sqlite -d extension=mbstring build/berlimap/tests/large.php
 php -d extension=zip build/berlimap/tests/package.php
 node build/berlimap/tests/map-browser.cjs
 Die Tests verwenden native Request-Verarbeitung, lokale Datenbank- und
@@ -70,3 +79,9 @@ Gesamtansicht mit sämtlichen Standorten. Bei kleinen Listen oder ohne
 klaren Schwerpunkt zeigt die Startansicht weiterhin alle Positionen.
 Vor der Zentrierung wird die tatsächliche Containergröße mit OpenLayers
 synchronisiert, damit geänderte Layoutbreiten die Karte nicht verschieben.
+
+Stabile Anzeige ab Version 3.4
+----------------------------
+Die Statusmeldung reserviert stets zwei Textzeilen, auf kleinen Ansichten
+vier. Längere Meldungen sind innerhalb der Statusbox scrollbar. Wechselnde
+Lade- und Treffermeldungen verschieben die Karte beim Zoomen nicht mehr.

@@ -6,6 +6,7 @@
  */
 require_once 'modules/berlimap/lib/Spatial.php';
 require_once 'modules/berlimap/lib/Records.php';
+require_once 'modules/berlimap/lib/MapData.php';
 
 /** Provides bounded geographic searches without geocoding the candidate records. */
 class berlimap_SpatialSearch_Action extends Vtiger_Action_Controller
@@ -80,38 +81,7 @@ class berlimap_SpatialSearch_Action extends Vtiger_Action_Controller
     {
         try { $area = BerliMapSpatial::parse($request->get('area')); }
         catch (InvalidArgumentException $error) { throw new AppException(vtranslate('LBL_MAP_INVALID_AREA', 'berlimap')); }
-        $module = $request->get('targetModule');
-        $context = BerliMapRecords::query($module, $request->get('vid'), true);
-        $mapping = $context['mapping'];
-        $query = $context['result'];
-        $db = PearDatabase::getInstance();
-        $locations = []; $total = 0; $missing = 0; $matches = 0;
-        while ($row = $db->fetchByAssoc($query)) {
-            $id = (int)$row[$mapping['id']];
-            if (!Users_Privileges_Model::isPermitted($module, 'DetailView', $id)) { continue; }
-            ++$total;
-            $longitude = $row['spatial_lng'] ?? null;
-            $latitude = $row['spatial_lat'] ?? null;
-            if (!BerliMapSpatial::validPoint($longitude, $latitude) || !BerliMapRecords::cacheMatches($row, $mapping)) { ++$missing; continue; }
-            if (!BerliMapSpatial::contains($area, (float)$longitude, (float)$latitude)) { continue; }
-            ++$matches;
-            $location = BerliMapRecords::location($module, $row, $context) + [
-                'longitude' => (float)$longitude, 'latitude' => (float)$latitude, 'approx' => empty($row['spatial_street'])];
-            if ($area['type'] === 'radius') {
-                $location['distance'] = BerliMapSpatial::distance($area['longitude'], $area['latitude'], (float)$longitude, (float)$latitude);
-            }
-            $locations[] = $location;
-            // Retain the nearest 500 for a radius search; count every match, including later candidates.
-            if (count($locations) > 500) {
-                if ($area['type'] === 'radius') { usort($locations, static fn($a, $b) => ($a['distance'] <=> $b['distance']) ?: ($a['id'] <=> $b['id'])); }
-                array_pop($locations);
-            }
-        }
-        if ($area['type'] === 'radius') { usort($locations, static fn($a, $b) => ($a['distance'] <=> $b['distance']) ?: ($a['id'] <=> $b['id'])); }
-        $byId = [];
-        foreach ($locations as $location) { $byId[$location['id']] = $location; }
-        return ['locations' => (object)$byId, 'total' => $total, 'matched' => $matches, 'missing' => $missing,
-            'truncated' => $matches > 500, 'spatial' => true, 'area' => $area, 'limitwarning' => 0];
+        return BerliMapData::load($request, $area);
     }
 
 }
