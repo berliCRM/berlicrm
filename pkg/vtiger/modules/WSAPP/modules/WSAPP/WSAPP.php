@@ -37,6 +37,7 @@ class WSAPP {
 			// TODO Handle actions before this module is updated.
 			return;			
 		} else if($event_type == 'module.postupdate') {
+			$this->initCustomWebserviceOperations();
 			$this->registerSynclibEventHandler();
 		}
 	}
@@ -87,18 +88,24 @@ class WSAPP {
 						$operation_info['reqtype'], $operation_info['prelogin'])
 				);
 
-				$operation_parameters = $operation_info['parameters'];
-				$parameter_index = 0;	
-				foreach($operation_parameters as $parameter_name => $parameter_type) {
-					$adb->pquery(
-						"INSERT INTO vtiger_ws_operation_parameters (operationid, name, type, sequence) 
-						VALUES(?,?,?,?)", array($operation_id, $parameter_name, $parameter_type, ($parameter_index+1))
-					);
-					++$parameter_index;
-				}
 				Vtiger_Utils::Log("Opearation $operation_name enabled successfully.");
 			} else {
-				Vtiger_Utils::Log("Operation $operation_name already exists.");
+				$operation_id = $adb->query_result($checkres, 0, 'operationid');
+				$adb->pquery(
+					"UPDATE vtiger_ws_operation SET handler_path=?, handler_method=?, type=?, prelogin=? WHERE operationid=?",
+					array($operation_info['file'], $operation_info['handler'], $operation_info['reqtype'],
+						$operation_info['prelogin'], $operation_id)
+				);
+				$adb->pquery("DELETE FROM vtiger_ws_operation_parameters WHERE operationid=?", array($operation_id));
+				Vtiger_Utils::Log("Operation $operation_name repaired successfully.");
+			}
+
+			$parameter_index = 0;
+			foreach($operation_info['parameters'] as $parameter_name => $parameter_type) {
+				$adb->pquery(
+					"INSERT INTO vtiger_ws_operation_parameters (operationid, name, type, sequence) VALUES(?,?,?,?)",
+					array($operation_id, $parameter_name, $parameter_type, (++$parameter_index))
+				);
 			}
 		}
 	}
@@ -136,7 +143,7 @@ class WSAPP {
 		$db = PearDatabase::getInstance();
 		$em = new VTEventsManager($db);
 		$dependentEventHandlers = array('VTEntityDelta');
-		$dependentEventHandlersJson = Zend_Json::encode($dependentEventHandlers);
+		$dependentEventHandlersJson = json_encode($dependentEventHandlers);
 		$em->registerHandler('vtiger.entity.aftersave', 'modules/WSAPP/WorkFlowHandlers/WSAPPAssignToTracker.php', 'WSAPPAssignToTracker','',$dependentEventHandlersJson);
 	}
 

@@ -35,9 +35,9 @@
 					<tr><td width="30%" class="{$WIDTHTYPE}"><label class="muted marginRight10px pull-right">{vtranslate($FIELD_DETAILS['label'], $QUALIFIED_MODULE)}</label></td>
 						<td style="border-left: none;" class="{$WIDTHTYPE}">
 							<span>{if $FIELD_NAME == 'default_module'}{vtranslate($FIELD_DATA[$FIELD_NAME], $FIELD_DATA[$FIELD_NAME])}
-								{else if $FIELD_NAME == 'custom_logo_link_target'}
-									{assign var=LOGO_TARGET_OPTIONS value=$MODEL->getPicklistValues($FIELD_NAME)}
-									{vtranslate($LOGO_TARGET_OPTIONS[$FIELD_DATA[$FIELD_NAME]], $QUALIFIED_MODULE)}
+								{else if $FIELD_NAME == 'custom_logo_link_target' || $FIELD_NAME == 'global_search_result_link_target'}
+									{assign var=TARGET_OPTIONS value=$MODEL->getPicklistValues($FIELD_NAME)}
+									{vtranslate($TARGET_OPTIONS[$FIELD_DATA[$FIELD_NAME]], $QUALIFIED_MODULE)}
 								{else if $FIELD_DETAILS['fieldType'] == 'checkbox'}{vtranslate($FIELD_DATA[$FIELD_NAME], $QUALIFIED_MODULE)}
 								{else}{$FIELD_DATA[$FIELD_NAME]|escape:'html'}{/if}
 								{if $FIELD_NAME == 'upload_maxsize'}&nbsp;{vtranslate('LBL_MB', $QUALIFIED_MODULE)}{/if}</span>
@@ -280,6 +280,30 @@
 				</tr>
 
 				</tbody>
+			</table>
+		</div>
+	</div>
+
+	<div><p></p></div>
+	<div class="container-fluid" id="ConfigLoginProtectionDetails">
+		{assign var=WIDTHTYPE value=$CURRENT_USER_MODEL->get('rowheight')}
+		<div class="widget_header row-fluid">
+			<div class="span8"><h3>{vtranslate('LBL_LOGIN_PROTECTION_CONFIG', $QUALIFIED_MODULE)}</h3></div>
+			<div class="span4"><div class="pull-right">
+				<button class="btn editButton" data-url="{$MODEL->getEditViewUrlLoginProtection()}" type="button" title="{vtranslate('LBL_EDIT', $QUALIFIED_MODULE)}"><strong>{vtranslate('LBL_EDIT', $QUALIFIED_MODULE)}</strong></button>
+			</div></div>
+		</div>
+		<p>{vtranslate('LBL_LOGIN_PROTECTION_DESCRIPTION', $QUALIFIED_MODULE)}</p>
+		<hr>
+		<div class="contents">
+			<table class="table table-bordered table-condensed themeTableColor">
+				<thead><tr class="blockHeader"><th colspan="2" class="{$WIDTHTYPE}">{vtranslate('LBL_LOGIN_PROTECTION_IP_WHITELIST', $QUALIFIED_MODULE)}</th></tr></thead>
+				<tbody><tr>
+					<td width="30%" class="{$WIDTHTYPE}"><label class="muted marginRight10px pull-right">{vtranslate('LBL_LOGIN_PROTECTION_IP_WHITELIST', $QUALIFIED_MODULE)}</label></td>
+					<td style="border-left:none" class="{$WIDTHTYPE}">
+						{if !empty($LOGIN_PROTECTION_DATA.ip_whitelist)}<pre style="margin:0; white-space:pre-wrap">{$LOGIN_PROTECTION_DATA.ip_whitelist|escape:'html'}</pre>{else}<span class="muted">{vtranslate('LBL_LOGIN_PROTECTION_EMPTY', $QUALIFIED_MODULE)}</span>{/if}
+					</td>
+				</tr></tbody>
 			</table>
 		</div>
 	</div>

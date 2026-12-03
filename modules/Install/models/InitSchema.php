@@ -16,6 +16,11 @@ require_once('include/utils/VersionUtils.php');
 require_once('modules/com_vtiger_workflow/VTTaskManager.inc');
 require_once('modules/com_vtiger_workflow/tasks/VTEmailTask.inc');
 
+/**
+ * Initializes CRM schema, defaults, integrations and supplemental workflow-mail audit tables.
+ *
+ * @package berliCRM.Install
+ */
 class Install_InitSchema_Model
 {
     /**
@@ -746,7 +751,11 @@ class Install_InitSchema_Model
             "1.0$ => 123,456,789.50$ <br/>");
     }
 
-    //crm-now: modifications to DB during install
+    /**
+     * Apply CRM customizations and register built-in settings tools after installation.
+     *
+     * @return bool True after the installation completion marker is written.
+     */
     public static function setCRMNOWmodifications()
     {
         global $adb;
@@ -759,6 +768,8 @@ class Install_InitSchema_Model
         $adb = PearDatabase::getInstance();
 
         //set tag
+        require_once dirname(__DIR__, 3) . '/include/utils/HelpDeskEmailTemplate.php';
+        BerliCRM_HelpDesk_Email_Template::ensure($adb, dirname(__DIR__, 3));
         file_put_contents($path, "[".date('Y-m-d h:i:s')."] Update version table\n", FILE_APPEND);
         self::setCurrentVersionTag();
 
@@ -829,6 +840,10 @@ class Install_InitSchema_Model
         self::addEmailConfigurator();
         self::alterTables();
 
+        self::installWorkflowMailTracking();
+
+        self::installInactiveUserData();
+
         // Office add-ins installation START
         // New installations need the same registrations as the CRM updater.
         require_once 'modules/Settings/WordAddin/models/Module.php';
@@ -844,6 +859,32 @@ class Install_InitSchema_Model
         fclose($fh);
 
         return true;
+    }
+
+    /**
+     * Installs or upgrades workflow-mail audit tables and the administrator settings menu.
+     *
+     * Shared by fresh installation and db_update.php, including same-release repairs.
+     * Existing tracking records and ordinary CRM sending remain unchanged.
+     *
+     * @return void
+     * @throws RuntimeException If schema migration or menu registration fails.
+     */
+    public static function installWorkflowMailTracking()
+    {
+        require_once 'modules/Settings/MailTracker/models/Module.php';
+        Settings_MailTracker_Module_Model::install();
+    }
+
+    /**
+     * Register the inactive-user data settings page for new and existing installations.
+     *
+     * @return void
+     */
+    public static function installInactiveUserData()
+    {
+        require_once 'modules/Settings/Vtiger/models/inactiveUserData.php';
+        Settings_Vtiger_inactiveUserData_Model::registerSettingsMenu();
     }
 
     private static function createProfileAndRole()

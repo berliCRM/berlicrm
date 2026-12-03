@@ -12,6 +12,7 @@ require_once 'include/database/PearDatabase.php';
 require_once 'data/CRMEntity.php';
 require_once 'include/utils/UserInfoUtil.php';
 require_once 'modules/Reports/ReportUtils.php';
+require_once 'vtlib/Vtiger/Utils.php';
 global $calpath;
 global $app_strings,$mod_strings;
 global $app_list_strings;
@@ -397,30 +398,68 @@ class Reports extends CRMEntity{
 		return $returndata;
 	}
     
-    /** Function to get all Reports when in list view
-	 *  This function accepts the folderid,paramslist
-	 *  This Generates the Reports under each Reports module
-	 *  This Returns a HTML sring
-	 */
-    
+    /**
+     * Build SQL list clauses only from allowed columns, directions and validated integers.
+     * @param array|false|null $paramsList List parameters, or no pagination.
+     * @return string Validated ORDER BY/LIMIT clauses.
+     */
+    private static function getValidatedListQuerySuffix($paramsList) {
+        if ($paramsList === false || $paramsList === null || $paramsList === array()) {
+            return '';
+        }
+        if (!is_array($paramsList)) {
+            throw new AppException('Invalid report list parameters.');
+        }
+        $pageLimit = Vtiger_Utils::validateInteger($paramsList['pageLimit'] ?? false, 1, PHP_INT_MAX - 1);
+        if ($pageLimit === false) {
+            throw new AppException('Invalid report page limit.');
+        }
+        $startIndex = Vtiger_Utils::validateInteger($paramsList['startIndex'] ?? false, 0, PHP_INT_MAX - $pageLimit - 1);
+        if ($startIndex === false) {
+            throw new AppException('Invalid report page offset.');
+        }
+        $orderFields = array(
+            'reportname' => 'vtiger_report.reportname',
+            'description' => 'vtiger_report.description',
+            'owner' => 'vtiger_report.owner',
+            'foldername' => 'vtiger_reportfolder.foldername',
+            'vtiger_report.reportname' => 'vtiger_report.reportname',
+            'vtiger_report.description' => 'vtiger_report.description',
+            'vtiger_report.owner' => 'vtiger_report.owner',
+            'vtiger_reportfolder.foldername' => 'vtiger_reportfolder.foldername',
+        );
+        $orderBy = $paramsList['orderBy'] ?? false;
+        $suffix = '';
+        if ($orderBy !== false && $orderBy !== null && $orderBy !== '') {
+            if (!is_string($orderBy) || !isset($orderFields[$orderBy])) {
+                throw new AppException('Invalid report sort field.');
+            }
+            $sortBy = $paramsList['sortBy'] ?? false;
+            if ($sortBy === false || $sortBy === null || $sortBy === '') {
+                $sortBy = 'ASC';
+            } elseif (is_string($sortBy)) {
+                $sortBy = strtoupper(trim($sortBy));
+            }
+            if (!in_array($sortBy, array('ASC', 'DESC'), true)) {
+                throw new AppException('Invalid report sort direction.');
+            }
+            $suffix = ' ORDER BY '.$orderFields[$orderBy].' '.$sortBy;
+        }
+        return $suffix.' LIMIT '.$startIndex.','.($pageLimit + 1);
+    }
+
+    /** Return the complete report list using validated sorting and pagination. */
     function sgetAllRpt($fldrId,$paramsList) {
+        $listQuerySuffix = self::getValidatedListQuerySuffix($paramsList);
         global $adb;
         $returndata=Array();
+        $params = array();
         $sql ="select vtiger_report.*, vtiger_reportmodules.*, vtiger_reportfolder.folderid from vtiger_report inner join vtiger_reportfolder on vtiger_reportfolder.folderid = vtiger_report.folderid";
         $sql.=" inner join vtiger_reportmodules on vtiger_reportmodules.reportmodulesid = vtiger_report.reportid";
-         if($paramsList){
-            $startIndex = $paramsList['startIndex'];
-			$pageLimit = $paramsList['pageLimit'];
-			$orderBy = $paramsList['orderBy'];
-			$sortBy = $paramsList['sortBy'];
-			if ($orderBy) {
-				$sql .= " ORDER BY $orderBy $sortBy";  
-            }
-			$sql .= " LIMIT $startIndex,".($pageLimit+1);
-		}
+        $sql .= $listQuerySuffix;
           $result = $adb->pquery($sql,$params);
           $report = $adb->fetch_array($result);
-		if(count($report)>0)
+		if(is_array($report) && count($report)>0)
 		{
 			do
 			{
@@ -456,6 +495,7 @@ class Reports extends CRMEntity{
 	 */
 
 	function sgetRptsforFldr($rpt_fldr_id, $paramsList=false) {
+		$listQuerySuffix = self::getValidatedListQuerySuffix($paramsList);
 		$srptdetails="";
 		global $adb;
 		global $mod_strings,$current_user;
@@ -490,16 +530,7 @@ class Reports extends CRMEntity{
 			array_push($params, $current_user->id);
 			array_push($params, $current_user->id);
 		}
-		if ($paramsList) {
-			$startIndex = $paramsList['startIndex'];
-			$pageLimit = $paramsList['pageLimit'];
-			$orderBy = $paramsList['orderBy'];
-			$sortBy = $paramsList['sortBy'];
-			if ($orderBy) {
-				$sql .= " ORDER BY $orderBy $sortBy";
-			}
-			$sql .= " LIMIT $startIndex,".($pageLimit+1);
-		}
+		$sql .= $listQuerySuffix;
 		$query = $adb->pquery("select userid from vtiger_user2role inner join vtiger_users on vtiger_users.id=vtiger_user2role.userid inner join vtiger_role on vtiger_role.roleid=vtiger_user2role.roleid where vtiger_role.parentrole like '".$current_user_parent_role_seq."::%'",array());
 		$subordinate_users = Array();
 		for($i=0;$i<$adb->num_rows($query);$i++){
@@ -508,7 +539,7 @@ class Reports extends CRMEntity{
 		$result = $adb->pquery($sql, $params);
 
 		$report = $adb->fetch_array($result);
-		if(count((array) $report)>0)
+		if(is_array($report) && count($report)>0)
 		{
 			$tQuery = "SELECT * FROM berli_track_report_usage WHERE reportid = ?;";
 			do

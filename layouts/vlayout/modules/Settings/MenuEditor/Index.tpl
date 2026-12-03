@@ -21,18 +21,13 @@
             <input type="hidden" name="action" value="Save" />
             <input type="hidden" name="parent" value="Settings" />
             <div class="row-fluid paddingTop20">
-                {assign var=SELECTED_MODULE_IDS value=array()}
                 <select data-placeholder="{vtranslate('LBL_ADD_MENU_ITEM',$QUALIFIED_MODULE)}" id="menuListSelectElement" class="select2 span12" multiple="" data-validation-engine="validate[required]" >
-                    {foreach key=SELECTED_MODULE item=MODULE_MODEL from=$SELECTED_MODULES}
-                        {array_push($SELECTED_MODULE_IDS, $MODULE_MODEL->getId())}
-                    {/foreach}
-                    
                     {foreach key=PARENT_NAME item=MODULES_LIST from=$ALL_MODULES}
-                        <optgroup label='{vtranslate("LBL_$PARENT_NAME", $QUALIFIED_MODULE)}'>
+                        <optgroup label='{vtranslate("LBL_$PARENT_NAME", $QUALIFIED_MODULE)|escape:'html'}'>
                             {foreach key=MODULE_NAME item=MODULE_MODEL from=$MODULES_LIST}
                                 {assign var=TABID value=$MODULE_MODEL->getId()}
                                 <option value="{$TABID}" {if in_array($TABID, $SELECTED_MODULE_IDS)} selected {/if}>
-                                    {vtranslate($MODULE_NAME)}</option>
+                                    {vtranslate($MODULE_NAME, $MODULE_NAME)|escape:'html'}</option>
                             {/foreach}
                         </optgroup>
                     {/foreach}
@@ -53,7 +48,7 @@
                 </div>
             </div>
             <input type="hidden" name="selectedModulesList" value='' />
-            <input type="hidden" name="topMenuIdsList" value='{json_encode($SELECTED_MODULE_IDS)}' />
+            <input type="hidden" name="topMenuIdsList" value='{json_encode($SELECTED_MODULE_IDS)|escape:'html'}' />
         </form>
     </div>	
 </div>

@@ -39,8 +39,8 @@
 		</span>
         <div class="span4 btn-toolbar">
             <select class="select2" id="usersFilter" name="status" style="min-width:350px;">
-                <option value="Active">{vtranslate('LBL_ACTIVE_USERS', $QUALIFIED_MODULE)}</option>
-                <option value="Inactive">{vtranslate('LBL_INACTIVE_USERS', $QUALIFIED_MODULE)}</option>
+                <option value="Active"{if !isset($ALPHABET_VALUE) || $ALPHABET_VALUE neq 'Inactive'} selected{/if}>{vtranslate('LBL_ACTIVE_USERS', $QUALIFIED_MODULE)}</option>
+                <option value="Inactive"{if isset($ALPHABET_VALUE) && $ALPHABET_VALUE eq 'Inactive'} selected{/if}>{vtranslate('LBL_INACTIVE_USERS', $QUALIFIED_MODULE)}</option>
             </select>
         </div>
 		<span class="span4 btn-toolbar">

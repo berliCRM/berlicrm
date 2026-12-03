@@ -383,8 +383,10 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     $price_total = $final_details["grandTotal"];
     $price_total_formated = number_format($price_total, $decimal_precision, $decimals_separator, $thousands_separator);
 
-    //To calculate the group tax amount
-    if ($final_details['taxtype'] == 'group') {
+    // Calculate the summarized tax for every invoice that is not using
+    // individual line taxes. Older/imported invoices can have an empty tax
+    // type even though their calculated final details contain valid taxes.
+    if (($focus->column_fields['hdnTaxType'] ?? '') !== 'individual') {
         $group_tax_total = $final_details['tax_totalamount'];
         // old code before TT2092 (not shure, if really ok now)
         // $group_tax_total = $signMultiplier * $final_details['tax_totalamount'];
@@ -393,9 +395,6 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         $group_total_tax_percent = '0.00';
         $group_tax_details = $final_details['taxes'];
         for ($i = 0; $i < count($group_tax_details); $i++) {
-            if ($group_tax_details[$i]['taxlabel'] == 'Mwst16') {
-                continue;
-            }
             $group_total_tax_percent = $group_total_tax_percent + $group_tax_details[$i]['percentage'];
         }
     }
@@ -541,9 +540,6 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
 
         $thisItemTaxPercent = '0.00';
         foreach ($associated_products[$i]['taxes'] as $key => $value) {
-            if ($value['taxlabel'] == 'Mwst16') {
-                continue;
-            }
             $thisItemTaxPercent += $value['percentage'];
         }
         // $allItemsTaxTotal += ($taxable_total * $thisItemTaxPercent) / 100;
@@ -572,9 +568,6 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
             $total_tax_percent = '0.00';
             //This loop is to get all tax percentage and then calculate the total of all taxes
             for ($tax_count = 0; $tax_count < count($associated_products[$i]['taxes']); $tax_count++) {
-                if ($associated_products[$i]['taxes'][$tax_count]['taxlabel'] == 'Mwst16') {
-                    continue;
-                }
                 $tax_percent = $associated_products[$i]['taxes'][$tax_count]['percentage'];
                 $total_tax_percent = $total_tax_percent + $tax_percent;
                 $tax_amount = (($taxable_total * $tax_percent) / 100);
@@ -1013,7 +1006,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     } elseif ($purpose == 'send') {
         // option: send pdf with mail
         $createdOutputPdfName = vtranslate('SINGLE_Invoice', 'Invoice') . '_' . $invoice_no . '.pdf';
-        $createdOutputPdfPath = 'storage/' . $createdOutputPdfName;
+        $createdOutputPdfPath = dirname(__DIR__, 2) . '/storage/' . $createdOutputPdfName;
     } elseif ($purpose == 'customerportal') {
         // option: use for portal
         $createdOutputPdfName = $current_id . "_Invoice.pdf";

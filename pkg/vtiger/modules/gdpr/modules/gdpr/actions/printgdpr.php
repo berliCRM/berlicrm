@@ -7,8 +7,9 @@
  * Portions created by vtiger are Copyright (C) vtiger.
  * All Rights Reserved.
  ************************************************************************************/
-require_once('libraries/tcpdf/tcpdf.php');
-require_once('libraries/tcpdf/config/tcpdf_config.php');
+if (!class_exists('TCPDF')) {
+	require_once 'vendor/autoload.php';
+}
 
 class gdpr_printgdpr_Action {
 	

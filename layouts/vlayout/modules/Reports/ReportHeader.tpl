@@ -53,6 +53,13 @@
                                 </button>
                             </div>
                         {/if}
+                        {if $PRIMARY_MODULE eq 'Invoice'}
+                            <div class="btn-group">
+                                <button onclick='window.location.href="index.php?module=Reports&view=DatevExport&record={$RECORD_ID}"' type="button" class="cursorPointer btn btn-info">
+                                    <strong>{vtranslate('LBL_DATEV_EXPORT',$MODULE)}</strong>
+                                </button>
+                            </div>
+                        {/if}
                         <div class="btn-group">
                             <button onclick='window.location.href="{$REPORT_MODEL->getDuplicateRecordUrl()}"' type="button" class="cursorPointer btn">
                                 <strong>{vtranslate('LBL_DUPLICATE',$MODULE)}</strong>

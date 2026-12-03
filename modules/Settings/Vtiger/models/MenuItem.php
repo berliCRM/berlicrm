@@ -111,24 +111,45 @@ class Settings_Vtiger_MenuItem_Model extends Vtiger_Base_Model {
 	}
     
     /**
-     * 
-     * @param type $url
-     * @return type modulename 
+     * Resolve a menu URL to its translation scope, including legacy settings URLs.
+     *
+     * @param string $url Menu destination URL.
+     * @return string Qualified module name, or the common settings scope as fallback.
      */
-     public function getModuleNameFromUrl($url) {
-
-        $query_str = parse_url(htmlspecialchars_decode($url), PHP_URL_QUERY);
-        parse_str($query_str, $query_params);
-
-        if ($query_params['parent']) {
-            return ("$query_params[parent]:$query_params[module]");
+    public function getModuleNameFromUrl($url) {
+        $url = html_entity_decode((string) $url, ENT_QUOTES, 'UTF-8');
+        if (isset(self::$transformedUrlMapping[$url])) {
+            $url = self::$transformedUrlMapping[$url];
         }
+        $query = parse_url($url, PHP_URL_QUERY);
+        $params = array();
+        parse_str(is_string($query) ? $query : '', $params);
+        $module = $params['module'] ?? '';
+        if (!is_string($module) || $module === '') {
+            return 'Settings:Vtiger';
+        }
+        if ($module === 'Settings') {
+            $submodule = $params['submodule'] ?? '';
+            return 'Settings:'.(is_string($submodule) && $submodule !== '' ? $submodule : 'Vtiger');
+        }
+        $parent = $params['parent'] ?? $params['parenttab'] ?? '';
+        return is_string($parent) && $parent !== '' ? $parent.':'.$module : $module;
+    }
 
-		if($query_params['parenttab']) {
-			return ("$query_params[parenttab]:$query_params[module]");
-		}
-
-        return $query_params['module'];
+    /**
+     * Translate a menu label or description consistently in the sidebar and tiles.
+     *
+     * @param string $field Menu attribute to translate, such as name or description.
+     * @return string Translation from the target module or the common settings labels.
+     */
+    public function getTranslatedString($field) {
+        $key = (string) $this->get($field);
+        $module = $this->getModuleNameFromUrl($this->get('linkto'));
+        $translated = vtranslate($key, $module);
+        if ($translated === $key && $module !== 'Settings:Vtiger') {
+            return vtranslate($key, 'Settings:Vtiger');
+        }
+        return $translated;
     }
     /**
 	 *  Function to get the pin and unpin action url
@@ -147,19 +168,21 @@ class Settings_Vtiger_MenuItem_Model extends Vtiger_Base_Model {
 	}
 
 	/**
-     * Function which will update the pin status 
-     * @param <Boolean> $pinned - true to enable , false to disable
+     * Persist the pin status and update this model only after a successful write.
+     *
+     * @param bool $pinned True to pin the menu item, false to unpin it.
+     * @return void
+     * @throws RuntimeException If the database update fails.
      */
     private function updatePinStatus($pinned=false){
         $db = PearDatabase::getInstance();
         
-        $pinnedStaus = 0;
-        if($pinned) {
-            $pinnedStaus = 1;
+        $pinStatus = $pinned ? 1 : 0;
+        $query = 'UPDATE '.self::$itemsTable.' SET pinned=? WHERE '.self::$itemId.'=?';
+        if (!$db->pquery($query, array($pinStatus, $this->getId()))) {
+            throw new RuntimeException('Failed to save settings shortcut');
         }
-        
-        $query = 'UPDATE '.self::$itemsTable.' SET pinned='.$pinnedStaus.' WHERE '.self::$itemId.'='.$this->getId();
-        $db->pquery($query,array());
+        $this->set('pinned', $pinStatus);
     }
     
     /**

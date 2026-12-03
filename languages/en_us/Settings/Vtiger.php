@@ -7,7 +7,43 @@
  * Portions created by vtiger are Copyright (C) vtiger.
  * All Rights Reserved.
  *************************************************************************************/
+/**
+ * English CRM settings labels, including the administrator mail history entry.
+ *
+ * @var array<string,string> $languageStrings
+ */
 $languageStrings = array(
+    'LBL_MAILCHIMP_DESCRIPTION' => 'Enter the Mailchimp API key to connect the module',
+    'LBL_CLEVERREACH_DESCRIPTION' => 'Manage CleverReach access data and settings',
+    'LBL_GOOGLE_DESCRIPTION' => 'Settings for communicating with Google',
+    'LBL_GRDPR_SETUP_DESCRIPTION' => 'Manage GDPR settings for consent, retention, and deletion',
+    'LBL_LISTVIEWCOLORS_SETUP_DESCRIPTION' => 'Set colors for list view entries via master data',
+    'LBL_SEARCH_SETUP_DESCRIPTION' => 'Define fields for global search and search results',
+    'LBL_EMAILCONFIGURATOR_DESCRIPTION' => 'Manage additional sender addresses for outgoing emails',
+    'LBL_BACKUP_DESCRIPTION' => 'Back up the CRM database and files and manage backup jobs',
+    'LBL_INACTIVE_USER_DATA' => 'Inactive user data',
+    'LBL_INACTIVE_USER_DESCRIPTION' => 'Reassign records from inactive users to active users',
+    'LBL_IU_HELP' => 'Find undeleted records assigned to inactive users. Select records and an active target user. Reassignment uses normal CRM saving and may trigger associated workflows. Documents and attachments retain the exclusion of the original feature.',
+    'LBL_IU_OWNER' => 'Previous owner (inactive)',
+    'LBL_IU_TARGET' => 'New owner (active)',
+    'LBL_IU_FILTER' => 'Filter',
+    'LBL_IU_TRANSFER' => 'Assign selected records',
+    'LBL_IU_PAGE_SELECTION' => 'Selection applies to the displayed page of up to 100 records. Click an owner name to select that owner’s records within the same module table.',
+    'LBL_IU_RESULTS' => 'Records',
+    'LBL_IU_PAGE' => 'Page',
+    'LBL_IU_PREVIOUS' => 'Previous',
+    'LBL_IU_NEXT' => 'Next',
+    'LBL_IU_RECORD' => 'CRM record',
+    'LBL_IU_MODIFIED' => 'Last modified',
+    'LBL_IU_SELECT_MODULE' => 'Select displayed records in this module',
+    'LBL_IU_SELECT_OWNER' => 'Select displayed records for this owner in this module',
+    'LBL_IU_EMPTY' => 'No matching records owned by inactive users found.',
+    'LBL_IU_INVALID_SELECTION' => 'Select between 1 and 100 valid records.',
+    'LBL_IU_INVALID_TARGET' => 'Select an active CRM user as the new owner.',
+    'LBL_IU_SELECTION_CHANGED' => 'The selection contains records that no longer belong to an inactive user or cannot be transferred here. Refresh the page and select records again.',
+    'LBL_IU_TRANSFER_ERROR' => 'Reassignment could not be started. Refresh the page and try again.',
+    'LBL_MAIL_TRACKER' => 'Email sending log',
+    'LBL_MAIL_TRACKER_DESCRIPTION' => 'View sending results and errors recorded by the mail tracker',
     'LBL_BACKUP' => 'Backup',
     'LBL_BACKUP_DISABLED' => 'The backup feature is disabled in the configuration.',
     'LBL_BACKUP_NOTICE' => 'The CRM scheduler starts the backup (Backup in scheduled tasks). You can continue working. The database uses an InnoDB snapshot; files are copied live and do not represent the same point in time as the database. Do not run upgrades or schema changes during backup. Archives include passwords and personal data: store securely. Up to three jobs are retained until manually deleted. The requesting administrator receives the notification.',
@@ -139,6 +175,10 @@ $languageStrings = array(
 	'LBL_INVALID_CUSTOM_LOGO_LINK_TARGET' => 'Please select “Same tab” or “New tab”.',
 	'LBL_CUSTOM_LOGO_LINK_HELP' => 'Optional: HTTP/HTTPS URL. Leave empty to keep the existing behavior.',
 	'LBL_INVALID_CUSTOM_LOGO_LINK' => 'Please enter a valid HTTP/HTTPS URL or leave the field empty.',
+	'LBL_GLOBAL_SEARCH_RESULT_LINK_TARGET' => 'Open global search results in',
+	'LBL_GLOBAL_SEARCH_RESULT_SAME_TAB' => 'Same tab',
+	'LBL_GLOBAL_SEARCH_RESULT_NEW_TAB' => 'New tab',
+	'LBL_INVALID_GLOBAL_SEARCH_RESULT_LINK_TARGET' => 'Please select “Same tab” or “New tab”.',
 	'LBL_INV_TANDC_DESCRIPTION' => 'Specify terms and conditions for Quotes, Invoices, and Sales Orders',
 	'LBL_LAST_SCAN_AT' => 'Last scanned at ',
 	'LBL_LAST_SCAN_TIMED_OUT' => 'Last scan timed out',
@@ -167,6 +207,8 @@ $languageStrings = array(
 	'LBL_MENU_DESC' => 'Customize Menu Sequence',
 	'LBL_MENU_EDITOR' => 'Menu Editor',
 	'LBL_MENU_EDITOR_MESSAGE' => 'The actual number of menu items displayed will depend on the screen size and might be less than selected items.',
+	'LBL_INVALID_MENU_SELECTION' => 'The menu selection is incomplete or invalid. Reload the page and select at least one valid menu item. No changes were saved.',
+	'LBL_MENU_SAVE_FAILED' => 'The menu selection could not be saved. Please try again.',
 	'LBL_MINI_CALENDAR_DISPLAY' => 'Mini Calendar Display',
 	'LBL_MODTRACKER_DESCRIPTION' => 'Select modules for tracking',
 	'LBL_MODULE_ENTITY_NUMBER_CUSTOMIZATION' => 'Module Entity Number customization',
@@ -388,6 +430,12 @@ $languageStrings = array(
     'LBL_LAST_CHANGED' => 'last changed',
     'LBL_LAST_CHANGED_BY' => 'changed by',
     'LBL_CONFIGTICKETMAIL_ATTACHMENT_FOLDER_EDITOR' => 'Document folder for ticket comment attachments',
+	'LBL_LOGIN_PROTECTION_CONFIG' => 'Login protection – IP whitelist',
+	'LBL_LOGIN_PROTECTION_DESCRIPTION' => 'Failed logins from approved IP addresses are not counted and do not deactivate a user.',
+	'LBL_LOGIN_PROTECTION_IP_WHITELIST' => 'Approved IP addresses and networks',
+	'LBL_LOGIN_PROTECTION_IP_WHITELIST_HELP' => 'One entry per line. Individual IPv4/IPv6 addresses and CIDR networks are supported. Reverse proxies must provide the trusted client IP as REMOTE_ADDR.',
+	'LBL_LOGIN_PROTECTION_INVALID_ENTRY' => 'Invalid entry on line %1$d: %2$s',
+	'LBL_LOGIN_PROTECTION_EMPTY' => 'No IP addresses approved',
 
 );
 
@@ -397,6 +445,11 @@ $languageStrings['LBL_OUTLOOK_ADDIN'] = 'Outlook Add-in';
 $languageStrings['LBL_OUTLOOK_ADDIN_DESCRIPTION'] = 'Set up the Outlook Add-in and generate its manifest and server configuration';
 
 $jsLanguageStrings = array(
+    'JS_IU_SELECTED' => '%s selected',
+    'JS_IU_CONFIRM' => 'Assign %1$s records to user “%2$s”? This cannot be undone automatically. Associated workflows may be triggered.',
+    'JS_IU_SUCCESS' => '%1$s records were reassigned. The page will refresh next.',
+    'JS_IU_PARTIAL' => '%1$s records were reassigned; %2$s records encountered an error. Changes already made remain in place. The page will refresh next.',
+    'JS_IU_ERROR' => 'Reassignment could not be completed. Refresh the page and check the current owners of the selected records.',
 	'JS_ANNOUNCEMENT_SAVED' => 'Announcement Saved',
 	'JS_CONFIGURATION_DETAILS_SAVED' => 'Configuration Details Saved',
 	'JS_CONFIRM_DEFAULT_SETTINGS' => 'Are you sure that you want to change the server details to the default server values',

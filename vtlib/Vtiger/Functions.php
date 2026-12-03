@@ -1470,8 +1470,8 @@ class Vtiger_Functions {
 	public static function deleteAttachment($attachment) {
 		global $adb;
 		$attachId = $attachment['attachmentsid'];
-		$attachPath = $attachment['path'];
-		$attachName = $attachment['name'];
+		$attachPath = rtrim($attachment['path'], '/\\') . DIRECTORY_SEPARATOR;
+		$attachName = decode_html($attachment['name']);
 		$fullPath = $attachPath . $attachId . "_" . $attachName;
 		if (file_exists($fullPath)) {
 			$delQuery = "DELETE attachments, crmentity FROM vtiger_attachments attachments 

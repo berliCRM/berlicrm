@@ -15,13 +15,13 @@
 		<hr>
 		<div class="row-fluid">
 			<span class="span3 settingsSummary">
-				<a href="index.php?module=Users&parent=Settings&view=List">
+				<a href="index.php?module=Users&parent=Settings&view=List&search_key=status&operator=e&search_value=Active">
 					 <h2 style="font-size: 44px" class="summaryCount">{$USERS_COUNT}</h2> 
 			         <p class="summaryText" style="margin-top:20px;">{vtranslate('LBL_ACTIVE_USERS',$MODULE)}</p> 
 				</a>
 			</span>
 			<span class="span3 settingsSummary">
-				<a href="index.php?module=Users&parent=Settings&view=List">
+				<a href="index.php?module=Users&parent=Settings&view=List&search_key=status&operator=e&search_value=Inactive">
 					 <h2 style="font-size: 44px" class="summaryCount">{$USERS_INACTIVECOUNT}</h2> 
 			         <p class="summaryText" style="margin-top:20px;">{vtranslate('LBL_INACTIVE_USERS',$MODULE)}</p> 
 				</a>

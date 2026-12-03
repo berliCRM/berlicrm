@@ -13,6 +13,11 @@ require_once ('modules/com_vtiger_workflow/WorkflowScheduler.inc');
 require_once('modules/com_vtiger_workflow/VTWorkflowUtils.php');
 require_once 'modules/Users/Users.php';
 
+/**
+ * Resolves scheduled workflow conditions and queues their tasks for eligible CRM records.
+ *
+ * @package berliCRM.Workflows
+ */
 class WorkFlowScheduler {
 
 	private $user;
@@ -25,8 +30,34 @@ class WorkFlowScheduler {
 		$this->db = $adb;
 	}
 
+	/**
+	 * Builds the record query from workflow condition rows decoded as associative arrays.
+	 *
+	 * Empty/null condition sets remain valid. Invalid JSON or a non-list condition
+	 * structure must fail before building a query rather than selecting every record.
+	 *
+	 * @param Workflow $workflow Scheduled workflow definition.
+	 * @return string Generated record query.
+	 * @throws UnexpectedValueException If the stored conditions cannot be interpreted safely.
+	 */
 	public function getWorkflowQuery($workflow) {
-		$conditions = json_decode(decode_html($workflow->test));
+		$conditionJson = trim((string)decode_html((string)$workflow->test));
+		$conditions = array();
+		if ($conditionJson !== '') {
+			$conditions = json_decode($conditionJson, true);
+			if (json_last_error() !== JSON_ERROR_NONE || (!is_array($conditions) && $conditions !== null)) {
+				throw new UnexpectedValueException('Invalid scheduled workflow conditions: workflow #'.(int)$workflow->id);
+			}
+			if ($conditions === null) $conditions = array();
+		}
+		if (array_values($conditions) !== $conditions) {
+			throw new UnexpectedValueException('Scheduled workflow conditions must be a list: workflow #'.(int)$workflow->id);
+		}
+		foreach ($conditions as $condition) {
+			if (!is_array($condition)) {
+				throw new UnexpectedValueException('Invalid scheduled workflow condition row: workflow #'.(int)$workflow->id);
+			}
+		}
 
 		$moduleName = $workflow->moduleName;
 		$queryGenerator = new QueryGenerator($moduleName, $this->user);
@@ -147,6 +178,13 @@ class WorkFlowScheduler {
 		$scheduledWorkflows = null;
 	}
 
+	/**
+	 * Applies condition rows while preserving their operators, groups and reference-field mapping.
+	 *
+	 * @param QueryGenerator $queryGenerator Existing record query builder.
+	 * @param array $conditions Associatively decoded workflow condition rows.
+	 * @return void
+	 */
 	function addWorkflowConditionsToQueryGenerator($queryGenerator, $conditions) {
 		$conditionMapping = array(
 			"equal to" => 'e',
@@ -223,6 +261,7 @@ class WorkFlowScheduler {
 					$columnCondition = $conditions[$index-1]['joincondition'];
 				}
 				$value = html_entity_decode($value);
+				$referenceField = null;
 				preg_match('/(\w+) : \((\w+)\) (\w+)/', $condition['fieldname'], $matches);
 				if (count($matches) != 0) {
 					list($full, $referenceField, $referenceModule, $fieldname) = $matches;

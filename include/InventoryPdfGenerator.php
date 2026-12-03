@@ -1,4 +1,5 @@
 <?php
+
 /*+***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0.
  * The Original Code is: berliCRM Open Source.
@@ -24,7 +25,7 @@ class InventoryPdfLetterheadSettings
      */
     public static function getDocumentIds()
     {
-        $empty = array('first_document_id' => 0, 'continuation_document_id' => 0);
+        $empty = ['first_document_id' => 0, 'continuation_document_id' => 0];
         if (!self::tableExists()) {
             return $empty;
         }
@@ -33,16 +34,16 @@ class InventoryPdfLetterheadSettings
         try {
             $result = $adb->pquery(
                 'SELECT first_document_id, continuation_document_id FROM ' . self::TABLE . ' WHERE id = ?',
-                array(self::SINGLETON_ID)
+                [self::SINGLETON_ID]
             );
             if (!$result || $adb->num_rows($result) === 0) {
                 return $empty;
             }
 
-            return array(
+            return [
                 'first_document_id' => max(0, (int)$adb->query_result($result, 0, 'first_document_id')),
                 'continuation_document_id' => max(0, (int)$adb->query_result($result, 0, 'continuation_document_id')),
-            );
+            ];
         } catch (Throwable $error) {
             self::log('Cannot read letterhead configuration', $error);
             return $empty;
@@ -60,7 +61,7 @@ class InventoryPdfLetterheadSettings
 
         $firstDocumentId = self::normalizeId($firstDocumentId);
         $continuationDocumentId = self::normalizeId($continuationDocumentId);
-        foreach (array($firstDocumentId, $continuationDocumentId) as $documentId) {
+        foreach ([$firstDocumentId, $continuationDocumentId] as $documentId) {
             if ($documentId > 0) {
                 $resolved = InventoryPdfLetterheadResolver::resolveDocument($documentId);
                 if (!$resolved['valid']) {
@@ -74,7 +75,7 @@ class InventoryPdfLetterheadSettings
             'INSERT INTO ' . self::TABLE . ' (id, first_document_id, continuation_document_id, updated_by, updated_at) '
             . 'VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE first_document_id = VALUES(first_document_id), '
             . 'continuation_document_id = VALUES(continuation_document_id), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)',
-            array(self::SINGLETON_ID, $firstDocumentId ?: null, $continuationDocumentId ?: null, (int)$userId, date('Y-m-d H:i:s'))
+            [self::SINGLETON_ID, $firstDocumentId ?: null, $continuationDocumentId ?: null, (int)$userId, date('Y-m-d H:i:s')]
         );
     }
 
@@ -92,7 +93,7 @@ class InventoryPdfLetterheadSettings
             $result = $adb->pquery(
                 'SELECT COUNT(*) AS table_count FROM information_schema.tables '
                 . 'WHERE table_schema = DATABASE() AND table_name = ?',
-                array(self::TABLE)
+                [self::TABLE]
             );
             return self::$tableAvailable = ($result && (int)$adb->query_result($result, 0, 'table_count') === 1);
         } catch (Throwable $error) {
@@ -129,7 +130,7 @@ class InventoryPdfLetterheadSettings
 class InventoryPdfLetterheadResolver
 {
     /** @var array<int,array<string,mixed>> */
-    private static $cache = array();
+    private static $cache = [];
 
     /**
      * @return array{valid:bool,id:int,label:string,path:?string,message:string,width:?float,height:?float}
@@ -153,7 +154,7 @@ class InventoryPdfLetterheadResolver
                 . 'INNER JOIN vtiger_seattachmentsrel r ON r.crmid = n.notesid '
                 . 'INNER JOIN vtiger_attachments a ON a.attachmentsid = r.attachmentsid '
                 . 'WHERE n.notesid = ? ORDER BY a.attachmentsid DESC LIMIT 1',
-                array($documentId)
+                [$documentId]
             );
             if (!$result || $adb->num_rows($result) === 0) {
                 return self::$cache[$documentId] = self::invalid($documentId, '', 'The selected letterhead Document no longer exists.');
@@ -161,13 +162,13 @@ class InventoryPdfLetterheadResolver
 
             $label = decode_html((string)$adb->query_result($result, 0, 'notes_title'));
             $filename = decode_html((string)$adb->query_result($result, 0, 'name'));
-            $filetype = strtolower(trim((string)$adb->query_result($result, 0, 'filetype')));
             if ($adb->query_result($result, 0, 'filelocationtype') !== 'I'
                 || !(int)$adb->query_result($result, 0, 'filestatus')) {
                 return self::$cache[$documentId] = self::invalid($documentId, $label, 'Letterhead Documents must be active, internally stored files.');
             }
-            if (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) !== 'pdf'
-                || ($filetype !== '' && strpos($filetype, 'pdf') === false)) {
+            // Upload MIME metadata comes from the browser and can be generic or incorrect.
+            // Validate the extension here, then the actual PDF signature and pages below.
+            if (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) !== 'pdf') {
                 return self::$cache[$documentId] = self::invalid($documentId, $label, 'The selected letterhead Document is not a PDF.');
             }
 
@@ -219,7 +220,7 @@ class InventoryPdfLetterheadResolver
 
     public static function resetCache()
     {
-        self::$cache = array();
+        self::$cache = [];
     }
 
     private static function invalid($id, $label, $message)
@@ -229,7 +230,7 @@ class InventoryPdfLetterheadResolver
 
     private static function result($id, $label, $path, $valid, $message, $width, $height)
     {
-        return array(
+        return [
             'valid' => (bool)$valid,
             'id' => (int)$id,
             'label' => (string)$label,
@@ -237,7 +238,7 @@ class InventoryPdfLetterheadResolver
             'message' => (string)$message,
             'width' => $width,
             'height' => $height,
-        );
+        ];
     }
 
     private static function isAbsolutePath($path)
@@ -252,13 +253,13 @@ class InventoryPdfLetterheadResolver
 class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
 {
     /** @var array<string,array<string,mixed>> */
-    private $letterheadTemplates = array();
+    private $letterheadTemplates = [];
     /** @var array<string,bool> */
-    private $letterheadWarnings = array();
+    private $letterheadWarnings = [];
 
     public function configureLetterheads(array $letterheads)
     {
-        foreach (array('first', 'continuation') as $slot) {
+        foreach (['first', 'continuation'] as $slot) {
             if (empty($letterheads[$slot]['path'])) {
                 continue;
             }
@@ -269,7 +270,7 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
                 }
                 $template = $this->importPage(1, 'MediaBox');
                 $size = $this->getTemplateSize($template);
-                $this->letterheadTemplates[$slot] = array('template' => $template, 'size' => $size);
+                $this->letterheadTemplates[$slot] = ['template' => $template, 'size' => $size];
             } catch (Throwable $error) {
                 $this->warnOnce($slot, 'Cannot import ' . $slot . ' page letterhead', $error);
             }
@@ -298,7 +299,11 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
         if (abs($sourceWidth - $width) > 2.0 || abs($sourceHeight - $height) > 2.0) {
             $this->warnOnce($slot, sprintf(
                 '%s letterhead size %.1fx%.1f mm does not match output page %.1fx%.1f mm',
-                ucfirst($slot), $sourceWidth, $sourceHeight, $width, $height
+                ucfirst($slot),
+                $sourceWidth,
+                $sourceHeight,
+                $width,
+                $height
             ));
             unset($this->letterheadTemplates[$slot]);
             return;
@@ -331,9 +336,9 @@ class InventoryPdfGenerator
     public static function organizationDetails($decodeValues = false)
     {
         global $adb;
-        $result = $adb->pquery('SELECT * FROM vtiger_organizationdetails', array());
+        $result = $adb->pquery('SELECT * FROM vtiger_organizationdetails', []);
         if (!$result || $adb->num_rows($result) === 0) {
-            return array();
+            return [];
         }
         $row = $adb->query_result_rowdata($result, 0);
         if ($decodeValues) {
@@ -348,16 +353,33 @@ class InventoryPdfGenerator
     public static function populateOrganizationGlobals()
     {
         $details = self::organizationDetails(false);
-        $map = array(
-            'org_name' => 'organizationname', 'org_address' => 'address', 'org_city' => 'city',
-            'org_state' => 'state', 'org_country' => 'country', 'org_code' => 'code',
-            'org_phone' => 'phone', 'org_fax' => 'fax', 'org_taxid' => 'tax_id',
-            'org_vatid' => 'vatid', 'org_irs' => 'irs', 'org_website' => 'website',
-            'logo_name' => 'logoname', 'bank_name' => 'bankname', 'bank_street' => 'bankstreet',
-            'bank_city' => 'bankcity', 'bank_zip' => 'bankzip', 'bank_country' => 'bankcountry',
-            'bank_account' => 'bankaccount', 'bank_routing' => 'bankrouting',
-            'bank_iban' => 'bankiban', 'bank_swift' => 'bankswift',
-        );
+
+        $map = [
+            'org_management' => 'management',
+            'org_irsname' => 'irsname',
+            'org_name' => 'organizationname',
+            'org_address' => 'address',
+            'org_city' => 'city',
+            'org_code' => 'code',
+            'org_country' => 'country',
+            'org_vatid' => 'vatid',
+            'org_state' => 'state',
+            'org_taxid' => 'tax_id',
+            'org_phone' => 'phone',
+            'org_website' => 'website',
+            'org_fax' => 'fax',
+            'logo_name' => 'logoname',
+            'bank_name' => 'bankname',
+            'bank_street' => 'bankstreet',
+            'bank_city' => 'bankcity',
+            'bank_zip' => 'bankzip',
+            'bank_country' => 'bankcountry',
+            'bank_account' => 'bankaccount',
+            'bank_routing' => 'bankrouting',
+            'bank_iban' => 'bankiban',
+            'bank_swift' => 'bankswift',
+        ];
+
         foreach ($map as $target => $source) {
             $value = isset($details[$source]) ? $details[$source] : '';
             $GLOBALS[$target] = $target === 'logo_name' ? decode_html($value) : $value;
@@ -377,30 +399,30 @@ class InventoryPdfGenerator
         if ($ownerType === 'Users') {
             $result = $adb->pquery(
                 'SELECT u.*, c.smownerid FROM vtiger_users u INNER JOIN vtiger_crmentity c ON u.id = c.smownerid WHERE c.crmid = ?',
-                array($recordId)
+                [$recordId]
             );
-            return array(
+            return [
                 'last_name' => $adb->query_result($result, 0, 'last_name'),
                 'first_name' => $adb->query_result($result, 0, 'first_name'),
                 'id' => $adb->query_result($result, 0, 'smownerid'),
                 'phone' => $adb->query_result($result, 0, 'phone_work'),
                 'email' => $adb->query_result($result, 0, 'email1'),
                 'title' => decode_html(trim((string)$adb->query_result($result, 0, 'title'))),
-            );
+            ];
         }
 
         $result = $adb->pquery(
             'SELECT g.*, c.smownerid FROM vtiger_groups g INNER JOIN vtiger_crmentity c ON g.groupid = c.smownerid WHERE c.crmid = ?',
-            array($recordId)
+            [$recordId]
         );
-        return array(
+        return [
             'last_name' => '',
             'first_name' => $adb->query_result($result, 0, 'groupname'),
             'id' => $adb->query_result($result, 0, 'smownerid'),
             'phone' => $organizationPhone,
             'email' => '',
             'title' => '',
-        );
+        ];
     }
 
     /**
@@ -418,7 +440,7 @@ class InventoryPdfGenerator
         $pdf->SetAuthor($options['author']);
         $pdf->SetSubject($options['subject']);
         $pdf->SetCreator('CRM System berliCRM: www.crm-now.de ');
-        $keywords = isset($options['keywords']) ? $options['keywords'] : array();
+        $keywords = isset($options['keywords']) ? $options['keywords'] : [];
         $pdf->SetKeywords(is_array($keywords) ? implode(', ', $keywords) : (string)$keywords);
         $pdf->SetAutoPageBreak(true, PDF_MARGIN_FOOTER);
         $pdf->setImageScale(PDF_IMAGE_SCALE_RATIO);
@@ -433,7 +455,7 @@ class InventoryPdfGenerator
     public static function productDetailMask(array $settings, $prefix)
     {
         $mask = 0;
-        foreach (array('name', 'des', 'com') as $index => $suffix) {
+        foreach (['name', 'des', 'com'] as $index => $suffix) {
             if (isset($settings[$prefix . $suffix]) && $settings[$prefix . $suffix] === 'true') {
                 $mask += (1 << $index);
             }
@@ -444,7 +466,7 @@ class InventoryPdfGenerator
     public static function configureDocument(InventoryPdfDocument $pdf, $legacyFallbackPath = null)
     {
         $ids = InventoryPdfLetterheadSettings::getDocumentIds();
-        $letterheads = array();
+        $letterheads = [];
         if ($ids['first_document_id'] > 0) {
             $resolved = InventoryPdfLetterheadResolver::resolveDocument($ids['first_document_id']);
             if ($resolved['valid']) {
@@ -464,8 +486,8 @@ class InventoryPdfGenerator
 
         $hasGlobalSelection = $ids['first_document_id'] > 0 || $ids['continuation_document_id'] > 0;
         if (!$hasGlobalSelection && is_string($legacyFallbackPath) && $legacyFallbackPath !== '' && is_file($legacyFallbackPath)) {
-            $fallback = array('path' => realpath($legacyFallbackPath));
-            $letterheads = array('first' => $fallback, 'continuation' => $fallback);
+            $fallback = ['path' => realpath($legacyFallbackPath)];
+            $letterheads = ['first' => $fallback, 'continuation' => $fallback];
         }
         return $pdf->configureLetterheads($letterheads);
     }

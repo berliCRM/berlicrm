@@ -7,7 +7,7 @@
  * All Rights Reserved.
  *************************************************************************************/
 Vtiger_List_Js("Pdfsettings_List_Js",{
-    
+
     savePdfsettingsParameter : function() {
         jQuery('#pdfsettings').one('submit',function(e){
             e.preventDefault();
@@ -18,7 +18,7 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
             var inputdata = form.serializeFormData();
 			var data = new Object();
 			Vtiger_Helper_Js.checkServerConfigResponseCache = '';
- 			if( (inputdata.Quotes_gprodname_qc != 'on') & (inputdata.Quotes_gproddes_qc != 'on') & (inputdata.Quotes_gprodcom_qc != 'on')) {
+			if( (inputdata.Quotes_gprodname_qc != 'on') & (inputdata.Quotes_gproddes_qc != 'on') & (inputdata.Quotes_gprodcom_qc != 'on')) {
                 data = {
                     title : app.vtranslate('ITEM_GROUP_REQUIRED_QUOTES'),
                     animation: 'show',
@@ -102,14 +102,14 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
                             type: 'info'
                         };
                         Vtiger_Helper_Js.showPnotify(params);
-					} 
+					}
 				}
 			);
 			disableFields(pdfsettings);
 			return true;
         });
     },
- 
+
 	getDefaultParams : function() {
 		var params = {
 			'module': app.getModuleName(),
@@ -120,10 +120,73 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
 		}
         return params;
     },
-   
+
 },
 {
+    updateLetterheadPreviewState : function() {
+        var button = jQuery('#previewPdfLetterhead');
+        var selected = parseInt(jQuery('#first_document_id').val(), 10) > 0
+            || parseInt(jQuery('#continuation_document_id').val(), 10) > 0;
+        button.prop('disabled', !selected || button.data('busy') === true);
+    },
+
+    previewLetterhead : function() {
+        var thisInstance = this;
+        jQuery('#previewPdfLetterhead').off('click.pdfLetterhead').on('click.pdfLetterhead', function() {
+            var button = jQuery(this);
+            if (button.prop('disabled') || button.data('busy')) { return; }
+            var previewWindow = window.open('about:blank', '_blank');
+            if (!previewWindow) {
+                Vtiger_Helper_Js.showPnotify({title: app.vtranslate('LBL_LETTERHEAD_PREVIEW_POPUP_BLOCKED'), type: 'error'});
+                return;
+            }
+            previewWindow.opener = null;
+            previewWindow.document.title = app.vtranslate('LBL_PREVIEW');
+            var loading = previewWindow.document.createElement('p');
+            loading.textContent = app.vtranslate('LBL_LETTERHEAD_PREVIEW_LOADING');
+            previewWindow.document.body.appendChild(loading);
+            var data = jQuery('#pdfLetterheadSettings').serializeFormData();
+            data.action = 'PreviewLetterhead';
+            if (typeof csrfMagicName !== 'undefined' && typeof csrfMagicToken !== 'undefined') {
+                data[csrfMagicName] = csrfMagicToken;
+            }
+            button.data('busy', true);
+            thisInstance.updateLetterheadPreviewState();
+            var progress = jQuery.progressIndicator({});
+            window.fetch('index.php', {
+                method: 'POST', credentials: 'same-origin',
+                headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+                body: new URLSearchParams(data).toString()
+            }).then(function(response) {
+                if (response.ok && (response.headers.get('Content-Type') || '').indexOf('application/pdf') === 0) {
+                    return response.blob();
+                }
+                return response.text().then(function(text) {
+                    var message = app.vtranslate('LBL_LETTERHEAD_PREVIEW_FAILED');
+                    try {
+                        var result = JSON.parse(text);
+                        if (result.error && result.error.message) { message = result.error.message; }
+                    } catch (ignored) {}
+                    throw new Error(message);
+                });
+            }).then(function(blob) {
+                var url = window.URL.createObjectURL(blob);
+                if (!previewWindow.closed) { previewWindow.location.href = url; }
+                window.setTimeout(function() { window.URL.revokeObjectURL(url); }, 60000);
+            }).catch(function(error) {
+                if (!previewWindow.closed) { previewWindow.close(); }
+                Vtiger_Helper_Js.showPnotify({title: error.message || app.vtranslate('LBL_LETTERHEAD_PREVIEW_FAILED'), type: 'error'});
+            }).finally(function() {
+                progress.progressIndicator({'mode': 'hide'});
+                button.data('busy', false);
+                thisInstance.updateLetterheadPreviewState();
+            });
+        });
+        this.updateLetterheadPreviewState();
+    },
+
     saveLetterhead : function() {
+        var thisInstance = this;
         jQuery('.selectPdfLetterhead').off('click.pdfLetterhead').on('click.pdfLetterhead', function() {
             var button = jQuery(this);
             var targetId = button.data('target');
@@ -143,9 +206,7 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
                     var label = record.name || (record.info && record.info.filename) || ('#' + documentId);
                     jQuery('#' + targetId).val(documentId);
                     jQuery('#' + button.data('label-target')).val(label);
-                    jQuery('#' + button.data('preview-target'))
-                        .attr('href', 'index.php?module=Documents&action=DownloadFile&mode=preview&record=' + encodeURIComponent(documentId))
-                        .removeClass('hide');
+                    thisInstance.updateLetterheadPreviewState();
                     break;
                 }
             }, 'pdfLetterhead_' + targetId);
@@ -154,7 +215,7 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
             var button = jQuery(this);
             jQuery('#' + button.data('target')).val('');
             jQuery('#' + button.data('label-target')).val('');
-            jQuery('#' + button.data('preview-target')).attr('href', '#').addClass('hide');
+            thisInstance.updateLetterheadPreviewState();
         });
         jQuery('#savePdfLetterhead').off('click.pdfLetterhead').on('click.pdfLetterhead', function() {
             var form = jQuery('#pdfLetterheadSettings');
@@ -203,14 +264,15 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
 		jQuery("#savepo").unbind().click(function(event){
             Pdfsettings_List_Js.savePdfsettingsParameter();
 		});
-		
-		
+
+
     },
 
     registerEvents : function(){
 		this._super();
         var container = this.getListViewContainer();
 		this.saveLetterhead();
+		this.previewLetterhead();
 		this.savePdfsettings();
 	}
 });

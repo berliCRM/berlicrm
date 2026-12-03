@@ -70,6 +70,15 @@
 					</td>
 					<td style="border-left:none;" class="row-fluid {$WIDTHTYPE}">
 						<input type="email" name="sender_email" class="input-xxlarge" value="{$CRON_MAIL_DATA.sender_email|escape:'html'}" />
+					</td>
+				</tr>
+				<tr>
+					<td width="30%" class="{$WIDTHTYPE}">
+						<label class="muted pull-right marginRight10px">{vtranslate('LBL_CRON_NOTIFICATION_EMAIL', $QUALIFIED_MODULE)}</label>
+					</td>
+					<td style="border-left:none;" class="row-fluid {$WIDTHTYPE}">
+						<input type="text" name="notification_email" class="input-xxlarge" value="{$CRON_MAIL_DATA.notification_email|escape:'html'}" />
+						<p class="muted">{vtranslate('LBL_CRON_NOTIFICATION_EMAIL_HELP', $QUALIFIED_MODULE)}</p>
 						<button class="btn btn-success marginLeft10px" type="submit">
 							<strong>{vtranslate('LBL_SAVE', $QUALIFIED_MODULE)}</strong>
 						</button>

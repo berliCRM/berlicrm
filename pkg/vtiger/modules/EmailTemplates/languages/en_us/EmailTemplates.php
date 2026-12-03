@@ -18,6 +18,7 @@ $languageStrings = array(
 	'LBL_SUBJECT' => 'Subject',
 	'LBL_GENERAL_FIELDS' => 'General Fields',
 	'LBL_SELECT_FIELD_TYPE' => 'Select Field Type',
+	'LBL_ACCOUNT_DATASHEET_PDF' => 'Attach Account datasheet as PDF',
 	'EmailTemplates' => 'Email Templates',
 	'Email Templates' => 'Email Templates',
 	

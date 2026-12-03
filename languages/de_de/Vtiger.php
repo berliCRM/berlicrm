@@ -9,6 +9,7 @@
  * Reviewed by crm-now GmbH
  * *********************************************************************************** */
 $languageStrings = array(
+    'LBL_GLOBAL_SEARCH_MODULES_UNAVAILABLE' => 'Die Suche konnte folgende Module nicht durchsuchen. Die übrigen Ergebnisse werden angezeigt:',
     '--None--' => '--ohne--',
     'Account Name' => 'Organisation',
     'Accounts' => 'Organisationen',
@@ -907,6 +908,8 @@ $languageStrings = array(
     'LBL_EMAILCON_FIRSTNAME' => 'Vorname',
     'LBL_EMAILCON_LASTNAME' => 'Nachname',
     'LBL_EMAILCON_NOTE' => 'Beschreibung / Zweck',
+	
+	'LBL_EMAIL_SERVER_CONFIGURATION' => 'Bitte den ausgehenden E-Mail Server konfigurieren',
 
 );
 

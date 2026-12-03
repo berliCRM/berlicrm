@@ -44,17 +44,17 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 
 		$viewer = $this->getViewer($request);
 		$moduleName = $request->getModule();
-		
+
 		if($request->get('source_module')) {
 			$moduleName = $request->get('source_module');
 		}
-        
+
 		$saveFilterPermitted = true;
         $saveFilterexcludedModules =  array('ModComments','RSS','Portal','Integration','PBXManager','DashBoard');
         if(in_array($moduleName, $saveFilterexcludedModules)){
             $saveFilterPermitted = false;
         }
-        
+
 		//See if it is an excluded module, If so search in home module
 		if(in_array($moduleName, $excludedModuleForSearch)) {
 			$moduleName = 'Home';
@@ -68,7 +68,7 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 
 		$viewer->assign('SEARCHABLE_MODULES', Vtiger_Module_Model::getSearchableModules());
 		$viewer->assign('CUSTOMVIEW_MODEL', $customViewModel);
-		
+
 		if($moduleName == 'Calendar'){
 			$advanceFilterOpsByFieldType = Calendar_Field_Model::getAdvancedFilterOpsByFieldType();
 		} else{
@@ -88,15 +88,17 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		$viewer->assign('SOURCE_MODULE',$moduleName);
         $viewer->assign('SOURCE_MODULE_MODEL', $moduleModel);
 		$viewer->assign('MODULE', $module);
-        
+
         $viewer->assign('SAVE_FILTER_PERMITTED', $saveFilterPermitted);
 
 		echo $viewer->view('AdvanceSearch.tpl',$moduleName, true);
 	}
 
 	/**
-	 * Function to display the Search Results
-	 * @param Vtiger_Request $request
+	 * Display search results and report modules with unavailable search metadata.
+	 *
+	 * @param Vtiger_Request $request Current search request.
+	 * @return void
 	 */
 	function showSearchResults(Vtiger_Request $request) {
 		$db = PearDatabase::getInstance();
@@ -104,13 +106,17 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		$viewer = $this->getViewer($request);
 		$moduleName = $request->getModule();
 		$advFilterList = $request->get('advfilterlist');
-		
+
 		$allResultCount = 0;
 		$rowsLimit = 0;
 
 		//used to show the save modify filter option
 		$isAdvanceSearch = false;
 		$matchingRecords = array();
+		$skippedModules = array();
+		$searchLimitReached = false;
+		$modulePreviews = array();
+		$modulePreviewUrls = array();
 		if(is_array($advFilterList) && count($advFilterList) > 0) {
 			$isAdvanceSearch = true;
 
@@ -135,7 +141,7 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 			$user = Users_Record_Model::getCurrentUserModel();
 			$queryGenerator = new QueryGenerator($moduleName, $user);
 			$queryGenerator->setFields(array('id'));
-          
+
             vimport('~~/modules/CustomView/CustomView.php');
             $customView = new CustomView($moduleName);
             $dateSpecificConditions = $customView->getStdFilterConditions();
@@ -197,18 +203,30 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		} else {
 			$searchKey = $request->get('value');
 			$searchModule = false;
-			
+
 			if($request->get('searchModule')) {
 				$searchModule = $request->get('searchModule');
 			}
-			
+
 			$viewer->assign('SEARCH_KEY', $searchKey);
 			$viewer->assign('SEARCH_MODULE', $searchModule);
-			$matchingRecords =  Vtiger_Record_Model::getSearchResult($searchKey, $searchModule);
+			$searchResult = Vtiger_Record_Model::getSearchResultWithDiagnostics($searchKey, $searchModule);
+			$matchingRecords = $searchResult['records'];
+			$skippedModules = $searchResult['skipped_modules'];
+			$rowsLimit = $searchResult['limit'];
+			$searchLimitReached = $searchResult['limit_reached'];
+			$modulePreviews = $searchResult['module_previews'];
+			foreach ($modulePreviews as $previewModule => $preview) {
+				if ($preview['has_more'] || $preview['may_have_more']) {
+					// Global-popup links retain global search settings for that module.
+					$modulePreviewUrls[$previewModule] = Vtiger_GlobalSearch_Model::getUrl(
+						$searchKey, $previewModule, '', 1, empty($searchModule) ? 10 : null);
+				}
+			}
 		}
-		
+
 		$matchingRecordsList = array();
-		if ($matchingRecords[$moduleName]) {
+		if (!empty($matchingRecords[$moduleName])) {
 			$matchingRecordsList[$moduleName] = $matchingRecords[$moduleName];
 		}
 		foreach ($matchingRecords as $module => $recordModelsList) {
@@ -217,10 +235,19 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 
 		$viewer->assign('MODULE', $moduleName);
 		$viewer->assign('MATCHING_RECORDS', $matchingRecordsList);
+		$viewer->assign('SEARCH_SKIPPED_MODULES', $skippedModules);
+		$viewer->assign('SEARCH_LIMIT_REACHED', $searchLimitReached);
+		$viewer->assign('SEARCH_MODULE_PREVIEWS', $modulePreviews);
+		$viewer->assign('SEARCH_MODULE_PREVIEW_URLS', $modulePreviewUrls);
 		$viewer->assign('IS_ADVANCE_SEARCH', $isAdvanceSearch);
 		$viewer->assign('ALL_RESULT_COUNT', $allResultCount);
 		$viewer->assign('ROWS_LIMIT', $rowsLimit);
+		$globalSearchResultLinkTarget = ($GLOBALS['global_search_result_link_target'] ?? '_blank') === '_self'
+			? '_self' : '_blank';
+		$viewer->assign('GLOBAL_SEARCH_RESULT_LINK_TARGET', $globalSearchResultLinkTarget);
+		$viewer->assign('DETAILED_SEARCH_URL', $isAdvanceSearch ? ''
+			: Vtiger_GlobalSearch_Model::getUrl($searchKey, $searchModule));
 
 		echo $viewer->view('UnifiedSearchResults.tpl', '', true);
-	}	
+	}
 }

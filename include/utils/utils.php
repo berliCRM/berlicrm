@@ -2291,6 +2291,11 @@ function crmnow_login_protection($usr_name, $login_tries)
     global $adb;
     $usr_name = trim($usr_name);
 
+    require_once 'vtlib/Vtiger/LoginProtection.php';
+    if (Vtiger_LoginProtection::isRequestWhitelisted($adb)) {
+        return null;
+    }
+
     /* added for brute force protection */
     $query = 'CREATE TABLE IF NOT EXISTS `berli_failed_logins` (
 			  `user_name` varchar(255) COLLATE utf8_unicode_ci NOT NULL,
@@ -2319,7 +2324,10 @@ function crmnow_login_protection($usr_name, $login_tries)
              "`failed_timestamp`= NOW(), ".
              "`failed_address`=? ".
              "ON DUPLICATE KEY UPDATE `failed_count`=`failed_count`+1, failed_address = ?, failed_timestamp = NOW();";
-    $ip_addr = (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) ? $_SERVER['HTTP_X_FORWARDED_FOR'] : $_SERVER['REMOTE_ADDR'];
+    $ip_addr = Vtiger_LoginProtection::getClientIp();
+    if ($ip_addr === null) {
+        $ip_addr = '0.0.0.0';
+    }
     $result = $adb->pquery($query, array($usr_name, $ip_addr, $ip_addr));
     if (!$result) {
         return false;

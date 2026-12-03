@@ -9,6 +9,23 @@
  * Reviewed by crm-now GmbH
  *************************************************************************************/
 $languageStrings = array(
+    'LBL_DATEV_EXPORT' => 'DATEV export (Beta)',
+    'LBL_DATEV_BETA_HEADING' => 'Beta feature',
+    'LBL_DATEV_BETA_DISCLAIMER' => 'No warranty is provided for the completeness or correctness of the exported data. The generated data and documents must be reviewed and approved by the responsible tax advisor before final use or import.',
+    'LBL_DATEV_CONFIRM_BETA' => 'I have read the beta notice and confirm that the responsible tax advisor will review the data and documents before final use.',
+    'LBL_DATEV_BETA_CONFIRM_REQUIRED' => 'DATEV export is a beta feature. Confirm the required review by the tax advisor before downloading.',
+    'LBL_DATEV_PERIOD_FROM' => 'Period from',
+    'LBL_DATEV_PERIOD_TO' => 'Period to',
+    'LBL_DATEV_VALIDATE' => 'Validate',
+    'LBL_DATEV_INVOICES' => 'Invoices',
+    'LBL_DATEV_BOOKINGS' => 'Booking rows',
+    'LBL_DATEV_DEBTORS' => 'Debtor master records',
+    'LBL_DATEV_PREVIOUSLY_EXPORTED' => 'Previously exported invoices',
+    'LBL_DATEV_CONFIRM_REEXPORT' => 'I confirm that previously exported invoices may be exported again.',
+    'LBL_DATEV_DOWNLOAD' => 'Create DATEV ZIP',
+    'LBL_DATEV_OPEN_SETTINGS' => 'Open DATEV settings',
+    'LBL_DATEV_PDF_NOTE' => 'The ZIP is a DATEV document transfer package containing the booking batch, debtor master data and linked invoice PDFs. Transfer the complete, unextracted ZIP to DATEV Unternehmen online using DATEV Belegtransfer; the booking batch contains the matching BEDI document links.',
+    'LBL_DATEV_ZIP_REQUIRED' => 'The PHP ZIP extension is required for DATEV export.',
 	'Account and Contact Reports'=>'Organization and Contact Reports',
 	'Accounts Email Report'=>'Organizations Email Report',
 	'Activity Reports'=>'Activity Reports',

@@ -395,7 +395,9 @@ class Users extends CRMEntity {
                 if (empty($result)) {
 					$login_tries = 5;
 					$ret = crmnow_login_protection($usr_name, $login_tries);
-					if ($ret === false) {
+					if ($ret === null) {
+						$_SESSION['loginerror'] = $languageStrings['ERR_GENERAL'];
+					} elseif ($ret === false) {
 						if ($usr_name=='admin') {
 							$_SESSION['loginerror'] = $languageStrings['ERR_ACCOUNT_LOCKED'];
 						}

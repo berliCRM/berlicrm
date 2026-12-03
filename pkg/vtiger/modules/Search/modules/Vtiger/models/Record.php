@@ -178,7 +178,7 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 			$recordId = $this->getId();
 		}
 		$fieldModel = $this->getModule()->getField($fieldName);
-       
+
         // For showing the "Date Sent" and "Time Sent" in email related list in user time zone
         if($fieldName == "time_start" && $this->getModule()->getName() == "Emails"){
             $date = new DateTime();
@@ -193,7 +193,7 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
             return $value;
         }
         // End
-        
+
 		if($fieldModel) {
 			return $fieldModel->getDisplayValue($this->get($fieldName), $recordId, $this);
 		}
@@ -275,23 +275,35 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 		$instance = new $modelClassName();
 		return $instance->setData($focus->column_fields)->set('id',$recordId)->setModuleFromInstance($module)->setEntity($focus);
 	}
-	
+
+    // converts record fields to user format (excluding uitype 70, i.e. modifiedtime and createdtime)
+    public function convertToUserFormat() {
+		$typesToConvert = array('currency', 'double', 'date');
+        $fieldModelList = $this->getModule()->getFields();
+        foreach ($fieldModelList as $fieldName => $fieldModel) {
+			$dataType = $fieldModel->getFieldDataType();
+            if($fieldModel->get('uitype') != 70 && in_array($dataType, $typesToConvert)) {
+                $uiTypeModel = $fieldModel->getUITypeModel();
+                $this->set($fieldName, $uiTypeModel->getUserRequestValue($this->get($fieldName)));
+            }
+        }
+    }
+
 	/**
 	 * Function to get the listquery for a full search
 	 * @param  string $tabid  -- tabid of the module to search
 	 * @param  string $searchKey -- search term
 	 */
-	
+
 	public static function dofullmodulesearch($tabid, $searchKey){
 		require_once 'include/utils/utils.php';
 		$db = PearDatabase::getInstance();
 		$moduleName = vtlib_getModuleNameById($tabid);
 		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
-		
-		if (!empty ($moduleModel)  and $moduleModel->isActive() and $moduleName!='PBXManager') {
+
+		if (!empty($moduleModel) && $moduleModel->isActive() && $moduleName!='PBXManager') {
 			$fieldModels = $moduleModel->getFields();
 			$listquery = getListQuery($moduleName);
-			$searchcolumn_query = $db->pquery("select displayfield from berli_globalsearch_settings where gstabid =?", array($tabid));
 			$serachcol_arr = Vtiger_Record_Model::getDisplayLabelsArray($tabid);
 			foreach ($serachcol_arr as $fieldname) {
 				//there could be the case that a custom field was deleted and is still in berli_globalsearch_settings 
@@ -301,9 +313,18 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 				else {
 					$newfiled = $fieldname;
 				}
+
 				if (!empty($fieldModels[$newfiled])) {
 						$fieldtable[] = $fieldModels[$newfiled]->table.'.'.$fieldname;
 				}
+                else {
+                    // workaround to find fields where columnname and fieldname differs (globalsearch stores the later, fieldModel expects the first)
+                    $q = "SELECT * from vtiger_field WHERE tabid = ? AND columnname = ?";
+                    $res = $db->pquery($q,array($tabid, $newfiled));
+                    if ($row = $db->fetchByAssoc($res,-1,false)) {
+                        $fieldtable[] = $fieldModels[$row['fieldname']]->table.'.'.$fieldModels[$row['fieldname']]->column;
+                    }
+                }
 			}
 			if (!empty($fieldtable) and is_array($fieldtable)){
 				//fields to display are defined in berli_globalsearch_settings
@@ -372,8 +393,13 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 	}
 
 	/**
-	 * Function to get details for user have the permissions to do actions
-	 * @return <Boolean> - true/false
+	 * Return the columns configured for a module's global-search result label.
+	 *
+	 * The configured display fields take precedence over the entity identifier
+	 * fields. Entity identifier fields are used as the fallback.
+	 *
+	 * @param int $tabid Module tab ID.
+	 * @return string[] Configured field column names in display order.
 	 */
 	public static function getDisplayLabelsArray ($tabid) {
 		$db = PearDatabase::getInstance();
@@ -391,152 +417,465 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 		}
 		return $serachcol_array;
 	}
-	/**
-	 * Static Function to get the list of records matching the search key
-	 * @param <String> $searchKey
-	 * @return <Array> - List of Vtiger_Record_Model or Module Specific Record Model instances
-	 */
-	public static function getSearchResult($searchKey, $module=false) {
-		$db = PearDatabase::getInstance();
-		//decide search mode
-		$matchingRecords =array ();
-		if ($module == false) {
-			//get all tabid settings for search
-			$searchdata = 'SELECT * FROM berli_globalsearch_settings WHERE turn_off = 1';
-			$searchdata_result = $db->pquery($searchdata, array());
-			$num_of_all = $db->num_rows($searchdata_result);
-			for($v=0; $v<$num_of_all; ++$v) {
-				if ($db->query_result($searchdata_result, $v, "searchall")==1){
-					//search all activated
-					$tabid = $db->query_result($searchdata_result, $v, "gstabid");
-					$query = Vtiger_Record_Model::dofullmodulesearch($tabid, $searchKey);
-					$tab_result = $db->pquery($query, array());
-					$tab_noOfRows = $db->num_rows($tab_result);
-					$moduleName = vtlib_getModuleNameById($tabid);
-					for($u=0; $u<$tab_noOfRows; ++$u) {
-						$row = $db->query_result_rowdata($tab_result, $u);
-						$globalsearchlist[$tabid][$u] = $row['crmid'];
-						$moduleModels = array();
-						if(!array_key_exists($moduleName, $moduleModels)) {
-							$moduleModels[$moduleName] = Vtiger_Module_Model::getInstance($moduleName);
-						}
-						$moduleModel = $moduleModels[$moduleName];
-						$modelClassName = Vtiger_Loader::getComponentClassName('Model', 'Record', $moduleName);
-						$recordInstance = new $modelClassName();
 
-						//resolve related fields by uitype
-						$moduleInfo = Vtiger_Functions::getModuleFieldInfos($moduleName);
-						$moduleInfoExtend = [];
-						if (count($moduleInfo) > 0) {
-							foreach ($moduleInfo as $field => $fieldInfo) {
-								$moduleInfoExtend[$fieldInfo['columnname']] = $fieldInfo;
-							}
+	/**
+	 * Build the configured global-search label from field column names.
+	 *
+	 * Values are formatted through their field UI type and joined in the same
+	 * order in which the columns occur in the global-search settings. When those
+	 * fields are absent or empty, use the module's readable entity-name fields.
+	 * This also labels records whose cached vtiger_crmentity.label is empty.
+	 *
+	 * @param Vtiger_Record_Model $recordModel Search-result record.
+	 * @param string[] $displayFields Configured field column names.
+	 * @return string Result label, or an empty string if neither configured nor
+	 *                entity-name fields contain readable values.
+	 */
+	protected static function getSearchResultDisplayLabel($recordModel, $displayFields) {
+		$module = $recordModel->getModule();
+		$moduleFields = $module->getFields();
+		foreach (array($displayFields, $module->getNameFields()) as $fields) {
+			$displayValues = array();
+			foreach ($fields as $displayField) {
+				$displayField = trim($displayField);
+				$fieldModel = isset($moduleFields[$displayField]) ? $moduleFields[$displayField] : false;
+
+				// Settings store database columns; CRM record values use field names.
+				if (!$fieldModel) {
+					foreach ($moduleFields as $candidateFieldModel) {
+						if ($candidateFieldModel->get('column') == $displayField) {
+							$fieldModel = $candidateFieldModel;
+							break;
 						}
-						$label_name = array();
-						$label_search = array();
-						$serachcol_arr = Vtiger_Record_Model::getDisplayLabelsArray($tabid);
-						foreach ($serachcol_arr as $columnName) {
-							if ($moduleInfoExtend && in_array($moduleInfoExtend[$columnName]['uitype'], array(10, 51,73,76, 75, 81))) {
-								//get module of the related record
-								if ($row[$columnName] > 0) {
-									$setype = 'SELECT setype FROM vtiger_crmentity WHERE crmid = ?';
-									$setype_result = $db->pquery($setype, array($row[$columnName]));
-									$entityinfo = 'SELECT tablename, fieldname, entityidfield FROM vtiger_entityname WHERE modulename = ?';
-									$entityinfo_result = $db->pquery($entityinfo, array($db->query_result($setype_result, 0, "setype")));
-									$label_query = "Select ".$db->query_result($entityinfo_result, 0, "fieldname")." from ".$db->query_result($entityinfo_result, 0, "tablename")." where ".$db->query_result($entityinfo_result, 0, "entityidfield")." =?";
-									$label_result = $db->pquery($label_query, array($row[$columnName]));
-									$label_name[$columnName] = $db->query_result($label_result, 0, $db->query_result($entityinfo_result, 0, "fieldname"));
-								}
-								else {
-									$label_name[$columnName] ='';
-								}
-							}
-							else {
-								$label_name[$columnName] = $row[$columnName];
-							}
-						}
-						$row['label'] ='';
-						foreach ($serachcol_arr as $displaylabel) {
-							if ($row['label'] =='') {
-								$row['label'] = $label_name[$displaylabel];
-							}
-							else {
-								$row['label'] .= ' |'.$label_name[$displaylabel];
-							}
-						}
-						$row['id'] =$row['crmid'];
-						$matchingRecords[$moduleName][$row['id']] = $recordInstance->setData($row)->setModuleFromInstance($moduleModel);
 					}
 				}
-				else {
-					//"search all" is not activated
-					$moduleModels = $leadIdsList = $convertedInfo = array();
-					$tabid = $db->query_result($searchdata_result, $v, "gstabid");
-					$searchModule = vtlib_getModuleNameById($tabid);
-					$query = 'SELECT searchlabel, crmid, setype, createdtime FROM berli_globalsearch_data inner join vtiger_crmentity on vtiger_crmentity.crmid = berli_globalsearch_data.gscrmid WHERE searchlabel like ? AND vtiger_crmentity.deleted = 0 and setype=?';
-					$params = array("%$searchKey%", $searchModule);
-					$result = $db->pquery($query, $params);
-					$noOfRows = $db->num_rows($result);
-					$serachcol_arr = Vtiger_Record_Model::getDisplayLabelsArray($tabid);
-					for($i=0, $recordsCount = 0; $i<$noOfRows && $recordsCount<100; ++$i) {
-						$row = $db->query_result_rowdata($result, $i);
-						if ($row['setype'] == 'Leads') {
-							//exclude converted Leads from search results
-							$leadresult = $db->pquery("SELECT converted FROM vtiger_leaddetails WHERE leadid =? ", array($row['crmid']));
-							if ($db->query_result($leadresult, 0, 'converted') == 1) {
-								continue;
-							}
-						}
-						if(Users_Privileges_Model::isPermitted($row['setype'], 'DetailView', $row['crmid'])) {
-							$row['id'] = $row['crmid'];
-							$moduleName = $row['setype'];
-							if(!array_key_exists($moduleName, $moduleModels)) {
-								$moduleModels[$moduleName] = Vtiger_Module_Model::getInstance($moduleName);
-							}
-							$moduleModel = $moduleModels[$moduleName];
-							$modelClassName = Vtiger_Loader::getComponentClassName('Model', 'Record', $moduleName);
-							$recordInstance = new $modelClassName();
-							$matchingRecords[$moduleName][$row['id']] = $recordInstance->setData($row)->setModuleFromInstance($moduleModel);
-							$recordsCount++;
+
+				if ($fieldModel && $fieldModel->isViewable()) {
+					$displayValue = $recordModel->getDisplayValue($fieldModel->get('name'));
+					if (is_scalar($displayValue)) {
+						// Reference UI types can return links; this label is inside a link itself.
+						// Decode HTML5 entities (including &apos;) before getName() escapes
+						// the label. Legacy decode_html() only understands HTML4 entities.
+						$displayValue = trim(html_entity_decode(strip_tags((string)$displayValue), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+						if ($displayValue !== '') {
+							$displayValues[] = $displayValue;
 						}
 					}
 				}
 			}
+			if ($displayValues) {
+				return implode(' | ', $displayValues);
+			}
 		}
-		else {
-			//individual module search
-			$moduleModels = $matchingRecords = $leadIdsList = array();
-			$query = 'SELECT label, searchlabel, crmid, setype, createdtime, smownerid FROM vtiger_crmentity crm 
-				INNER JOIN vtiger_entityname e ON crm.setype = e.modulename 
-				INNER JOIN berli_globalsearch_settings gs ON e.tabid = gs.gstabid 
-				LEFT JOIN berli_globalsearch_data ON crm.crmid = berli_globalsearch_data.gscrmid WHERE searchlabel LIKE ? AND crm.deleted = 0 and gs.turn_off=1';
-			$params = array("%$searchKey%");
-			$query .= ' AND setype = ?';
-			$params[] = $module;
-			$result = $db->pquery($query, $params);
-			$noOfRows = $db->num_rows($result);
+		return '';
+	}
 
-			for($i=0, $recordsCount = 0; $i<$noOfRows && $recordsCount<100; ++$i) {
-				$row = $db->query_result_rowdata($result, $i);
-				if ($row['setype'] == 'Leads') {
-					//exclude converted Leads from search results
-					$leadresult = $db->pquery("SELECT converted FROM vtiger_leaddetails WHERE leadid =? ", array($row['crmid']));
-					if ($db->query_result($leadresult, 0, 'converted') == 1) {
+	/**
+	 * Determine whether a module represents searchable CRM records.
+	 *
+	 * Extension screens can have stale entity flags in older installations. They
+	 * lack a CRM base table and primary key, even when they manage utility tables.
+	 * Real record modules supplied by extensions remain eligible. Module-specific
+	 * quick-search opt-outs are respected as well.
+	 *
+	 * @param string $moduleName Internal module name.
+	 * @return bool Whether the module supports record searches.
+	 * @throws Throwable If its module model or entity class cannot be loaded.
+	 */
+	protected static function isGlobalSearchModule($moduleName) {
+		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
+		if (!$moduleModel || !$moduleModel->isEntityModule() || !$moduleModel->isQuickSearchEnabled()) {
+			return false;
+		}
+		$entity = CRMEntity::getInstance($moduleName);
+		$baseTable = $entity->table_name ?? null;
+		$primaryKey = $entity->table_index ?? null;
+		return is_string($baseTable) && $baseTable !== ''
+			&& is_string($primaryKey) && $primaryKey !== '';
+	}
+
+	/**
+	 * Return records matching a global or module-specific search term.
+	 *
+	 * Search behavior and result labels are controlled by
+	 * berli_globalsearch_settings. Results are keyed by module and CRM record ID.
+	 * Inactive/non-entity modules are excluded. Metadata failures are reported
+	 * separately so one broken module cannot discard the remaining search results.
+	 *
+	 * @param string $searchKey Search term.
+	 * @param string|false $moduleName Optional module restriction.
+	 * @return Vtiger_Record_Model[][] Matching records grouped by module and CRM ID.
+	 */
+	public static function getSearchResult($searchKey, $moduleName = false) {
+		$result = self::getSearchResultWithDiagnostics($searchKey, $moduleName);
+		return $result['records'];
+	}
+
+	/**
+	 * Search records and return metadata failures without changing the legacy search API.
+	 *
+	 * The separate entry point preserves two-argument overrides in Leads, Products
+	 * and extensions while allowing the global-search view to report partial results.
+	 *
+	 * Each eligible module contributes at most 101 candidate IDs. Candidates are
+	 * loaded in rounds across modules, with at most 100 successful record loads in
+	 * total. Early modules cannot consume the budget before later modules are searched.
+	 * Explicit single-module server pages instead fetch eleven IDs at the requested
+	 * offset and load ten records, allowing navigation beyond the global preview limit.
+	 * Automatic field selection omits administrative user assignments; explicitly
+	 * configured search fields remain searchable.
+	 *
+	 * @param string $searchKey Search term.
+	 * @param string|false $moduleName Optional module restriction.
+	 * @param bool $includeCounts Count all matches per displayed module using the same SQL.
+	 * @param string $recordOrder Optional ASC/DESC order by CRM record ID before applying LIMIT.
+	 * @param int|null $modulePage Optional server page for a single-module search (ten records per page).
+	 * @param array $pagingOptions Optional first_page_size (1-10) and global_scope for overview continuation.
+	 * @return array{records: array, skipped_modules: string[], limit: int, limit_reached: bool,
+	 *     module_counts: array, module_previews: array, count_failed_modules: string[], server_paged: bool, page: int,
+	 *     page_size: int, page_offset: int, first_page_size: int, has_next: bool} Results and module paging.
+	 */
+	public static function getSearchResultWithDiagnostics($searchKey, $moduleName = false, $includeCounts = false, $recordOrder = '', $modulePage = null, $pagingOptions = array()) {
+		$adb = PearDatabase::getInstance();
+		$currentUserModel = Users_Record_Model::getCurrentUserModel();
+		$matchingRecords = array();
+		$candidateModules = array();
+		$countQueries = array();
+		$moduleCounts = array();
+		$modulePreviews = array();
+		$boundedModules = array();
+		$countFailedModules = array();
+		$skippedModules = array();
+		$serverPaged = !empty($moduleName) && $modulePage !== null;
+		$pageNumber = 1;
+		if ($serverPaged && (is_int($modulePage) || is_string($modulePage))) {
+			$validatedPage = filter_var($modulePage, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+			if ($validatedPage !== false) {
+				$pageNumber = min($validatedPage, intdiv(PHP_INT_MAX, 10));
+			}
+		}
+		$firstPageSize = filter_var($pagingOptions['first_page_size'] ?? 10, FILTER_VALIDATE_INT,
+			array('options'=>array('min_range'=>1,'max_range'=>10)));
+		$firstPageSize = $firstPageSize === false ? 10 : $firstPageSize;
+		$globalScope = $serverPaged && !empty($pagingOptions['global_scope']);
+		$resultLimit = $serverPaged ? ($pageNumber === 1 ? $firstPageSize : 10) : 100;
+		$pageOffset = $serverPaged && $pageNumber > 1 ? $firstPageSize + ($pageNumber - 2) * 10 : 0;
+		$pageOffsetSql = $serverPaged ? ' OFFSET '.$pageOffset : '';
+		$serverHasNext = false;
+		$limitReached = false;
+		$searchKey = is_scalar($searchKey) ? trim((string)$searchKey) : '';
+		$recordOrder = is_string($recordOrder) ? strtoupper($recordOrder) : '';
+		// The first projected column is the CRM ID. Its ordinal also works with
+		// DISTINCT when a module projects its own base-table primary key instead of crmid.
+		$candidateOrder = in_array($recordOrder, array('ASC', 'DESC'), true) ? ' ORDER BY 1 '.$recordOrder : '';
+		if ($serverPaged && $candidateOrder === '') {
+			// A stable unique order is required when requesting consecutive server pages.
+			$candidateOrder = ' ORDER BY 1 ASC';
+		}
+
+		// do nothing for empty search value
+		if ($searchKey !== '') {
+			//decide search mode
+			if (empty($moduleName)) {
+				// global search through every module that isn't turned off
+				$query = "SELECT * FROM berli_globalsearch_settings
+						  INNER JOIN vtiger_tab ON vtiger_tab.tabid = berli_globalsearch_settings.gstabid
+						  WHERE berli_globalsearch_settings.turn_off = ?
+						    AND vtiger_tab.isentitytype = 1 AND vtiger_tab.presence IN (0,2)
+						  ORDER BY berli_globalsearch_settings.sequence ASC;";
+				$res = $adb->pquery($query, array(1));
+			}
+			else {
+				// individual module search
+				// if module is selected still search it even if turn_off flag is set
+				$query = "SELECT * FROM berli_globalsearch_settings
+						  INNER JOIN vtiger_tab ON vtiger_tab.tabid = berli_globalsearch_settings.gstabid
+						  WHERE vtiger_tab.name = ?
+						    AND vtiger_tab.isentitytype = 1 AND vtiger_tab.presence IN (0,2);";
+				if ($globalScope) {
+					$query = rtrim($query, ';').' AND berli_globalsearch_settings.turn_off = 1';
+				}
+				$res = $adb->pquery($query, array($moduleName));
+			}
+			if ($res) {
+				while ($row = $adb->getNextRow($res, false)) {
+					// each loop represents a module
+					$searchColumns = $row['searchcolumn'];
+					$iModuleName = $row['name'];
+					$searchAll = $row['searchall'];
+					$displayFields = array_filter(array_map('trim', explode(',', (string)$row['displayfield'])));
+					if (!Users_Privileges_Model::isPermitted($iModuleName, 'DetailView')) {
 						continue;
 					}
-				}
-				if(Users_Privileges_Model::isPermitted($row['setype'], 'DetailView', $row['crmid'])) {
-					$row['id'] = $row['crmid'];
-					$moduleName = $row['setype'];
-					if(!array_key_exists($moduleName, $moduleModels)) {
-						$moduleModels[$moduleName] = Vtiger_Module_Model::getInstance($moduleName);
+					try {
+						if (!self::isGlobalSearchModule($iModuleName)) {
+							continue;
+						}
+					} catch (Throwable $error) {
+						error_log('Global search metadata failed for module '.$iModuleName.': '.$error->getMessage());
+						$skippedModules[] = $iModuleName;
+						continue;
 					}
-					$moduleModel = $moduleModels[$moduleName];
-					$modelClassName = Vtiger_Loader::getComponentClassName('Model', 'Record', $moduleName);
-					$recordInstance = new $modelClassName();
-					$matchingRecords[$moduleName][$row['id']] = $recordInstance->setData($row)->setModuleFromInstance($moduleModel);
-					$recordsCount++;
+					$queryLimit = $resultLimit + 1;
+					$searchParams = array();
+
+					// only search label fields if searchall isn't 1 and search isn't specified for certain module
+					if (empty($searchAll) && (empty($moduleName) || $globalScope)) {
+						try {
+							// Apply record-sharing restrictions before LIMIT, also for label-only searches.
+							// Otherwise private IDs could occupy every candidate place in a module.
+							$queryGenerator = new QueryGenerator($iModuleName, $currentUserModel);
+							$queryGenerator->setFields(array('id'));
+							$searchQuery = preg_replace('/\ASELECT\s+/i', 'SELECT DISTINCT ', $queryGenerator->getQuery(), 1);
+							$searchQuery .= ' AND (vtiger_crmentity.label LIKE ? OR vtiger_crmentity.crmid IN'
+								.' (SELECT gscrmid FROM berli_globalsearch_data WHERE searchlabel LIKE ?))';
+							$searchParams = array("%{$searchKey}%", "%{$searchKey}%");
+							$searchRes = $adb->pquery($searchQuery.$candidateOrder.' LIMIT '.$queryLimit.$pageOffsetSql, $searchParams);
+						} catch (Throwable $error) {
+							error_log('Global search metadata failed for module '.$iModuleName.': '.$error->getMessage());
+							$skippedModules[] = $iModuleName;
+							continue;
+						}
+					} else {
+						try {
+							$queryGenerator = new QueryGenerator($iModuleName, $currentUserModel);
+							$queryGenerator->setFields(array('id'));
+							$fieldObjects = $queryGenerator->getModuleFields();
+							$queryGenerator->startGroup('');
+							// empty means search through every field
+							if (empty($searchColumns)) {
+								$fieldList = array_keys($fieldObjects);
+							} else {
+								$fieldList = explode(',', $searchColumns);
+							}
+							foreach ($fieldList AS $fieldName) {
+								$fieldName = trim($fieldName);
+								// Settings store database column names, which may differ from field names.
+								if (!isset($fieldObjects[$fieldName])) {
+									foreach ($fieldObjects as $candidateName => $fieldObject) {
+										if ($fieldObject->getColumnName() === $fieldName) {
+											$fieldName = $candidateName;
+											break;
+										}
+									}
+								}
+								if (!isset($fieldObjects[$fieldName])) {
+									continue;
+								}
+								// check for valid date values as it would create faulty conditions otherwise, e.g. createdtime LIKE '%%'
+								$fieldDataType = $fieldObjects[$fieldName]->getFieldDataType();
+								if (empty($searchColumns) && ($fieldDataType === 'owner'
+										|| ($fieldObjects[$fieldName]->getTableName() === 'vtiger_crmentity'
+											&& in_array($fieldObjects[$fieldName]->getColumnName(), array('smownerid', 'smcreatorid', 'modifiedby'), true)))) {
+									continue;
+								}
+								if ($fieldDataType == 'date' || $fieldDataType == 'datetime') {
+									// Do not pass arbitrary text or wildcard patterns to the date converter.
+									if (!preg_match('/^\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}(?: \d{1,2}:\d{2}(?::\d{2})?)?$/D', $searchKey)) {
+										continue;
+									}
+									$tmpVal = getValidDBInsertDateTimeValue($searchKey);
+									if (empty($tmpVal)) {
+										continue;
+									}
+								// search values on numeric fields won't get '' around their value and thus be broken for string values
+								} elseif (($fieldDataType == 'double' || $fieldDataType == 'integer' || $fieldDataType == 'currency') && !is_numeric($searchKey)) {
+									continue;
+								} elseif ($fieldDataType == 'boolean') {
+									continue;
+								}
+								// operator 'c' will search for LIKE %VALUE%
+								$queryGenerator->addCondition($fieldName, $searchKey, 'c', 'OR', false, NULL, true);
+							}
+							// addCondition can reject reference fields without accessible target modules.
+							if ($queryGenerator->conditionInstanceCount === 0) {
+								continue;
+							}
+							$queryGenerator->endGroup();
+							$searchQuery = preg_replace('/\ASELECT\s+/i', 'SELECT DISTINCT ', $queryGenerator->getQuery(), 1);
+							$searchRes = $adb->pquery($searchQuery.$candidateOrder.' LIMIT '.$queryLimit.$pageOffsetSql, array());
+						} catch (Throwable $error) {
+							error_log('Global search metadata failed for module '.$iModuleName.': '.$error->getMessage());
+							$skippedModules[] = $iModuleName;
+							continue;
+						}
+					}
+					if ($searchRes) {
+						$candidateRows = 0;
+						if ($includeCounts) {
+							$countQueries[$iModuleName] = array('sql' => $searchQuery, 'params' => $searchParams);
+						}
+						while ($searchRow = $adb->getNextRow($searchRes, false)) {
+							$candidateRows++;
+							if ($serverPaged && $candidateRows > $resultLimit) {
+								// The extra ID only detects another page; never hydrate it as a replacement.
+								$serverHasNext = true;
+								continue;
+							}
+							// we only got one field, id, so we don't have to lookup it's fieldname
+							$crmId = $searchRow[0];
+							// QueryGenerator joins can produce multiple rows for one CRM record.
+							// Keep distinct records, not merely distinct display labels.
+							if (isset($candidateModules[$iModuleName]['ids'][$crmId])
+									|| !Users_Privileges_Model::isPermitted($iModuleName, 'DetailView', $crmId)) {
+								continue;
+							}
+							$candidateModules[$iModuleName]['ids'][$crmId] = $crmId;
+							$candidateModules[$iModuleName]['display_fields'] = $displayFields;
+						}
+						if ($includeCounts) {
+							$countQueries[$iModuleName]['candidate_rows'] = $candidateRows;
+						}
+						$boundedModules[$iModuleName] = $candidateRows >= $queryLimit;
+					}
 				}
+			}
+		}
+		$loaded = self::loadGlobalSearchCandidates($candidateModules, $resultLimit);
+		$matchingRecords = $loaded['records'];
+		$limitReached = $loaded['limit_reached'];
+		if (!$serverPaged) {
+			foreach ($matchingRecords as $matchedModule => $records) {
+				$remaining = $loaded['remaining_counts'][$matchedModule];
+				// Reuse bounded IDs only: no aggregate queries or extra record loads.
+				// Failed loads were consumed by the loader and do not inflate the total.
+				$modulePreviews[$matchedModule] = array(
+					'total' => $boundedModules[$matchedModule] ? null : count($records) + $remaining,
+					'has_more' => $remaining > 0,
+					'may_have_more' => $boundedModules[$matchedModule]);
+				if ($boundedModules[$matchedModule] && count($records) + $remaining > $resultLimit) {
+					// Only claim 100+ after permission checks and known failed loads.
+					$modulePreviews[$matchedModule]['more_than'] = $resultLimit;
+				}
+			}
+		}
+		if ($includeCounts) {
+			$modulesToCount = $serverPaged ? array_fill_keys(array_keys($countQueries), array()) : $matchingRecords;
+			foreach ($modulesToCount as $matchedModule => $records) {
+				$records = $matchingRecords[$matchedModule] ?? array();
+				$moduleCounts[$matchedModule] = null;
+				try {
+					$countQuery = $countQueries[$matchedModule];
+					if ((!$serverPaged || $pageNumber === 1) && $countQuery['candidate_rows'] < $resultLimit + 1) {
+						// All candidate IDs were returned; avoid a redundant aggregate query.
+						$moduleCounts[$matchedModule] = count($candidateModules[$matchedModule]['ids'] ?? array());
+						continue;
+					}
+					$countResult = $adb->pquery('SELECT COUNT(*) AS total FROM ('.$countQuery['sql']
+						.') AS global_search_matches', $countQuery['params']);
+					if (!$countResult) {
+						throw new RuntimeException('Search count query failed');
+					}
+					$moduleCounts[$matchedModule] = max(count($records), (int)$adb->query_result($countResult, 0, 'total'));
+				} catch (Throwable $error) {
+					error_log('Global search count failed for module '.$matchedModule.': '.$error->getMessage());
+					$countFailedModules[] = $matchedModule;
+				}
+			}
+		}
+		return array('records'=>$matchingRecords, 'skipped_modules'=>$skippedModules,
+			'limit'=>$resultLimit, 'limit_reached'=>$serverPaged ? false : $limitReached, 'module_counts'=>$moduleCounts,
+			'module_previews'=>$modulePreviews,
+			'count_failed_modules'=>$countFailedModules, 'server_paged'=>$serverPaged, 'page'=>$pageNumber,
+			'page_size'=>$serverPaged ? $resultLimit : 0, 'page_offset'=>$pageOffset,
+			'first_page_size'=>$firstPageSize, 'has_next'=>$serverPaged && $serverHasNext);
+	}
+
+	/**
+	 * Share the result budget across matching modules in configured order.
+	 *
+	 * One readable record is selected from each module per round. Modules with few
+	 * matches release their remaining share to the others. Failed loads (for example,
+	 * converted Leads) do not consume a result slot. The next candidate in that module
+	 * is tried before moving on. Only selected records are loaded as full models.
+	 *
+	 * @param array $candidateModules Distinct permitted IDs and display fields by module.
+	 * @param int $resultLimit Maximum total number of loaded results.
+	 * @return array{records: array, limit_reached: bool, remaining_counts: array} Records and unconsumed IDs by module.
+	 */
+	protected static function loadGlobalSearchCandidates($candidateModules, $resultLimit) {
+		$matchingRecords = array();
+		$loadedCount = 0;
+		$limitReached = false;
+		do {
+			$hasCandidates = false;
+			foreach ($candidateModules as $moduleName => &$candidates) {
+				if (empty($candidates['ids'])) {
+					continue;
+				}
+				$hasCandidates = true;
+				if ($loadedCount >= $resultLimit) {
+					$limitReached = true;
+					break 2;
+				}
+				while ($candidates['ids']) {
+					$crmId = array_shift($candidates['ids']);
+					try {
+						$recordModel = Vtiger_Record_Model::getInstanceById($crmId, $moduleName);
+					} catch (Exception $error) {
+						continue;
+					}
+					$displayLabel = self::getSearchResultDisplayLabel($recordModel, $candidates['display_fields']);
+					if ($displayLabel !== '') {
+						$recordModel->set('label', $displayLabel);
+					}
+					$matchingRecords[$moduleName][$crmId] = $recordModel;
+					$loadedCount++;
+					break;
+				}
+			}
+			unset($candidates);
+		} while ($hasCandidates);
+		unset($candidates);
+		$remainingCounts = array();
+		foreach ($candidateModules as $moduleName => $candidates) {
+			$remainingCounts[$moduleName] = count($candidates['ids']);
+		}
+		return array('records' => $matchingRecords, 'limit_reached' => $limitReached,
+			'remaining_counts' => $remainingCounts);
+	}
+
+	public static function getEntitySearchResult($searchKey, $module=false) {
+		$db = PearDatabase::getInstance();
+
+		$query = 'SELECT label, crmid, setype, createdtime FROM vtiger_crmentity WHERE label LIKE ? AND vtiger_crmentity.deleted = 0';
+		$params = array("%$searchKey%");
+
+		if($module !== false) {
+			$query .= ' AND setype = ?';
+			$params[] = $module;
+		}
+		//Remove the ordering for now to improve the speed
+		//$query .= ' ORDER BY createdtime DESC';
+
+		$result = $db->pquery($query, $params);
+		$noOfRows = $db->num_rows($result);
+
+		$moduleModels = $matchingRecords = $leadIdsList = array();
+		for($i=0; $i<$noOfRows; ++$i) {
+			$row = $db->query_result_rowdata($result, $i);
+			if ($row['setype'] === 'Leads') {
+				$leadIdsList[] = $row['crmid'];
+			}
+		}
+		$convertedInfo = Leads_Module_Model::getConvertedInfo($leadIdsList);
+
+		for($i=0, $recordsCount = 0; $i<$noOfRows && $recordsCount<100; ++$i) {
+			$row = $db->query_result_rowdata($result, $i);
+			if ($row['setype'] === 'Leads' && $convertedInfo[$row['crmid']]) {
+				continue;
+			}
+			if(Users_Privileges_Model::isPermitted($row['setype'], 'DetailView', $row['crmid'])) {
+				$row['id'] = $row['crmid'];
+				$moduleName = $row['setype'];
+				if(!array_key_exists($moduleName, $moduleModels)) {
+					$moduleModels[$moduleName] = Vtiger_Module_Model::getInstance($moduleName);
+				}
+				$moduleModel = $moduleModels[$moduleName];
+				$modelClassName = Vtiger_Loader::getComponentClassName('Model', 'Record', $moduleName);
+				$recordInstance = new $modelClassName();
+				$matchingRecords[$moduleName][$row['id']] = $recordInstance->setData($row)->setModuleFromInstance($moduleModel);
+				$recordsCount++;
 			}
 		}
 		return $matchingRecords;
@@ -588,7 +927,7 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 		$checkResult = $db->pquery('SELECT crmid FROM vtiger_seattachmentsrel WHERE attachmentsid = ?', array($imageId));
 		$crmId = $db->query_result($checkResult, 0, 'crmid');
 
-		if ($this->getId() === $crmId) {
+		if (!empty($imageId) && $this->getId() == $crmId) {
 			$db->pquery('DELETE FROM vtiger_attachments WHERE attachmentsid = ?', array($imageId));
 			$db->pquery('DELETE FROM vtiger_seattachmentsrel WHERE attachmentsid = ?', array($imageId));
 			return true;
@@ -625,6 +964,58 @@ class Vtiger_Record_Model extends Vtiger_Base_Model {
 		}
 		return true;
 	}
-	
+
+	/**
+	 * Function to get the color code for List View
+	 * @return <String> Color of the list field row
+	 */
+	public function getListViewColor() {
+		$style = array();
+		if (is_array($this->get('fieldcolor'))) {
+			$colors = array_values(array_filter($this->get('fieldcolor')));
+			$noOfColors = count($colors);
+			$range = 100;
+			if ($noOfColors > 0) {
+				$range = $range / $noOfColors;
+			}
+			$style = array();
+			for ($i = 1; $i <= $noOfColors; $i++) {
+				$range1 = ($range*$i)-$range;
+				$style[] = $colors[$i-1].' '.$range1.'%, '.$colors[$i-1].' '.$range*$i.'%';
+			}
+			$style = '135deg, '.implode(',', $style);
+
+			// $style2 = array();
+			// foreach ($colors AS $color) {
+				// $style2[] = $color;
+			// }
+			// $style2 = implode(',', $style2);
+		}
+		return $style;
+	}
+
+	// function to set module fields default values, this can be useful e.g. after getCleanInstance() is used
+	public function setDefaultFieldValues() {
+		$fieldModelList = $this->getModule()->getFields();
+		foreach ($fieldModelList AS $fieldName => $fieldModel) {
+			if($fieldModel->getDefaultFieldValue() != '') {
+				$this->set($fieldName, $fieldModel->getDefaultFieldValue());
+			}
+		}
+	}
+
+	/**
+	 * Function to get sequence number value for this record
+	 * @return <String> sequence_no
+	 */
+	public function getSequenceNumberValue() {
+		$seqNo = '';
+		$fieldModel = $this->getModule()->getSequenceNumberField();
+		if ($fieldModel) {
+			$fieldName = $fieldModel->getName();
+			$seqNo = $this->get($fieldName);
+		}
+		return $seqNo;
+	}
 
 }

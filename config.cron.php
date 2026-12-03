@@ -10,11 +10,10 @@
 /**
  * Additional recipients for cron error and timeout notifications.
  *
- * The active administrator and database-configured notification address are
- * notified separately. Add further email addresses as additional array entries.
+ * The active administrator is always notified. Optional additional recipients
+ * can be saved in Cron settings or added here as email address array entries.
+ * Leave this array empty when no recipients are configured through this file.
  */
 return array(
-	'error_notification_recipients' => array(
-		'',
-	),
+	'error_notification_recipients' => array(),
 );

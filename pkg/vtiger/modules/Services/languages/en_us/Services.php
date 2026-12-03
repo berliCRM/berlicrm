@@ -8,37 +8,38 @@
  * All Rights Reserved.
  *************************************************************************************/
 $languageStrings = array(
-	// Basic Strings
-	'Services' => 'Services',
-	'SINGLE_Services' => 'Service',
-	'LBL_ADD_RECORD' => 'Add Service',
-	'LBL_RECORDS_LIST' => 'Services List',
+    'Commission Rate' => 'Commission Rate',
+    'LBL_ADD_RECORD' => 'Add Service',
+    'LBL_ADD_TO_PRICEBOOKS' => 'Add to PriceBooks', //Duplicated key-value pairs
+    'LBL_MORE_CURRENCIES' => 'more currencies',
+    'LBL_PRICE' => 'Price',
+    'LBL_PRICES' => 'Service Prices',
+    'LBL_RECORDS_LIST' => 'Services List',
+    'LBL_RESET_PRICE' => 'Reset Price',
+    'LBL_RESET' => 'Reset',
+    'LBL_SERVICE_INFORMATION' => 'Service Details',
+    'No of Units' => 'Number of Units',
+    'Owner' => 'Owner',
+    'Price' => 'Price',
+    'Service Active' => 'Active',
+    'Service Category' => 'Category',
+    'Service Name' => 'Service Name',
+    'Service No' => 'Service Number',
+    'Services' => 'Services',
+    'SINGLE_Services' => 'Service',
+    'Tax Class' => 'Tax Class',
+    'Usage Unit' => 'Usage Unit',
+    'Website' => 'Website',
 
-	// Blocks
-	'LBL_SERVICE_INFORMATION' => 'Service Details',
-	
-	'LBL_MORE_CURRENCIES' => 'more currencies', 
-	'LBL_PRICES' => 'Service Prices',
-	'LBL_PRICE' => 'Price',
-	'LBL_RESET_PRICE' => 'Reset Price',
-	'LBL_RESET' => 'Reset',
-	
-	//Services popup of pricebook
-	'LBL_ADD_TO_PRICEBOOKS' => 'Add to PriceBooks',
+    //Patch provided by http://trac.vtiger.com/cgi-bin/trac.cgi/ticket/7884
+    //Picklist values
+    'Hours' => 'Hours',
+    'Days' => 'Days',
+    'Incidents' => 'Incidents',
 
-	//Field Labels
-	'Service Name'=>'Service Name',
-	'Service Active'=>'Active',
-	'Service Category'=>'Category',
-	'Service No'=>'Service Number',
-	'Owner'=>'Owner',
-	'No of Units'=>'Number of Units',
-	'Commission Rate'=>'Commission Rate',
-	'Price'=>'Price',
-	'Usage Unit'=>'Usage Unit',
-	'Tax Class'=>'Tax Class',
-	'Website'=>'Website',
-	
-	//Services popup of pricebook
-	'LBL_ADD_TO_PRICEBOOKS' => 'Add to PriceBooks',
+    'Support' => 'Support',
+    'Installation' => 'Installation',
+    'Migration' => 'Migration',
+    'Customization' => 'Customization',
+    'Training' => 'Training',
 );

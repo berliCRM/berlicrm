@@ -38,8 +38,12 @@
             <p class="listViewLoadingMsg">{vtranslate('LBL_LOADING_LISTVIEW_CONTENTS', $MODULE)}........</p>
         </span>
         <br>
+        <div class="alert alert-info clearfix">
+            <a class="btn pull-right" href="{if substr($URL, 0, 4) neq 'http'}//{/if}{$URL|escape:'html'}" target="_blank" rel="noopener noreferrer">{vtranslate('LBL_OPEN_WEBSITE_NEW_TAB', $MODULE)}</a>
+            <span>{vtranslate('LBL_WEBSITE_EMBEDDING_NOTICE', $MODULE)}</span>
+        </div>
         {if substr($URL, 0, 8) neq 'https://'}<div id="portalDetailViewHttpError" class="row-fluid"><div class="span12">{vtranslate('HTTP_ERROR', $MODULE)}</div></div>{/if}
         <br>
-        <iframe src="{if substr($URL, 0, 4) neq 'http'}//{/if}{$URL}" frameborder="1" height="600" scrolling="auto" width="100%" style="border: solid 2px; border-color: #dddddd;"></iframe>
+        <iframe src="{if substr($URL, 0, 4) neq 'http'}//{/if}{$URL|escape:'html'}" frameborder="1" height="600" scrolling="auto" width="100%" style="border: solid 2px; border-color: #dddddd;"></iframe>
     </div>
 {/strip}

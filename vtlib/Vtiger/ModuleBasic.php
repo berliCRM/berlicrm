@@ -210,9 +210,14 @@ class Vtiger_ModuleBasic {
 	 * Delete this instance
 	 * @access private
 	 */
-	function __delete() {
-		Vtiger_Module::fireEvent($this->name,
-			Vtiger_Module::EVENT_MODULE_PREUNINSTALL);
+	function __delete($triggerPreUninstall=true) {
+		// Legacy modules may contain uninstall handlers that are incompatible with
+		// the current runtime. Callers can explicitly bypass only that hook while
+		// retaining the framework's normal metadata and table cleanup.
+		if($triggerPreUninstall) {
+			Vtiger_Module::fireEvent($this->name,
+				Vtiger_Module::EVENT_MODULE_PREUNINSTALL);
+		}
 
 		global $adb;
 		if($this->isentitytype) {
@@ -249,8 +254,9 @@ class Vtiger_ModuleBasic {
 
 	/**
 	 * Delete this instance
+	 * @param Boolean Whether to invoke the module's legacy pre-uninstall handler
 	 */
-	function delete() {
+	function delete($triggerPreUninstall=true) {
 		if($this->isentitytype) {
 			Vtiger_Access::deleteSharing($this);
 			Vtiger_Access::deleteTools($this);
@@ -260,7 +266,7 @@ class Vtiger_ModuleBasic {
 				$this->deinitWebservice();
 			}
 		}
-		$this->__delete();
+		$this->__delete($triggerPreUninstall);
 		Vtiger_Profile::deleteForModule($this);
 		Vtiger_Link::deleteAll($this->id);
 		Vtiger_Menu::detachModule($this);
@@ -461,10 +467,12 @@ class Vtiger_ModuleBasic {
 		$baseTable = $this->basetable;
 		if (!empty($baseTable)) {
 			$cfTable = $baseTable.'cf';
-			$query = "DROP TABLE $cfTable;";
-			$adb->pquery($query, array());
-			$query = "DROP TABLE $baseTable;";
-			$adb->pquery($query, array());
+			if (Vtiger_Utils::CheckTable($cfTable)) {
+				$adb->pquery("DROP TABLE `$cfTable`", array());
+			}
+			if (Vtiger_Utils::CheckTable($baseTable)) {
+				$adb->pquery("DROP TABLE `$baseTable`", array());
+			}
 			// todo: find the time to drop picklist tables
 		}
 		

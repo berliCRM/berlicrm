@@ -103,7 +103,11 @@ class Vtiger_MenuStructure_Model extends Vtiger_Base_Model {
 	
 	/**
 	 * Custom comparator to sort the menu items by process.
-	 * Refer: http://php.net/manual/en/function.uksort.php
+	 * Additional modules follow the known process modules in stable name order.
+	 *
+	 * @param string $a Internal module name.
+	 * @param string $b Internal module name.
+	 * @return int Negative, zero or positive according to the module order.
 	 */
 	static function sortMenuItemsByProcess($a, $b) {
 		static $order = NULL;
@@ -137,8 +141,12 @@ class Vtiger_MenuStructure_Model extends Vtiger_Base_Model {
 		$apos  = array_search($a, $order);
 		$bpos  = array_search($b, $order);
 
-		if ($apos === false) return PHP_INT_MAX;
-		if ($bpos === false) return -1*PHP_INT_MAX;
+		if ($apos === false && $bpos === false) {
+			$orderByName = strcasecmp($a, $b);
+			return $orderByName !== 0 ? $orderByName : strcmp($a, $b);
+		}
+		if ($apos === false) return 1;
+		if ($bpos === false) return -1;
 
 		return ($apos - $bpos);
 	}

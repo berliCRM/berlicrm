@@ -7,6 +7,7 @@
  * Portions created by vtiger are Copyright (C) vtiger.
  * All Rights Reserved.
  * *********************************************************************************** */
+require_once 'vtlib/Vtiger/Utils.php';
 
 class Reports_Folder_Model extends Vtiger_Base_Model {
 
@@ -75,25 +76,59 @@ class Reports_Folder_Model extends Vtiger_Base_Model {
 	 * @return <Reports_Record_Model>
 	 */
 	function getReports($pagingModel) {
+		// SQL identifiers cannot be bound as values. Map UI fields to fixed SQL columns.
+		$orderFields = array(
+			'reportname' => 'vtiger_report.reportname',
+			'description' => 'vtiger_report.description',
+			'owner' => 'vtiger_report.owner',
+			'foldername' => 'vtiger_reportfolder.foldername',
+			'vtiger_report.reportname' => 'vtiger_report.reportname',
+			'vtiger_report.description' => 'vtiger_report.description',
+			'vtiger_report.owner' => 'vtiger_report.owner',
+			'vtiger_reportfolder.foldername' => 'vtiger_reportfolder.foldername',
+		);
+		$orderBy = $this->get('orderby');
+		$sortBy = false;
+		if ($orderBy !== false && $orderBy !== null && $orderBy !== '') {
+			if (!is_string($orderBy) || !isset($orderFields[$orderBy])) {
+				throw new AppException('Invalid report sort field.');
+			}
+			$orderBy = $orderFields[$orderBy];
+			$sortBy = $this->get('sortby');
+			if ($sortBy === false || $sortBy === null || $sortBy === '') {
+				$sortBy = 'ASC';
+			} elseif (is_string($sortBy)) {
+				$sortBy = strtoupper(trim($sortBy));
+			}
+			if (!in_array($sortBy, array('ASC', 'DESC'), true)) {
+				throw new AppException('Invalid report sort direction.');
+			}
+		} else {
+			$orderBy = false;
+		}
+		$pageLimit = Vtiger_Utils::validateInteger($pagingModel->getPageLimit(), 1, PHP_INT_MAX - 1);
+		if ($pageLimit === false) {
+			throw new AppException('Invalid report page limit.');
+		}
+		$startIndex = Vtiger_Utils::validateInteger($pagingModel->getStartIndex(), 0, PHP_INT_MAX - $pageLimit - 1);
+		if ($startIndex === false) {
+			throw new AppException('Invalid report page offset.');
+		}
 		$paramsList = array(
-						'startIndex'=>$pagingModel->getStartIndex(),
-						'pageLimit'=>$pagingModel->getPageLimit(),
-						'orderBy'=>$this->get('orderby'),
-						'sortBy'=>$this->get('sortby'));
+						'startIndex'=>$startIndex,
+						'pageLimit'=>$pageLimit,
+						'orderBy'=>$orderBy,
+						'sortBy'=>$sortBy);
 
 		$reportClassInstance = Vtiger_Module_Model::getClassInstance('Reports');
 		
 		$fldrId = $this->getId ();
 		if($fldrId == 'All') {
 			$fldrId = false;
-			$paramsList = array( 'startIndex'=>$pagingModel->getStartIndex(),
-								 'pageLimit'=>$pagingModel->getPageLimit(),
-								 'orderBy'=>$this->get('orderby'),
-								 'sortBy'=>$this->get('sortby')
-							);
 		}
 		
 		$reportsList = $reportClassInstance->sgetRptsforFldr($fldrId, $paramsList);
+		$reportsCount = 0;
 		if(!$fldrId){
 			foreach ($reportsList as $reportId => $reports) {
 				$reportsCount += count($reports);
@@ -102,7 +137,6 @@ class Reports_Folder_Model extends Vtiger_Base_Model {
 			$reportsCount = count((array) $reportsList);
 		}
 		
-		$pageLimit = $pagingModel->getPageLimit();
 		if($reportsCount > $pageLimit){
 			if(!$fldrId){
                 $arrKeys = array_keys($reportsList);

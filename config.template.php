@@ -213,5 +213,8 @@ if(isset($default_timezone) && function_exists('date_default_timezone_set')) {
 //Set the default layout 
 $default_layout = 'vlayout';
 
+// Set where record links in global search results are opened (_self or _blank)
+$global_search_result_link_target = '_blank';
+
 include_once 'config.security.php';
 ?>

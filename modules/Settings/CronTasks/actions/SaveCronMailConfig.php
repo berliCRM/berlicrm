@@ -16,6 +16,7 @@ class Settings_CronTasks_SaveCronMailConfig_Action extends Settings_Vtiger_Index
 		$qualifiedModuleName = $request->getModule(false);
 		$senderEmail = preg_replace('/\s+/', '', trim((string)$request->get('sender_email')));
 		$senderName = trim((string)$request->get('sender_name'));
+		$notificationEmail = $request->has('notification_email') ? $request->get('notification_email') : null;
 
 		if ($senderEmail !== '' && !filter_var($senderEmail, FILTER_VALIDATE_EMAIL)) {
 			throw new AppException(vtranslate('LBL_INVALID_EMAILID', $qualifiedModuleName));
@@ -26,7 +27,7 @@ class Settings_CronTasks_SaveCronMailConfig_Action extends Settings_Vtiger_Index
 		}
 
 		$model = Settings_CronTasks_Config_Model::getInstance();
-		$model->save($senderEmail, $senderName);
+		$model->save($senderEmail, $senderName, $notificationEmail);
 
 		$redirectUrl = 'index.php?module=CronTasks&parent=Settings&view=List&cronMailSaved=1';
 		$block = trim((string)$request->get('block'));

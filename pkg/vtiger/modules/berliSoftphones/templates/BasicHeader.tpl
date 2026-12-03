@@ -9,15 +9,5 @@
   *
  ********************************************************************************/
 -->*}
-{strip}
-{foreach key=index item=cssModel from=$STYLES}
-	<link rel="{$cssModel->getRel()}" href="{$cssModel->getHref()}" type="{$cssModel->getType()}" media="{$cssModel->getMedia()}" />
-{/foreach}
-{foreach key=index item=jsModel from=$SCRIPTS}
-	<script type="{$jsModel->getType()}" src="{$jsModel->getSrc()}"></script>
-{/foreach}
-
-{include file='Header.tpl'|@vtemplate_path}
-{include file='MenuBar.tpl'|@vtemplate_path}
-
-{/strip}
+{* Use the shared header, including the company logo, global search and quick actions. *}
+{include file='modules/Vtiger/BasicHeader.tpl'}

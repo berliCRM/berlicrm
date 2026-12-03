@@ -142,7 +142,8 @@ class Emails_Module_Model extends Vtiger_Module_Model{
 	 */
 	public function getOrderBySql($orderBy){
 		 if($orderBy == 'date_start'){
-			 return "CONCAT($orderBy, ' ', time_start)";
+			 $orderByField = $this->getFieldByColumn($orderBy);
+			 return "CONCAT({$orderByField->get('table')}.$orderBy, ' ', {$orderByField->get('table')}.time_start)";
 		 }
 		 return parent::getOrderBySql($orderBy);
 	}

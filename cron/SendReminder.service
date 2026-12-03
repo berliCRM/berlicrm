@@ -59,14 +59,15 @@ $app_strings = $languageStrings;
 
 //modified query for recurring events -Jag
 $query="select vtiger_crmentity.crmid, vtiger_crmentity.smownerid, vtiger_seactivityrel.crmid as setype,vtiger_activity.*,vtiger_activity_reminder.reminder_time,vtiger_activity_reminder.reminder_sent,vtiger_activity_reminder.recurringid,vtiger_recurringevents.recurringdate from vtiger_activity inner join vtiger_crmentity on vtiger_crmentity.crmid=vtiger_activity.activityid inner join vtiger_activity_reminder on vtiger_activity.activityid=vtiger_activity_reminder.activity_id left outer join vtiger_recurringevents on vtiger_activity.activityid=vtiger_recurringevents.activityid left outer join vtiger_seactivityrel on vtiger_seactivityrel.activityid = vtiger_activity.activityid where DATE_FORMAT(vtiger_activity.date_start,'%Y-%m-%d, %H:%i:%s') >= '".date('Y-m-d')."' and vtiger_crmentity.crmid != 0 and vtiger_activity.eventstatus = 'Planned' and vtiger_activity_reminder.reminder_sent = 0 group by vtiger_activity.activityid,vtiger_recurringevents.recurringid";
-$result = $adb->pquery($query, array());
+$reminderRows = $adb->pquery($query, array());
+$reminderErrors = array();
 
-if($adb->num_rows($result) >= 1) {
+if($adb->num_rows($reminderRows) >= 1) {
 	//To fetch reminder frequency from cron tasks
 	$reminderFrequencyQuery = 'SELECT frequency FROM vtiger_cron_task WHERE name = "SendReminder" AND handler_file = "cron/SendReminder.service"';
 	$reminderResult = $adb->pquery($reminderFrequencyQuery, array());
 	$reminderFrequency = $adb->query_result($reminderResult,0,'frequency');
-	while($result_set = $adb->fetch_array($result)) {
+	while($result_set = $adb->fetch_array($reminderRows)) {
 		$smownerid = $result_set['smownerid'];
 		$date_start = $result_set['date_start'];
 		$time_start = $result_set['time_start'];
@@ -80,7 +81,7 @@ if($adb->num_rows($result) >= 1) {
 		$activitymode = ($result_set['activitytype'] == "Task")?"Task":"Events";
 		$parent_type = $result_set['setype'];
 		$activity_sub = $result_set['subject'];
-		$to_addr=array();
+		$to_addr = array();
 
 		if($parent_type!='') {
 			$parent_content = getParentInfo($parent_type)."\n";
@@ -114,12 +115,17 @@ if($adb->num_rows($result) >= 1) {
 			{
 				while($user_result_row = $adb->fetch_array($user_result))
 				{
-					if($user_result_row['email1']!='' || $user_result_row['email1'] !=NULL)
-					{
-						$to_addr[] = $user_result_row['email1'];
+					$email = trim((string)$user_result_row['email1']);
+					if ($email !== '') {
+						$to_addr[] = $email;
 					}
 					$invitedUsersList[] = $user_result_row['smid'];
 				}
+			}
+
+			if (!$to_addr) {
+				$reminderErrors[] = sprintf('Activity %d: no reminder recipients', $activity_id);
+				continue;
 			}
 
 			$ownerId = $result_set['smownerid'];
@@ -303,7 +309,25 @@ if($adb->num_rows($result) >= 1) {
 				$alt_body .= "\n\n";
 				$alt_body .= $hint."\n".$reminds;
 				//mail compose ends			
-				send_mail('', $to_addr, '', $from, utf8_encode(html_entity_decode($subject)), utf8_encode($contents));
+				$mailSubject = utf8_encode(html_entity_decode($subject));
+				$mailBody = utf8_encode($contents);
+				$allRecipientsSent = true;
+				foreach ($to_addr as $recipient) {
+					try {
+						$mailStatus = send_mail('', $recipient, '', $from, $mailSubject, $mailBody);
+					} catch (Throwable $mailError) {
+						$mailStatus = get_class($mailError).': '.$mailError->getMessage();
+					}
+					if ($mailStatus !== true && $mailStatus !== 1) {
+						$allRecipientsSent = false;
+						$errorMessage = is_string($mailStatus) && $mailStatus !== '' ? $mailStatus : 'Mail send failed';
+						$reminderErrors[] = sprintf('Activity %d: %s', $activity_id, $errorMessage);
+					}
+				}
+				if (!$allRecipientsSent) {
+					continue;
+				}
+
 				$upd_query = "UPDATE vtiger_activity_reminder SET reminder_sent=1 where activity_id=?";
 				$upd_params = array($activity_id);
 
@@ -314,6 +338,10 @@ if($adb->num_rows($result) >= 1) {
 				$adb->pquery($upd_query, $upd_params);
 		}
 	}
+}
+
+if ($reminderErrors) {
+	throw new RuntimeException(implode(' | ', $reminderErrors));
 }
 
 /**

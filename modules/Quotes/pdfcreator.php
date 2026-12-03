@@ -1,4 +1,5 @@
 <?php
+
 /*********************************************************************************
 ** The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -16,7 +17,7 @@ function createpdffile($idnumber, $purpose = '', $path = '', $current_id = '')
     require_once('modules/Pdfsettings/helpers/PDFutils.php');
     require_once('include/fields/CurrencyField.php');
     global $FOOTER_PAGE, $default_font, $font_size_footer, $NUM_FACTURE_NAME, $pdf_strings, $quote_no, $footer_margin;
-    global $org_name, $org_address, $org_city, $org_code, $org_country, $org_vatid, $org_state, $org_taxid, $org_phone, $org_fax, $org_website;
+    global $org_management, $org_name, $org_address, $org_city, $org_code, $org_country, $org_vatid, $org_state, $org_taxid, $org_phone, $org_fax, $org_website;
     global $ORG_POSITION,$VAR_PAGE, $VAR_OF;
     //bank information - content
     global $bank_name , $bank_street , $bank_city ,$bank_zip ,$bank_country, $bank_account, $bank_routing, $bank_iban, $bank_swift;
@@ -51,13 +52,13 @@ function createpdffile($idnumber, $purpose = '', $path = '', $current_id = '')
 
     //get account name
     $sql = "select accountname from  vtiger_account where accountid= ?";
-    $acc_result = $adb->pquery($sql, array($focus->column_fields['account_id']));
+    $acc_result = $adb->pquery($sql, [$focus->column_fields['account_id']]);
     $account_name = decode_html($adb->query_result($acc_result, 0, 'accountname'));
 
     $quote_no = $focus->column_fields['quote_no'];
     //set currency format
     $sql = "select currency_symbol, currency_code from vtiger_currency_info where id= ?";
-    $curr_result = $adb->pquery($sql, array($focus->column_fields['currency_id']));
+    $curr_result = $adb->pquery($sql, [$focus->column_fields['currency_id']]);
     $currency_symbol = $adb->query_result($curr_result, 0, 'currency_symbol');
     $currency_code = $adb->query_result($curr_result, 0, 'currency_code');
 
@@ -91,7 +92,7 @@ function createpdffile($idnumber, $purpose = '', $path = '', $current_id = '')
     }
 
     //get the quote date set
-    $date_to_display_array = array(str_replace("-", ".", getValidDisplayDate(date("Y-m-d"))));
+    $date_to_display_array = [str_replace("-", ".", getValidDisplayDate(date("Y-m-d")))];
     $date_created = getValidDisplayDate($focus->column_fields["createdtime"]);
     $date_array = explode(" ", $date_created);
     $date_to_display_array[1] = str_replace("-", ".", $date_array[0]);
@@ -164,7 +165,7 @@ function createpdffile($idnumber, $purpose = '', $path = '', $current_id = '')
     $contact_department = $contact_firstname = $contact_lastname =	$contact_salutation = '';
     if (trim($focus->column_fields["contact_id"]) != '') {
         $sql = "select * from vtiger_contactdetails where contactid= ?";
-        $result = $adb->pquery($sql, array($focus->column_fields["contact_id"]));
+        $result = $adb->pquery($sql, [$focus->column_fields["contact_id"]]);
         $contact_department = decode_html(trim($adb->query_result($result, 0, "department")));
         $contact_firstname = decode_html(trim($adb->query_result($result, 0, "firstname")));
         $contact_lastname = decode_html(trim($adb->query_result($result, 0, "lastname")));
@@ -173,7 +174,7 @@ function createpdffile($idnumber, $purpose = '', $path = '', $current_id = '')
     //get account department
     if ($contact_department == '' and trim($account_id) != '') {
         $sql = "select * from vtiger_account where accountid= ?";
-        $result = $adb->pquery($sql, array($account_id));
+        $result = $adb->pquery($sql, [$account_id]);
         $contact_department = decode_html(trim($adb->query_result($result, 0, "tickersymbol")));
     }
 
@@ -283,7 +284,7 @@ function createpdffile($idnumber, $purpose = '', $path = '', $current_id = '')
             $subProductArray[$i] = '';
         }
         //create a subProduct string to be added to the main product
-        $subProdString = array();
+        $subProdString = [];
         if (is_array($subProductArray[$i]) && count($subProductArray[$i]) > 0) {
             for ($subprod_count = 0;$subprod_count < count($subProductArray[$i]);$subprod_count++) {
                 if ($subProductArray[$i][$subprod_count] != '') {
@@ -371,7 +372,6 @@ function createpdffile($idnumber, $purpose = '', $path = '', $current_id = '')
         $product_line[$j][$pdf_strings['UnitPrice']] = $list_price[$i];
         $product_line[$j][$pdf_strings['Discount']] = $discount_totalformated[$i];
         $product_line[$j][$pdf_strings['LineTotal']] = $prod_total[$i];
-
     }
 
     //Population of current date
@@ -390,13 +390,13 @@ function createpdffile($idnumber, $purpose = '', $path = '', $current_id = '')
     // create new PDF document
     //$pdf = new PDF( 'P', 'mm', 'A4' );
     $pdf = new MYPDF(PDF_PAGE_ORIENTATION, PDF_UNIT, PDF_PAGE_FORMAT, true);
-    InventoryPdfGenerator::initializeDocument($pdf, array(
+    InventoryPdfGenerator::initializeDocument($pdf, [
         'font' => $default_font, 'font_size' => $font_size_body,
         'title' => $pdf_strings['FACTURE'] . ': ' . $account_name,
         'author' => $owner_firstname . ' ' . $owner_lastname . ', ' . $org_name,
         'subject' => $account_name, 'keywords' => $product_name,
         'language' => $pdf_config_details['pdflang'],
-    ));
+    ]);
     //initialize document
     //in reference to body.php -> if a new page must be added if the space available for summary is too small
     $new_page_started = false;
@@ -409,7 +409,7 @@ function createpdffile($idnumber, $purpose = '', $path = '', $current_id = '')
     //formating company name for file name
     $export_org = utf8_decode($account_name);
     $export_org = decode_html(strtolower($export_org));
-    $export_org = str_replace(array(" ","ö","ä","ü","ß","Ö","Ä","Ü","/","\\"), array("_","oe","ae","ue","ss","Oe","Ae","Ue","_","_"), $export_org);
+    $export_org = str_replace([" ","ö","ä","ü","ß","Ö","Ä","Ü","/","\\"], ["_","oe","ae","ue","ss","Oe","Ae","Ue","_","_"], $export_org);
     //remove not printable ascii char
     $export_org = preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $export_org);
 

@@ -32,6 +32,22 @@ $languageStrings = Array(
 	'LBL_SAVE_LETTERHEAD' => 'Briefbogen speichern',
 	'LBL_SELECT_DOCUMENT' => 'Dokument auswählen',
 	'LBL_PREVIEW' => 'Vorschau',
+	'LBL_PDF_TAB_GENERAL' => 'Allgemein',
+	'LBL_PDF_TAB_GROUP' => 'Gruppen-MwSt.',
+	'LBL_PDF_TAB_INDIVIDUAL' => 'Individuelle MwSt.',
+	'LBL_PDF_APPEARANCE' => 'Format und Schrift',
+	'LBL_PDF_CONTENT' => 'Inhalt und Darstellung',
+	'LBL_LETTERHEAD_HELP_SHORT_FILES' => 'Einseitige PDF-Dokumente als globale Briefbögen verwenden.',
+	'LBL_LETTERHEAD_HELP_SHORT_PAGES' => 'Erste Vorlage: nur Seite 1. Zweite Vorlage: alle Seiten ab Seite 2.',
+	'LBL_LETTERHEAD_HELP_SHORT_EMPTY' => 'Ohne zweite Vorlage erscheint ab Seite 2 kein Briefbogen; die erste wird nicht wiederholt.',
+	'LBL_LETTERHEAD_MORE_HELP' => 'Weitere Hinweise',
+	'LBL_LETTERHEAD_HELP_REUSE' => 'Soll derselbe Briefbogen auf allen Seiten erscheinen, wählen Sie in beiden Feldern dasselbe Dokument aus. Ohne Vorlage für die erste Seite bleibt diese ohne globalen Briefbogen. Beleginhalt, Logo, Fußzeile und Seitennummern richten sich weiterhin nach den jeweiligen PDF-Einstellungen.',
+	'LBL_LETTERHEAD_HELP_PREVIEW' => 'Die gemeinsame Vorschau zeigt zwei Seiten mit der aktuellen Auswahl, auch vor dem Speichern. Fehlende Briefbögen werden auf der betreffenden Vorschauseite gekennzeichnet. Die Vorschau enthält keine Rechnungsdaten und speichert keine Einstellungen. Die Dokumente müssen zum Papierformat der späteren PDF-Ausgabe passen.',
+	'LBL_LETTERHEAD_PREVIEW_TITLE' => 'Gemeinsame Briefbogen-Vorschau',
+	'LBL_LETTERHEAD_PREVIEW_FIRST_EMPTY' => 'Erste Seite: kein Briefbogen ausgewählt.',
+	'LBL_LETTERHEAD_PREVIEW_CONTINUATION_EMPTY' => 'Ab Seite 2: kein Briefbogen ausgewählt. Der Briefbogen der ersten Seite wird nicht wiederholt.',
+	'LBL_LETTERHEAD_PREVIEW_SELECT' => 'Bitte wählen Sie mindestens einen Briefbogen aus.',
+	'LBL_LETTERHEAD_PREVIEW_INVALID_ID' => 'Die Auswahl des Briefbogen-Dokuments ist ungültig.',
 
 );
 $jsLanguageStrings = array(
@@ -48,6 +64,9 @@ $jsLanguageStrings = array(
 	'TAB_INDIVIDUAL' => 'Individuelle Mwst.',
   	'LBL_SUCCESS' => 'Ihre PDF Einstellungen wurden gespeichert.',
 	'LBL_LETTERHEAD_SUCCESS' => 'Die globalen Briefbögen wurden gespeichert.',
+	'LBL_LETTERHEAD_PREVIEW_LOADING' => 'Die gemeinsame Briefbogen-Vorschau wird erstellt …',
+	'LBL_LETTERHEAD_PREVIEW_FAILED' => 'Die Briefbogen-Vorschau konnte nicht erstellt werden.',
+	'LBL_LETTERHEAD_PREVIEW_POPUP_BLOCKED' => 'Bitte erlauben Sie das Öffnen eines neuen Tabs für die Briefbogen-Vorschau.',
   
 );
 

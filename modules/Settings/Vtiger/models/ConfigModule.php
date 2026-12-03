@@ -86,6 +86,10 @@ class Settings_Vtiger_ConfigModule_Model extends Settings_Vtiger_Module_Model {
 					$data[$fieldName] = Vtiger_CompanyDetails_Model::getLogoLinkTarget();
 					continue;
 				}
+				if ($fieldName === 'global_search_result_link_target') {
+					$data[$fieldName] = ($GLOBALS[$fieldName] ?? '_blank') === '_self' ? '_self' : '_blank';
+					continue;
+				}
 				foreach ($configContents as $configContent) {
 					if (strpos($configContent, $fieldName)) {
 						$fieldValue = explode(' = ', $configContent);
@@ -112,6 +116,9 @@ class Settings_Vtiger_ConfigModule_Model extends Settings_Vtiger_Module_Model {
 	public function getPicklistValues($fieldName) {
 		if ($fieldName === 'custom_logo_link_target') {
 			return array('_self' => 'LBL_CUSTOM_LOGO_SAME_TAB', '_blank' => 'LBL_CUSTOM_LOGO_NEW_TAB');
+		}
+		if ($fieldName === 'global_search_result_link_target') {
+			return array('_self' => 'LBL_GLOBAL_SEARCH_RESULT_SAME_TAB', '_blank' => 'LBL_GLOBAL_SEARCH_RESULT_NEW_TAB');
 		}
 		if ($fieldName === 'default_module') {
 			$db = PearDatabase::getInstance();
@@ -160,6 +167,7 @@ class Settings_Vtiger_ConfigModule_Model extends Settings_Vtiger_Module_Model {
 			'mail_envelope_from' => array('label' => 'LBL_MAIL_ENVELOPE_FROM', 'fieldType' => 'input'),
 			'custom_logo_link' => array('label' => 'LBL_CUSTOM_LOGO_LINK', 'fieldType' => 'input'),
 			'custom_logo_link_target' => array('label' => 'LBL_CUSTOM_LOGO_LINK_TARGET', 'fieldType' => 'picklist'),
+			'global_search_result_link_target' => array('label' => 'LBL_GLOBAL_SEARCH_RESULT_LINK_TARGET', 'fieldType' => 'picklist'),
 //			'CALENDAR_DISPLAY'				=> array('label' => 'LBL_MINI_CALENDAR_DISPLAY',			'fieldType' => 'checkbox'),
 //			'WORLD_CLOCK_DISPLAY'			=> array('label' => 'LBL_WORLD_CLOCK_DISPLAY',				'fieldType' => 'checkbox'),
 //			'CALCULATOR_DISPLAY'			=> array('label' => 'LBL_CALCULATOR_DISPLAY',				'fieldType' => 'checkbox'),
@@ -184,7 +192,9 @@ class Settings_Vtiger_ConfigModule_Model extends Settings_Vtiger_Module_Model {
 		$validationInfo = $this->validateFieldValues($updatedFields);
 		if ($validationInfo === true) {
 			foreach ($updatedFields as $fieldName => $fieldValue) {
-				if ($fieldName === 'custom_logo_link' || $fieldName === 'custom_logo_link_target' || $fieldName === 'mail_envelope_from' || $fieldName === 'instancename') {
+				if ($fieldName === 'custom_logo_link' || $fieldName === 'custom_logo_link_target'
+					|| $fieldName === 'global_search_result_link_target' || $fieldName === 'mail_envelope_from'
+					|| $fieldName === 'instancename') {
 					$replacement = '$' . $fieldName . ' = ' . var_export(trim($fieldValue), true) . ';';
 					// Match the entire PHP string, including escaped quotes and semicolons in URLs.
 					$pattern = <<<'REGEX'
@@ -240,6 +250,10 @@ REGEX;
 			&& !in_array($updatedFields['custom_logo_link_target'], array('_self', '_blank'), true)) {
 			return 'LBL_INVALID_CUSTOM_LOGO_LINK_TARGET';
 		}
+		if (array_key_exists('global_search_result_link_target', $updatedFields)
+			&& !in_array($updatedFields['global_search_result_link_target'], array('_self', '_blank'), true)) {
+			return 'LBL_INVALID_GLOBAL_SEARCH_RESULT_LINK_TARGET';
+		}
 		if (array_key_exists('custom_logo_link', $updatedFields)
 			&& !Vtiger_CompanyDetails_Model::isValidLogoLink($updatedFields['custom_logo_link'])) {
 			return 'LBL_INVALID_CUSTOM_LOGO_LINK';
@@ -286,6 +300,11 @@ REGEX;
 	public function getEditViewUrlTicketMail() {
 		$menuItem = $this->getMenuItem();
 		return '?module=Vtiger&parent=Settings&view=ConfigEditorEditTicketEmailAddress&block='.$menuItem->get('blockid').'&fieldid='.$menuItem->get('fieldid');
+	}
+
+	public function getEditViewUrlLoginProtection() {
+		$menuItem = $this->getMenuItem();
+		return '?module=Vtiger&parent=Settings&view=ConfigEditorEditLoginProtection&block='.$menuItem->get('blockid').'&fieldid='.$menuItem->get('fieldid');
 	}
 
 }

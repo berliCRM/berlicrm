@@ -8,7 +8,43 @@
  * All Rights Reserved.
  * Reviewed by crm-now GmbH
  *************************************************************************************/
+/**
+ * German CRM settings labels, including the administrator mail history entry.
+ *
+ * @var array<string,string> $languageStrings
+ */
 $languageStrings = array(
+    'LBL_MAILCHIMP_DESCRIPTION' => 'Hinterlege den Mailchimp-API-Schlüssel, um das Modul zu verbinden',
+    'LBL_CLEVERREACH_DESCRIPTION' => 'CleverReach-Zugangsdaten verwalten und festlegen',
+    'LBL_GOOGLE_DESCRIPTION' => 'Einstellungen zur Kommunikation mit Google',
+    'LBL_GRDPR_SETUP_DESCRIPTION' => 'DSGVO-Einstellungen zu Einwilligung, Aufbewahrung und Löschung verwalten',
+    'LBL_LISTVIEWCOLORS_SETUP_DESCRIPTION' => 'Farben für Einträge in der Listenansicht über Stammdaten festlegen',
+    'LBL_SEARCH_SETUP_DESCRIPTION' => 'Felder für Globale Suche und Suchergebnis festlegen',
+    'LBL_EMAILCONFIGURATOR_DESCRIPTION' => 'Zusätzliche Absenderadressen für den E-Mail-Versand verwalten',
+    'LBL_BACKUP_DESCRIPTION' => 'CRM-Datenbank und Dateien sichern sowie Backup-Aufträge verwalten',
+    'LBL_INACTIVE_USER_DATA' => 'Daten inaktiver Nutzer',
+    'LBL_INACTIVE_USER_DESCRIPTION' => 'Datensätze inaktiver Nutzer auf aktive Nutzer übertragen',
+    'LBL_IU_HELP' => 'Hier finden Sie nicht gelöschte Datensätze, die inaktiven Nutzern zugeordnet sind. Wählen Sie Datensätze und einen aktiven Zielnutzer aus. Die Zuweisung erfolgt über die normale CRM-Speicherfunktion und kann zugehörige Workflows auslösen. Dokumente und Anhänge sind wie in der bisherigen Funktion ausgenommen.',
+    'LBL_IU_OWNER' => 'Bisheriger Besitzer (inaktiv)',
+    'LBL_IU_TARGET' => 'Neuer Besitzer (aktiv)',
+    'LBL_IU_FILTER' => 'Filtern',
+    'LBL_IU_TRANSFER' => 'Ausgewählte Datensätze zuweisen',
+    'LBL_IU_PAGE_SELECTION' => 'Die Auswahl gilt für die angezeigte Seite mit maximal 100 Datensätzen. Ein Klick auf einen Besitzernamen markiert dessen Datensätze innerhalb derselben Modultabelle.',
+    'LBL_IU_RESULTS' => 'Datensätze',
+    'LBL_IU_PAGE' => 'Seite',
+    'LBL_IU_PREVIOUS' => 'Vorherige',
+    'LBL_IU_NEXT' => 'Nächste',
+    'LBL_IU_RECORD' => 'CRM-Datensatz',
+    'LBL_IU_MODIFIED' => 'Zuletzt geändert',
+    'LBL_IU_SELECT_MODULE' => 'Angezeigte Datensätze dieses Moduls auswählen',
+    'LBL_IU_SELECT_OWNER' => 'Angezeigte Datensätze dieses Besitzers im Modul auswählen',
+    'LBL_IU_EMPTY' => 'Keine passenden Datensätze inaktiver Nutzer gefunden.',
+    'LBL_IU_INVALID_SELECTION' => 'Bitte 1 bis 100 gültige Datensätze auswählen.',
+    'LBL_IU_INVALID_TARGET' => 'Bitte einen aktiven CRM-Nutzer als neuen Besitzer auswählen.',
+    'LBL_IU_SELECTION_CHANGED' => 'Die Auswahl enthält Datensätze, die nicht mehr einem inaktiven Nutzer gehören oder hier nicht übertragen werden können. Bitte die Anzeige aktualisieren und erneut auswählen.',
+    'LBL_IU_TRANSFER_ERROR' => 'Die Zuweisung konnte nicht gestartet werden. Bitte die Anzeige aktualisieren und erneut versuchen.',
+    'LBL_MAIL_TRACKER' => 'E-Mail-Versandprotokoll',
+    'LBL_MAIL_TRACKER_DESCRIPTION' => 'Versandergebnisse und Fehler aus dem Mailtracker anzeigen',
     'LBL_BACKUP' => 'Backup',
     'LBL_BACKUP_DISABLED' => 'Die Backup-Funktion ist in der Konfiguration deaktiviert.',
     'LBL_BACKUP_NOTICE' => 'Die Sicherung startet über den CRM-Zeitplaner (Backup in den geplanten Aufgaben). Sie können weiterarbeiten. Die Datenbank wird als InnoDB-Snapshot gesichert; Dateien werden im laufenden Betrieb kopiert und bilden keinen gemeinsamen Zeitpunkt mit der Datenbank ab. Währenddessen keine Updates oder Schemaänderungen durchführen. Das Archiv enthält auch Passwörter und personenbezogene Daten: sicher aufbewahren. Maximal drei Aufträge bleiben bis zum manuellen Löschen gespeichert. Die Benachrichtigung geht an den anfordernden Administrator.',
@@ -140,6 +176,10 @@ $languageStrings = array(
 	'LBL_INVALID_CUSTOM_LOGO_LINK_TARGET' => 'Bitte „Gleicher Tab“ oder „Neuer Tab“ auswählen.',
 	'LBL_CUSTOM_LOGO_LINK_HELP' => 'Optional: HTTP-/HTTPS-Adresse. Leer lassen, um das bisherige Verhalten beizubehalten.',
 	'LBL_INVALID_CUSTOM_LOGO_LINK' => 'Bitte eine gültige HTTP-/HTTPS-Adresse eingeben oder das Feld leer lassen.',
+	'LBL_GLOBAL_SEARCH_RESULT_LINK_TARGET' => 'Treffer der globalen Suche öffnen in',
+	'LBL_GLOBAL_SEARCH_RESULT_SAME_TAB' => 'Gleicher Tab',
+	'LBL_GLOBAL_SEARCH_RESULT_NEW_TAB' => 'Neuer Tab',
+	'LBL_INVALID_GLOBAL_SEARCH_RESULT_LINK_TARGET' => 'Bitte „Gleicher Tab“ oder „Neuer Tab“ auswählen.',
 	'LBL_INV_TANDC_DESCRIPTION' => 'Geben Sie die Geschäftsbedingungen zu Angeboten, Verkaufsbestellungen und Rechnungen an',
 	'LBL_LAST_SCAN_AT' => 'zuletzt gescanned um ',
 	'LBL_LAST_SCAN_TIMED_OUT' => 'Letzter Scan hatte ein Time Out',
@@ -168,6 +208,8 @@ $languageStrings = array(
 	'LBL_MENU_DESC' => 'Menüreihenfolge anpassen',
 	'LBL_MENU_EDITOR' => 'Menü Editor',
 	'LBL_MENU_EDITOR_MESSAGE' => 'Die wirkliche Anzahl der Menüpositionen im Navigationsbereich hängt von der Bildschirmgröße ab und kann auch weniger als die ausgewählten Menüs sein.',
+	'LBL_INVALID_MENU_SELECTION' => 'Die Menüauswahl ist unvollständig oder ungültig. Bitte laden Sie die Seite neu und wählen Sie mindestens einen gültigen Menüeintrag aus. Es wurden keine Änderungen gespeichert.',
+	'LBL_MENU_SAVE_FAILED' => 'Die Menüauswahl konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
 	'LBL_MINI_CALENDAR_DISPLAY' => 'Mini-Kalender Anzeige',
 	'LBL_MODTRACKER_DESCRIPTION' => 'wähle Module für Tracking',
 	'LBL_MODULE_ENTITY_NUMBER_CUSTOMIZATION' => 'Nummerieren Sie die Datensätze nach Ihren Vorlagen ',
@@ -393,6 +435,12 @@ $languageStrings = array(
 	'LBL_LAST_CHANGED' => 'zuletzt geändert',
 	'LBL_LAST_CHANGED_BY' => 'gändert durch',
     'LBL_CONFIGTICKETMAIL_ATTACHMENT_FOLDER_EDITOR' => 'Dokumentenverzeichnis für Ticket-Kommentar-Anhänge',
+	'LBL_LOGIN_PROTECTION_CONFIG' => 'Login-Schutz – IP-Whitelist',
+	'LBL_LOGIN_PROTECTION_DESCRIPTION' => 'Fehlgeschlagene Anmeldungen aus freigegebenen IP-Adressen werden nicht gezählt und führen nicht zur Deaktivierung eines Benutzers.',
+	'LBL_LOGIN_PROTECTION_IP_WHITELIST' => 'Freigegebene IP-Adressen und Netze',
+	'LBL_LOGIN_PROTECTION_IP_WHITELIST_HELP' => 'Ein Eintrag pro Zeile. Unterstützt werden einzelne IPv4-/IPv6-Adressen und CIDR-Netze. Reverse-Proxies müssen die vertrauenswürdige Client-IP als REMOTE_ADDR bereitstellen.',
+	'LBL_LOGIN_PROTECTION_INVALID_ENTRY' => 'Ungültiger Eintrag in Zeile %1$d: %2$s',
+	'LBL_LOGIN_PROTECTION_EMPTY' => 'Keine IP-Adressen freigegeben',
 
 
 );
@@ -403,6 +451,11 @@ $languageStrings['LBL_OUTLOOK_ADDIN'] = 'Outlook Add-in';
 $languageStrings['LBL_OUTLOOK_ADDIN_DESCRIPTION'] = 'Outlook Add-in einrichten, Manifest und Serverkonfiguration erstellen';
 
 $jsLanguageStrings = array(
+    'JS_IU_SELECTED' => '%s ausgewählt',
+    'JS_IU_CONFIRM' => '%1$s Datensätze dem Nutzer „%2$s“ zuweisen? Eine automatische Rücknahme ist nicht möglich. Zugehörige Workflows können ausgelöst werden.',
+    'JS_IU_SUCCESS' => '%1$s Datensätze wurden zugewiesen. Die Anzeige wird anschließend aktualisiert.',
+    'JS_IU_PARTIAL' => '%1$s Datensätze wurden zugewiesen; bei %2$s Datensätzen ist ein Fehler aufgetreten. Bereits erfolgte Änderungen bleiben bestehen. Die Anzeige wird anschließend aktualisiert.',
+    'JS_IU_ERROR' => 'Die Zuweisung konnte nicht abgeschlossen werden. Bitte die Anzeige aktualisieren und den aktuellen Besitzer der ausgewählten Datensätze prüfen.',
 	'JS_ANNOUNCEMENT_SAVED' => 'Bekanntgabe gespeichert',
 	'JS_CONFIGURATION_DETAILS_SAVED' => 'Konfigurationsdetails gespeichert',
 	'JS_CONFIRM_DEFAULT_SETTINGS' => 'Sind Sie sicher, dass Sie die Servereinstellungen auf die Standardeinstellungen zurücksetzen wollen?',

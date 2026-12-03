@@ -26,6 +26,28 @@ class Vtiger_Utils {
 	}
 
 	/**
+	 * Validate a whole-number value and normalize it to an integer within inclusive bounds.
+	 * Keeps isNumber() compatibility, including whole-valued floats. Invalid input is not truncated.
+	 *
+	 * @param mixed $value Integer, decimal integer string, or whole-valued float.
+	 * @param int $min Minimum accepted value (inclusive).
+	 * @param int $max Maximum accepted value (inclusive).
+	 * @return int|false Normalized integer, or false for invalid/out-of-range input. Zero is valid.
+	 * @throws InvalidArgumentException If the validation bounds are not integers or are reversed.
+	 */
+	static function validateInteger($value, $min = PHP_INT_MIN, $max = PHP_INT_MAX) {
+		if (!is_int($min) || !is_int($max) || $min > $max) {
+			throw new InvalidArgumentException('Invalid integer validation range.');
+		}
+		if (!self::isNumber($value)) {
+			return false;
+		}
+		return filter_var($value, FILTER_VALIDATE_INT, array('options' => array(
+			'min_range' => $min, 'max_range' => $max,
+		)));
+	}
+
+	/**
 	 * Implode the prefix and suffix as string for given number of times
 	 * @param String prefix to use
 	 * @param Integer Number of times 
