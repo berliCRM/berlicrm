@@ -39,9 +39,3 @@ logs/installLog.txt
 /build/README-pdfsettings-ui-update.txt
 /build/tests/pdfsettings-layout.php
 /build/tests/pdfsettings-layout-browser.js
-
-# WFPotsdam: retain build tools and older releases locally; commit only the current package.
-/build/wfpotsdam/
-/build/new module/WFProperties-*.zip
-/build/new module/WFProperties-*.zip.sha256
-!/build/new module/WFProperties-1.0.12.zip

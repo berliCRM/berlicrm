@@ -1,10 +1,4 @@
 <?php
-/**
- * Provides the List component of the WFPotsdam CRM extension.
- *
- * @package WFPotsdam
- */
-
 /*+**********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.1
  * ("License"); You may not use this file except in compliance with the License.
@@ -14,56 +8,17 @@
  * All Rights Reserved.
  ************************************************************************************/
 
-/**
- * Implements the CRM berlimap list view component using the shared WFPotsdam services.
- *
- * @package WFPotsdam
- */
 class berlimap_List_View extends Vtiger_Index_View {
-	/**
-	 * Stores list view entries for this component.
-	 *
-	 * @var mixed
-	 */
 	protected $listViewEntries = false;
-	/**
-	 * Stores list view count for this component.
-	 *
-	 * @var mixed
-	 */
 	protected $listViewCount = false;
-	/**
-	 * Stores list view links for this component.
-	 *
-	 * @var mixed
-	 */
 	protected $listViewLinks = false;
-	/**
-	 * Stores list view headers for this component.
-	 *
-	 * @var mixed
-	 */
 	protected $listViewHeaders = false;
-	/**
-	 * Stores google check for this component.
-	 *
-	 * @var mixed
-	 */
 	protected $googleCheck = true;
 
-	/**
-	 * Initializes the component and its CRM metadata.
-	 */
 	public function __construct() {
 		parent::__construct();
 	}
 
-	/**
-	 * Executes the authorized CRM operation and produces its response.
-	 *
-	 * @param Vtiger_Request $request Current authenticated CRM request.
-	 * @return void No return value.
-	 */
 	public function process(Vtiger_Request $request) {
 		$viewer = $this->getViewer($request);
 		$moduleName = $request->getModule();
@@ -82,27 +37,12 @@ class berlimap_List_View extends Vtiger_Index_View {
 		}
 	}
 
-	/**
-	 * Handles handle active google module for the WFPotsdam extension.
-	 *
-	 * @param Vtiger_Request $request Current authenticated CRM request.
-	 * @param Vtiger_Viewer $viewer Viewer used by this operation.
-	 * @param string $googleGeoApiKey Google geo api key used by this operation.
-	 * @return mixed Result of the operation.
-	 */
 	private function handleActiveGoogleModule(Vtiger_Request $request, Vtiger_Viewer $viewer, string $googleGeoApiKey) {
 		$moduleName = $request->getModule();
 		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
 		$this->viewName = $request->get('viewname');
 
 		$modules = ['Accounts', 'Contacts', 'Leads'];
-		// WFPOTSDAM_MODULES
-		foreach (['WFProperties', 'WFEstates'] as $wfModule) {
-			$wfModel = Vtiger_Module_Model::getInstance($wfModule);
-			if ($wfModel && $wfModel->isActive() && Users_Privileges_Model::getCurrentUserPrivilegesModel()->hasModulePermission($wfModel->getId())) {
-				$modules[] = $wfModule;
-			}
-		}
 		$customViews = [];
 		foreach ($modules as $module) {
 			$customViews[$module] = CustomView_Record_Model::getAll($module);
@@ -110,25 +50,12 @@ class berlimap_List_View extends Vtiger_Index_View {
 
 		$viewer->assign('GEOAPIKEY', trim($googleGeoApiKey));
 		$viewer->assign('CUSTOMVIEWSBYMODULE', $customViews);
-		// WFPOTSDAM_VIEW_SELECTION
-		$wfTarget = $request->get('targetModule');
-		if (in_array($wfTarget, ['WFProperties', 'WFEstates'], true) && !empty($customViews[$wfTarget])) {
-			$wfViews = array_values($customViews[$wfTarget]);
-			$viewer->assign('VIEWID', $wfViews[0]->getId());
-		}
 		$viewer->assign('VIEW', $request->get('view'));
 		$viewer->assign('MODULE_MODEL', $moduleModel);
 		$viewer->assign('CURRENT_USER_MODEL', Users_Record_Model::getCurrentUserModel());
 		$viewer->view('index.tpl', $moduleName);
 	}
 
-	/**
-	 * Handles handle inactive google module for the WFPotsdam extension.
-	 *
-	 * @param Vtiger_Viewer $viewer Viewer used by this operation.
-	 * @param string $moduleName Module name used by this operation.
-	 * @return mixed Result of the operation.
-	 */
 	private function handleInactiveGoogleModule(Vtiger_Viewer $viewer, string $moduleName) {
 		if (!$this->googleCheck) {
 			$viewer->assign('GOOGLEKEY_ERROR', true);
@@ -158,12 +85,6 @@ class berlimap_List_View extends Vtiger_Index_View {
 		return $headerScriptInstances;
 	}
 
-	/**
-	 * Handles get header css for the WFPotsdam extension.
-	 *
-	 * @param Vtiger_Request $request Current authenticated CRM request.
-	 * @return array Result values keyed by their identifiers.
-	 */
 	public function getHeaderCss(Vtiger_Request $request): array {
 		$headerCssInstances = parent::getHeaderCss($request);
 		$moduleName = $request->getModule();

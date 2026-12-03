@@ -1,10 +1,4 @@
 <?php
-/**
- * Provides the ListAjax component of the WFPotsdam CRM extension.
- *
- * @package WFPotsdam
- */
-
 /*+***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -15,28 +9,14 @@
  *************************************************************************************/
 require_once 'modules/berlimap/lib/GeoCoder.inc.php';
 
-/**
- * Implements the CRM berlimap list ajax action component using the shared WFPotsdam services.
- *
- * @package WFPotsdam
- */
 class berlimap_ListAjax_Action extends Vtiger_BasicAjax_Action {
 
-    /**
-     * Initializes the component and its CRM metadata.
-     */
     public function __construct() {
         parent::__construct();
         $this->exposeMethod('getGeoData');
         $this->exposeMethod('getGeoDistance');
     }
 
-    /**
-     * Executes the authorized CRM operation and produces its response.
-     *
-     * @param Vtiger_Request $request Current authenticated CRM request.
-     * @return void No return value.
-     */
     public function process(Vtiger_Request $request): void {
         $mode = $request->get('mode');
         if (!empty($mode)) {
@@ -50,14 +30,6 @@ class berlimap_ListAjax_Action extends Vtiger_BasicAjax_Action {
      * @return void
      */
     public function getGeoData(Vtiger_Request $request): void {
-        // WFPOTSDAM_GEODATA
-        if (in_array($request->get('targetModule'), ['WFProperties', 'WFEstates'], true)) {
-            require_once 'modules/berlimap/actions/WFGeoData.php';
-            $wfAction = new berlimap_WFGeoData_Action();
-            $wfAction->validateRequest($request);
-            $wfAction->process($request);
-            return;
-        }
         global $current_user;
         $db = PearDatabase::getInstance();
         

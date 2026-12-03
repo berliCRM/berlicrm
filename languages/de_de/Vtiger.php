@@ -1,10 +1,4 @@
 <?php
-/**
- * Enthält die deutschen Modul- und Feldübersetzungen für berliCRM.
- *
- * @package WFPotsdam
- */
-
 /* +***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -1153,18 +1147,3 @@ $jsLanguageStrings = array(
 
 );
 ?>
-<?php
-// WFPOTSDAM_LABELS_V2
-$languageStrings += array (
-  'LBL_WFPOTSDAM' => 'Immobilienverwaltung',
-  'LBL_WFPotsdam' => 'Immobilienverwaltung',
-  'WFPotsdam' => 'Immobilienverwaltung',
-  'WFProperties' => 'Immobilienobjekte',
-  'SINGLE_WFProperties' => 'Immobilienobjekt',
-  'WFEstates' => 'Gewerbegebiete',
-  'SINGLE_WFEstates' => 'Gewerbegebiet',
-  'WFTemplates' => 'Exposé-Vorlagen',
-  'SINGLE_WFTemplates' => 'Exposé-Vorlage',
-  'WFExposes' => 'Exposés',
-  'SINGLE_WFExposes' => 'Exposé',
-);

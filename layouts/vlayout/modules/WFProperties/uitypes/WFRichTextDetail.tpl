@@ -1,1 +1,0 @@
-<div class="wf-richtext-content">{$FIELD_MODEL->getDisplayValue($FIELD_MODEL->get('fieldvalue'), $RECORD->getId(), $RECORD) nofilter}</div>

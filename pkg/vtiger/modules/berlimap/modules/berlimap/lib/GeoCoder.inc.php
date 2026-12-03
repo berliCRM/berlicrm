@@ -1,44 +1,11 @@
 <?php
-/**
- * Provides the GeoCoder.inc component of the WFPotsdam CRM extension.
- *
- * @package WFPotsdam
- */
-
 
 /* Helper class for GeoCoder, provides latitude and longitude */
-/**
- * Implements the CRM geo code component using the shared WFPotsdam services.
- *
- * @package WFPotsdam
- */
 class GeoCode {
-    /**
-     * Stores latitude for this component.
-     *
-     * @var mixed
-     */
     public $latitude;
-    /**
-     * Stores longitude for this component.
-     *
-     * @var mixed
-     */
     public $longitude;
-    /**
-     * Stores approx for this component.
-     *
-     * @var mixed
-     */
     public $approx;
 
-	/**
-	 * Initializes the component and its CRM metadata.
-	 *
-	 * @param string $latitude Latitude used by this operation.
-	 * @param string $longitude Longitude used by this operation.
-	 * @param bool $approx Approx used by this operation.
-	 */
 	public function __construct(string $latitude, string $longitude, bool $approx = false) {
 		$this->latitude = $latitude;
 		$this->longitude = $longitude;
@@ -46,63 +13,22 @@ class GeoCode {
 	}
 }
 
-/**
- * Implements the CRM geo coder component using the shared WFPotsdam services.
- *
- * @package WFPotsdam
- */
 class GeoCoder {
-    // WFPOTSDAM_GOOGLE_KEY
-    /**
-     * Stores base url for this component.
-     *
-     * @var mixed
-     */
     private $baseUrl;
-    /**
-     * Stores over24hlimit for this component.
-     *
-     * @var mixed
-     */
     private $over24hlimit = false;
 
-    /**
-     * Initializes the component and its CRM metadata.
-     */
     public function __construct() {
         $this->baseUrl = 'https://maps.googleapis.com/maps/api/geocode/xml?sensor=false&output=xml';
     }
 
-	/**
-	 * Handles get over24hlimit for the WFPotsdam extension.
-	 *
-	 * @return bool Whether the requested condition is satisfied.
-	 */
 	public function getOver24hlimit(): bool {
 		return $this->over24hlimit;
 	}
 
-	/**
-	 * Handles set over24hlimit for the WFPotsdam extension.
-	 *
-	 * @param bool $value Value used by this operation.
-	 * @return void No return value.
-	 */
 	public function setOver24hlimit(bool $value): void {
 		$this->over24hlimit = $value;
 	}
 
-	/**
-	 * Handles search cache for the WFPotsdam extension.
-	 *
-	 * @param string $id CRM record identifier.
-	 * @param string $state State used by this operation.
-	 * @param string $city City used by this operation.
-	 * @param string $postalCode Postal code used by this operation.
-	 * @param string $street Street used by this operation.
-	 * @param string $country Country used by this operation.
-	 * @return ?GeoCode Result of the operation.
-	 */
 	private function searchCache(
 		string $id, 
 		string $state, 
@@ -135,17 +61,6 @@ class GeoCoder {
         return null;
     }
 
-    /**
-     * Handles get geo code for the WFPotsdam extension.
-     *
-     * @param int|string $id CRM record identifier.
-     * @param mixed $state State used by this operation.
-     * @param mixed $city City used by this operation.
-     * @param mixed $postalCode Postal code used by this operation.
-     * @param mixed $street Street used by this operation.
-     * @param mixed $country Country used by this operation.
-     * @return mixed Result of the operation.
-     */
     public function getGeoCode($id, $state, $city, $postalCode, $street = "", $country = "") {
 
         if (empty($city)) {
@@ -166,13 +81,6 @@ class GeoCoder {
         return $this->retrieveGeoDataOnline($id, $state, $city, $postalCode, $street, $country);
     }
 
-		/**
-		 * Handles update cache for the WFPotsdam extension.
-		 *
-		 * @param array $location Location used by this operation.
-		 * @param SimpleXMLElement $xml Xml used by this operation.
-		 * @return ?GeoCode Result of the operation.
-		 */
 		private function updateCache(
 			array $location, 
 			SimpleXMLElement $xml
@@ -192,17 +100,6 @@ class GeoCoder {
         return $result ? new GeoCode($lat, $lng, empty($street)) : null;
     }
 
-	/**
-	 * Handles retrieve geo data online for the WFPotsdam extension.
-	 *
-	 * @param string $id CRM record identifier.
-	 * @param string $state State used by this operation.
-	 * @param string $city City used by this operation.
-	 * @param string $postalCode Postal code used by this operation.
-	 * @param string $street Street used by this operation.
-	 * @param string $country Country used by this operation.
-	 * @return GeoCode|string|null Result of the operation.
-	 */
 	private function retrieveGeoDataOnline(
 		string $id, 
 		string $state, 
@@ -210,8 +107,8 @@ class GeoCoder {
 		string $postalCode, 
 		string $street = "", 
 		string $country = ""
-	): GeoCode|string|null {
-        $GoogleGeoApiKey = (Settings_Google_Module_Model::getGoogleGeoApikey() ?: getenv('GOOGLE_GEO_API_KEY'));
+	): ?GeoCode {
+        $GoogleGeoApiKey = getenv('GOOGLE_GEO_API_KEY');
         if (empty($GoogleGeoApiKey)) {
             // toDo error handling
             return null;
@@ -260,18 +157,9 @@ class GeoCoder {
         }
     }
 
-    /**
-     * Handles try alternative address format for the WFPotsdam extension.
-     *
-     * @param int|string $id CRM record identifier.
-     * @param mixed $state State used by this operation.
-     * @param mixed $city City used by this operation.
-     * @param mixed $postalCode Postal code used by this operation.
-     * @return mixed Result of the operation.
-     */
     private function tryAlternativeAddressFormat($id, $state, $city, $postalCode) {
 
-        $GoogleGeoApiKey = (Settings_Google_Module_Model::getGoogleGeoApikey() ?: getenv('GOOGLE_GEO_API_KEY'));
+        $GoogleGeoApiKey = getenv('GOOGLE_GEO_API_KEY');
         $requestUrl = $this->baseUrl . "&address=" . urlencode("$postalCode, $city, $state") . "&key=" . $GoogleGeoApiKey;
 		try {
 			$xml = simplexml_load_file($requestUrl);
