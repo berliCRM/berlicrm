@@ -1,4 +1,8 @@
 <?php
+/**
+ * Localized Module Manager interface and package-operation results.
+ * @package Settings.ModuleManager
+ */
 /*+***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -68,3 +72,16 @@ $jsLanguageStrings = array(
   'JS_UPDATE_SUCCESSFULL' => 'Update Successfull',
   'JS_UPDATED_MODULE' => 'module was updated successfully',
 );
+$languageStrings += [
+    'LBL_MODULE_PACKAGE_INVALID' => 'The uploaded package is missing or does not match the confirmed module details. Please upload the ZIP file again.',
+    'LBL_MODULE_PACKAGE_OPERATION_FAILED' => 'The package could not be imported or updated. Please check the package and version number; an update requires a newer version.',
+    'LBL_MODULE_PACKAGE_CLEANUP_FAILED' => 'The package was installed, but the uploaded ZIP file could not be removed afterwards.',
+];
+
+$jsLanguageStrings += [
+    'JS_IMPORT_FAILED' => 'Import failed',
+    'JS_UPDATE_FAILED' => 'Update failed',
+    'JS_MODULE_OPERATION_FAILED' => 'The package could not be imported or updated.',
+    'JS_MODULE_RESULT_UNCONFIRMED' => 'Result unavailable',
+    'JS_MODULE_RESPONSE_FAILED' => 'No valid server response was received. Please check the module status and installation log before starting the operation again.',
+];

@@ -89,7 +89,7 @@
                                                                                     <input type="hidden" name="module_import_type" value="{$MODULEIMPORT_TYPE}">
                                                                                     <input type="hidden" name="module_import_name" value="{$MODULEIMPORT_NAME}">
 
-                                                                                    <button class="btn btn-success updateModule" name="saveButton">{vtranslate('LBL_UPDATE_NOW', $QUALIFIED_MODULE)}</button>
+                                                                                    <button type="button" class="btn btn-success updateModule" name="saveButton">{vtranslate('LBL_UPDATE_NOW', $QUALIFIED_MODULE)}</button>
                                                                             {else}
                                                                                 <p class="alert-info">{vtranslate('LBL_DELETE_EXIST_DIRECTORY', $QUALIFIED_MODULE)}</p>
                                                                             {/if}
@@ -109,7 +109,7 @@
                                                                         <div class=" pull-right cancelLinkContainer">
                                                                                 <a class="cancelLink" type="reset" data-dismiss="modal" onclick="javascript:window.history.back();">{vtranslate('LBL_CANCEL', $MODULE)}</a>
                                                                         </div>
-                                                                        <button  class="btn btn-success importModule" name="saveButton"
+                                                                        <button type="button" class="btn btn-success importModule" name="saveButton"
                                                                         {if $need_license_agreement eq 'true'} disabled {/if}><strong>{vtranslate('LBL_IMPORT_NOW', $QUALIFIED_MODULE)}</strong></button>
 
                                                                 </span>
@@ -121,7 +121,7 @@
                         </div>
                 </div>
         </div>
-        <div class="modal importStatusModal hide">
+        <div class="modelContainer importStatusModal hide">
             <div class="modal-header contentsBackground">
                 <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
                 <h3 class="statusHeader"></h3>
