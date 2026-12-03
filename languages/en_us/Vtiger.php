@@ -1,4 +1,10 @@
 <?php
+/**
+ * Provides module and field labels for the CRM language loader.
+ *
+ * @package WFPotsdam
+ */
+
 /* +***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -1145,4 +1151,18 @@ $jsLanguageStrings = array(
     'JS_DUPLICATE_LABEL' => 'keine Umbenennung, Duplikat erkannt',
     'JS_LENGTHEXCEEDED' => 'der Feldname ist zu lang, bis zu 50 Zeichen sind erlaubt',
 
+);
+// WFPOTSDAM_LABELS_V2
+$languageStrings += array (
+  'LBL_WFPOTSDAM' => 'Immobilienverwaltung',
+  'LBL_WFPotsdam' => 'Immobilienverwaltung',
+  'WFPotsdam' => 'Immobilienverwaltung',
+  'WFProperties' => 'Immobilienobjekte',
+  'SINGLE_WFProperties' => 'Immobilienobjekt',
+  'WFEstates' => 'Gewerbegebiete',
+  'SINGLE_WFEstates' => 'Gewerbegebiet',
+  'WFTemplates' => 'Exposé-Vorlagen',
+  'SINGLE_WFTemplates' => 'Exposé-Vorlage',
+  'WFExposes' => 'Exposés',
+  'SINGLE_WFExposes' => 'Exposé',
 );

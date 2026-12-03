@@ -140,6 +140,20 @@ Vtiger_List_Js('berlimap_List_Js', {
 							Vtiger_Helper_Js.showPnotify(mparams);
 						}
 						thisInstance.showMapOverlay(geodata);
+                        // WFPOTSDAM_MAP_RESULTS
+                        if (responseData.result.wfGeodata === true) {
+                            var wfErrors = responseData.result.errors || [];
+                            var wfText = Object.keys(geodata).length + ' von ' + responseData.result.total + ' Datensätzen auf der Karte.';
+                            if (wfErrors.length) {
+                                wfText += ' Ohne Position: ' + wfErrors.length + '. ' + wfErrors.slice(0, 5).map(function (item) {
+                                    return item.name + ': ' + item.message;
+                                }).join(' | ');
+                            }
+                            if (!responseData.result.total) { wfText += ' Die gewählte Liste enthält keine sichtbaren Datensätze.'; }
+                            var wfStatus = jQuery('#wfGeodataStatus');
+                            if (!wfStatus.length) { wfStatus = jQuery('<div id="wfGeodataStatus" role="status"></div>').insertBefore('#map'); }
+                            wfStatus.attr('class', wfErrors.length ? 'alert alert-warning' : 'alert alert-info').text(wfText);
+                        } else { jQuery('#wfGeodataStatus').remove(); }
 					}
 					else {
 						var mparams = {
@@ -221,7 +235,11 @@ Vtiger_List_Js('berlimap_List_Js', {
 
 		// Add the vector layer to the map 
 		thisInstance.map.addLayer(thisInstance.vectorLayer); 
-		thisInstance.map.render();
+		// WFPOTSDAM_FIT_MARKERS
+        if (iconFeatures.length) {
+            thisInstance.map.getView().fit(vectorSource.getExtent(), {padding: [40, 40, 40, 40], maxZoom: 16});
+        }
+        thisInstance.map.render();
 		/////////////////////////////////////////////////////////////////////////
 		// Add a click handler to the map to render the popup.
 		/////////////////////////////////////////////////////////////////////////
@@ -474,6 +492,14 @@ Vtiger_List_Js('berlimap_List_Js', {
         this.init();
 		this.registerShowButton();
 		this.showMap();
+        // WFPOTSDAM_AUTO_SHOW
+        var wfTarget = new URLSearchParams(window.location.search).get('targetModule');
+        if ((wfTarget === 'WFProperties' || wfTarget === 'WFEstates')
+                && jQuery('#modulefilter option:selected').attr('data-module') === wfTarget
+                && this.map && !this.wfAutoShowDone) {
+            this.wfAutoShowDone = true;
+            jQuery('#showButton').trigger('click');
+        }
     }
 
 });
