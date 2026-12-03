@@ -115,3 +115,8 @@ $jsLanguageStrings += [
     'JS_MAP_SCOPE_VIEWPORT' => 'Current map extent · stored positions',
     'JS_MAP_LARGE_STORED_ONLY' => 'Lists with more than 500 records only use stored positions. Resolve missing coordinates through smaller CRM lists when needed.',
 ];
+
+$jsLanguageStrings += [
+    'JS_MAP_VISUAL_GROUPS' => 'Nearby locations are grouped by number. Click a group or zoom in to expand it.',
+    'JS_MAP_GROUP_MEMBERS' => '{shown} of {total} locations at this position:',
+];

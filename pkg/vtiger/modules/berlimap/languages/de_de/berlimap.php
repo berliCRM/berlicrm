@@ -117,3 +117,8 @@ $jsLanguageStrings += [
     'JS_MAP_SCOPE_VIEWPORT' => 'Aktueller Kartenausschnitt · gespeicherte Positionen',
     'JS_MAP_LARGE_STORED_ONLY' => 'Listen mit mehr als 500 Datensätzen verwenden ausschließlich gespeicherte Positionen. Fehlende Geodaten bei Bedarf über kleinere CRM-Listen ermitteln.',
 ];
+
+$jsLanguageStrings += [
+    'JS_MAP_VISUAL_GROUPS' => 'Nahe Standorte werden als Zahl zusammengefasst. Zum Auflösen die Gruppe anklicken oder hineinzoomen.',
+    'JS_MAP_GROUP_MEMBERS' => '{shown} von {total} Standorten an dieser Position:',
+];

@@ -38,7 +38,13 @@ Vtiger_List_Js('berlimap_List_Js', {
     showMap: function () {
         var self = this;
         this.markerSource = new ol.source.Vector();
-        this.vectorLayer = new ol.layer.Vector({ source: this.markerSource });
+        this.clusterSource = new ol.source.Cluster({ distance: 40, source: this.markerSource });
+        this.vectorLayer = new ol.layer.Vector({ source: this.clusterSource, style: function (feature) {
+            var members = feature.get('features'), location = self.renderedLocation(feature);
+            return location.cluster ? self.groupStyle(location.count) : members[0].getStyle();
+        }});
+        this.highlightSource = new ol.source.Vector();
+        this.highlightLayer = new ol.layer.Vector({ source: this.highlightSource });
         this.areaSource = new ol.source.Vector();
         this.areaLayer = new ol.layer.Vector({
             source: this.areaSource,
@@ -46,13 +52,17 @@ Vtiger_List_Js('berlimap_List_Js', {
         });
         this.overlay = new ol.Overlay({ element: document.getElementById('popup'), autoPan: { animation: { duration: 200 } } });
         this.map = new ol.Map({
-            target: 'map', layers: [new ol.layer.Tile({ source: new ol.source.OSM() }), this.areaLayer, this.vectorLayer],
+            target: 'map', layers: [new ol.layer.Tile({ source: new ol.source.OSM() }), this.areaLayer, this.vectorLayer, this.highlightLayer],
             overlays: [this.overlay], view: new ol.View({ center: ol.proj.fromLonLat([10.45, 51.16]), zoom: 6 })
+        });
+        this.map.on('postrender', function () {
+            if (!self.loading && self.resultSummary && self.lastMapElementCount !== self.mapElementCount()) { self.updateResultStatus(); }
         });
         ['pointerdown','wheel','keydown'].forEach(function (name) {
             // OpenLayers may consume wheel events before they reach a bubbling jQuery listener.
             document.getElementById('map').addEventListener(name, function () {
                 self.userMapMove = !self.draw && !self.pickCenter;
+                if (self.userMapMove) { clearTimeout(self.viewportRefreshTimer); }
             }, true);
         });
         this.map.on('moveend', function () {
@@ -71,14 +81,14 @@ Vtiger_List_Js('berlimap_List_Js', {
             if (self.pickCenter) { self.setCenter(ol.proj.toLonLat(event.coordinate)); return; }
             if (self.draw) { return; }
             var feature = self.map.forEachFeatureAtPixel(event.pixel, function (candidate, layer) {
-                return layer === self.vectorLayer ? candidate : undefined;
+                return layer === self.vectorLayer || layer === self.highlightLayer ? candidate : undefined;
             });
-            if (feature) { self.openLocation(feature.get('location')); }
+            if (feature) { self.openLocation(self.renderedLocation(feature)); }
             else { self.closePopup(); }
         });
         this.map.on('pointermove', function (event) {
             if (self.draw || self.pickCenter) { return; }
-            var hit = self.map.hasFeatureAtPixel(event.pixel, { layerFilter: function (layer) { return layer === self.vectorLayer; } });
+            var hit = self.map.hasFeatureAtPixel(event.pixel, { layerFilter: function (layer) { return layer === self.vectorLayer || layer === self.highlightLayer; } });
             self.map.getTargetElement().style.cursor = hit ? 'pointer' : '';
         });
     },
@@ -99,6 +109,8 @@ Vtiger_List_Js('berlimap_List_Js', {
             self.locations = [];
             self.mapLocations = [];
             self.mapDataReady = false;
+            self.resultSummary = null;
+            self.highlightSource.clear();
             self.markerSource.clear();
             self.renderResults();
             self.closePopup();
@@ -141,17 +153,12 @@ Vtiger_List_Js('berlimap_List_Js', {
         });
         jQuery('#berliResultsBody').on('click.berlimap', 'button[data-record]', function () {
             var id = jQuery(this).attr('data-record');
-            var feature = self.features[id];
-            if (!feature) {
-                var record = self.locations.filter(function (item) { return String(item.id) === id; })[0];
-                if (!record) { return; }
-                if (self.selectedFeature) {
-                    self.markerSource.removeFeature(self.selectedFeature);
-                    delete self.features[self.selectedFeature.get('location').id];
-                }
-                feature = self.addMapFeature(record);
-                self.selectedFeature = feature;
-            }
+            var record = self.locations.filter(function (item) { return String(item.id) === id; })[0];
+            if (!record) { return; }
+            self.userMapMove = false; clearTimeout(self.viewportRefreshTimer);
+            self.highlightSource.clear();
+            var feature = self.addMapFeature(record, true);
+            self.selectedFeature = feature;
             self.map.getView().animate({ center: feature.getGeometry().getCoordinates(), zoom: 15, duration: 250 });
             self.openLocation(feature.get('location'));
         });
@@ -338,6 +345,8 @@ Vtiger_List_Js('berlimap_List_Js', {
         this.locations = [];
         this.mapLocations = [];
         this.features = {};
+        this.resultSummary = null;
+        this.highlightSource.clear();
         this.markerSource.clear();
         this.renderResults();
         this.closePopup();
@@ -367,6 +376,7 @@ Vtiger_List_Js('berlimap_List_Js', {
         if (viewport) { params.viewport = JSON.stringify(viewport); }
         clearTimeout(this.viewportRefreshTimer);
         this.userMapMove = false;
+        this.resultSummary = null;
         this.busy(true);
         this.closePopup();
         this.status(this.message(spatial || viewport ? 'SEARCHING' : 'LOADING'));
@@ -381,24 +391,8 @@ Vtiger_List_Js('berlimap_List_Js', {
             self.lastSpatialMode = spatial;
             self.showMapOverlay(result.locations || {}, result.records);
             self.renderResults();
-            var shown = self.locations.length;
-            var text;
-            var warning = false;
-            if (result.mapData) {
-                text = self.message('DATA_RESULT', {matched: self.number(result.matched, 0), total: self.number(result.globalMatched, 0), groups: self.mapLocations.length, rows: self.locations.length});
-                if (result.truncated) { text += ' ' + self.message('DATA_GROUPS'); }
-                if (result.missing) { text += ' ' + self.message('MISSING', {count: result.missing}); warning = true; }
-                if (!spatial && result.total > 500 && result.missing) { text += ' ' + self.message('LARGE_STORED_ONLY'); }
-            } else if (spatial) {
-                text = self.message('SEARCH_RESULT', { shown: shown, matched: result.matched, total: result.total });
-                if (result.missing) { text += ' ' + self.message('MISSING', { count: result.missing }); warning = true; }
-                if (result.truncated) { text += ' ' + self.message('TRUNCATED'); warning = true; }
-            } else {
-                text = self.message('LIST_RESULT', { shown: shown });
-                if (result.missing || (result.errors && result.errors.length)) { text += ' ' + self.message('MISSING', { count: result.missing || result.errors.length }); warning = true; }
-                if (result.limitwarning) { text += ' ' + self.message('QUOTA'); warning = true; }
-            }
-            self.status(text, warning ? 'warning' : '');
+            self.resultSummary = { result: result, spatial: spatial };
+            self.updateResultStatus();
             jQuery('#berliResultScope').text(self.message(result.viewport ? 'SCOPE_VIEWPORT' : (spatial ? 'SCOPE_AREA' : 'SCOPE_LIST')));
             if (!viewport && (!spatial || showAll)) { self.fitLocations(!!showAll); }
         }, function () {
@@ -406,6 +400,38 @@ Vtiger_List_Js('berlimap_List_Js', {
             self.busy(false);
             self.status(self.message('REQUEST_FAILED'), 'error');
         });
+    },
+
+    /** Count the rendered groups after the map has recomputed their screen-distance clusters. */
+    mapElementCount: function () {
+        return this.clusterSource.getFeatures().length || this.mapLocations.length;
+    },
+
+
+    /** Keep result counts in sync with visual clusters without changing exact record totals. */
+    updateResultStatus: function () {
+        if (!this.resultSummary) { return; }
+        var result = this.resultSummary.result, spatial = this.resultSummary.spatial;
+        var shown = this.locations.length;
+        var text;
+        var warning = false;
+        if (result.mapData) {
+            text = this.message('DATA_RESULT', {matched: this.number(result.matched, 0), total: this.number(result.globalMatched, 0), groups: this.mapElementCount(), rows: this.locations.length});
+            if (result.truncated) { text += ' ' + this.message('DATA_GROUPS'); }
+            if (result.missing) { text += ' ' + this.message('MISSING', {count: result.missing}); warning = true; }
+            if (!spatial && result.total > 500 && result.missing) { text += ' ' + this.message('LARGE_STORED_ONLY'); }
+        } else if (spatial) {
+            text = this.message('SEARCH_RESULT', { shown: shown, matched: result.matched, total: result.total });
+            if (result.missing) { text += ' ' + this.message('MISSING', { count: result.missing }); warning = true; }
+            if (result.truncated) { text += ' ' + this.message('TRUNCATED'); warning = true; }
+        } else {
+            text = this.message('LIST_RESULT', { shown: shown });
+            if (result.missing || (result.errors && result.errors.length)) { text += ' ' + this.message('MISSING', { count: result.missing || result.errors.length }); warning = true; }
+            if (result.limitwarning) { text += ' ' + this.message('QUOTA'); warning = true; }
+        }
+        if (this.mapElementCount() < this.mapLocations.length && !result.truncated) { text += ' ' + this.message('VISUAL_GROUPS'); }
+        this.lastMapElementCount = this.mapElementCount();
+        this.status(text, warning ? 'warning' : '');
     },
 
     /** Extract a safe public failure message from the native CRM response. */
@@ -432,26 +458,55 @@ Vtiger_List_Js('berlimap_List_Js', {
     },
 
     /** Add one bounded record/group feature; group counts replace thousands of individual markers. */
-    addMapFeature: function (location) {
+    addMapFeature: function (location, highlight) {
         var feature = new ol.Feature({geometry: new ol.geom.Point(ol.proj.fromLonLat([location.longitude, location.latitude])), location: location});
         if (location.cluster) {
-            feature.setStyle(new ol.style.Style({
-                image: new ol.style.Circle({radius: Math.min(28, 14 + Math.log(location.count) / Math.log(10) * 3), fill: new ol.style.Fill({color:'#17617a'}), stroke: new ol.style.Stroke({color:'#fff',width:2})}),
-                text: new ol.style.Text({text:String(location.count),fill:new ol.style.Fill({color:'#fff'}),font:'bold 12px Arial'})
-            }));
+            feature.setStyle(this.groupStyle(location.count));
         } else {
             var icon = /^modules\/berlimap\/icons\/[a-zA-Z0-9_-]+\.png$/.test(location.iconpath || '') ? location.iconpath : 'modules/berlimap/icons/blueIcon.png';
             feature.setStyle(new ol.style.Style({image:new ol.style.Icon({anchor:[0.5,1],src:icon})}));
         }
-        this.markerSource.addFeature(feature);
-        this.features[location.id] = feature;
+        if (highlight) { this.highlightSource.addFeature(feature); }
+        else { this.markerSource.addFeature(feature); this.features[location.id] = feature; }
         return feature;
     },
+
+    /** Cache numbered group styles for the current response only. */
+    groupStyle: function (count) {
+        this.groupStyles = this.groupStyles || {};
+        if (!this.groupStyles[count]) {
+            this.groupStyles[count] = new ol.style.Style({
+                image: new ol.style.Circle({radius: Math.min(28, 14 + Math.log(count) / Math.log(10) * 3), fill: new ol.style.Fill({color:'#17617a'}), stroke: new ol.style.Stroke({color:'#fff',width:2})}),
+                text: new ol.style.Text({text:String(count),fill:new ol.style.Fill({color:'#fff'}),font:'bold 12px Arial'})
+            });
+        }
+        return this.groupStyles[count];
+    },
+
+
+    /** Resolve a visible cluster into one record or a weighted group of SQL groups and records. */
+    renderedLocation: function (feature) {
+        var members = feature.get('features');
+        if (!members) { return feature.get('location'); }
+        if (members.length === 1) { return members[0].get('location'); }
+        var bounds = ol.extent.createEmpty(), count = 0, serverGroups = false;
+        var locations = members.map(function (member) { return member.get('location'); });
+        locations.forEach(function (item) {
+            count += item.cluster ? item.count : 1;
+            serverGroups = serverGroups || item.cluster === true;
+            ol.extent.extend(bounds, item.cluster ? item.bounds : [item.longitude,item.latitude,item.longitude,item.latitude]);
+        });
+        var center = ol.proj.toLonLat(feature.getGeometry().getCoordinates());
+        return { cluster: true, visualCluster: true, serverGroups: serverGroups, count: count,
+            latitude: center[1], longitude: center[0], bounds: bounds, members: locations };
+    },
+
 
     /** Replace a bounded marker layer and independently render at most 500 detail rows. */
     showMapOverlay: function (geodata, records) {
         var self = this;
         jQuery('#berliFocusNote').prop('hidden', true).text('');
+        this.resultSummary = null; this.groupStyles = {}; this.highlightSource.clear();
         this.markerSource.clear(); this.features = {}; this.locations = []; this.mapLocations = []; this.selectedFeature = null;
         Object.keys(geodata).forEach(function (key) {
             var value = geodata[key], location;
@@ -548,10 +603,19 @@ Vtiger_List_Js('berlimap_List_Js', {
     /** Build the popup from text-only CRM values and an internal detail link. */
     openLocation: function (location) {
         if (location.cluster) {
-            this.closePopup(); this.userMapMove = false;
-            this.fitExtent(ol.proj.transformExtent(location.bounds,'EPSG:4326','EPSG:3857'),18);
-            // A majority-focused group may already fill the view, so do not depend on moveend.
-            var viewport = this.areaFromExtent(this.map.getView().calculateExtent(this.map.getSize()));
+            this.closePopup(); this.userMapMove = false; clearTimeout(this.viewportRefreshTimer);
+            var view = this.map.getView(), zoom = view.getZoom();
+            var identical = location.bounds[0] === location.bounds[2] && location.bounds[1] === location.bounds[3];
+            if ((identical && zoom >= 18) || zoom >= view.getMaxZoom()) {
+                var members = location.visualCluster && !location.serverGroups ? location.members : this.locations.filter(function (item) {
+                    return item.longitude >= location.bounds[0] && item.longitude <= location.bounds[2] && item.latitude >= location.bounds[1] && item.latitude <= location.bounds[3];
+                });
+                if (members.length) { this.openGroupMembers(location, members); return; }
+            }
+            this.fitExtent(ol.proj.transformExtent(location.bounds,'EPSG:4326','EPSG:3857'),Math.min(view.getMaxZoom(),Math.max(18,zoom+2)));
+            // Client-only groups already contain every record and need no extra request.
+            if (location.visualCluster && !location.serverGroups) { return; }
+            var viewport = this.areaFromExtent(view.calculateExtent(this.map.getSize()));
             this.loadLocations(this.lastSpatialMode, viewport);
             return;
         }
@@ -563,6 +627,20 @@ Vtiger_List_Js('berlimap_List_Js', {
         jQuery('#popup').prop('hidden', false);
         this.overlay.setPosition(ol.proj.fromLonLat([location.longitude, location.latitude]));
     },
+
+    /** Offer individually accessible records when several locations share the same position. */
+    openGroupMembers: function (group, members) {
+        var content = jQuery('#popup-content').empty();
+        content.append(jQuery('<p>').text(this.message('GROUP_MEMBERS', {shown: members.length, total: group.count})));
+        var list = jQuery('<ul>').addClass('berli-cluster-members');
+        members.slice().sort(function (a,b) { return a.id-b.id; }).forEach(function (member) {
+            list.append(jQuery('<li>').append(jQuery('<a>').attr('href',member.targetURL).text(member.name)));
+        });
+        content.append(list);
+        jQuery('#popup').prop('hidden',false);
+        this.overlay.setPosition(ol.proj.fromLonLat([group.longitude,group.latitude]));
+    },
+
 
     /** Register once and retain automatic display when opened for an explicitly selected core module. */
     registerEvents: function () {
