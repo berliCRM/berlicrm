@@ -1,4 +1,8 @@
 <?php
+/**
+ * Provides the native recycle-bin restore and permanent deletion actions.
+ * @package RecycleBin
+ */
 /*+***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -8,8 +12,13 @@
  * All Rights Reserved.
  *************************************************************************************/
 
+/** Provides the native recycle-bin restore and permanent deletion actions. */
 class RecycleBin_RecycleBinAjax_Action extends Vtiger_Mass_Action {
 	
+	/**
+	 * Initialize the native controller and exposed methods.
+	 * @return void
+	 */
 	function __construct() {
 		parent::__construct();
 		$this->exposeMethod('restoreRecords');
@@ -17,6 +26,11 @@ class RecycleBin_RecycleBinAjax_Action extends Vtiger_Mass_Action {
 		$this->exposeMethod('deleteRecords');
 	}
 	
+	/**
+	 * Apply the native recycle-bin module/action permission checks.
+	 * @param Vtiger_Request $request Authenticated CRM request.
+	 * @return bool|void
+	 */
 	function checkPermission(Vtiger_Request $request) {
         if($request->get('mode') == 'emptyRecycleBin') {
             //we dont check for permissions since recylebin axis will not be there for non admin users
@@ -31,14 +45,29 @@ class RecycleBin_RecycleBinAjax_Action extends Vtiger_Mass_Action {
 		}
 	}
 
+	/**
+	 * Prepare the view or action using the Core lifecycle contract.
+	 * @param Vtiger_Request $request Authenticated CRM request.
+	 * @return void
+	 */
 	function preProcess(Vtiger_Request $request): void {
 		return;
 	}
 
+	/**
+	 * Complete the view or action using the Core lifecycle contract.
+	 * @param Vtiger_Request $request Authenticated CRM request.
+	 * @return void
+	 */
 	function postProcess(Vtiger_Request $request): void {
 		return;
 	}
 
+	/**
+	 * Dispatch the authenticated recycle-bin request.
+	 * @param Vtiger_Request $request Authenticated CRM request.
+	 * @return void
+	 */
 	public function process(Vtiger_Request $request) {
 		$mode = $request->get('mode');
 		

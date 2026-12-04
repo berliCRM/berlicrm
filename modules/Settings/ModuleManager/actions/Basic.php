@@ -90,8 +90,29 @@ class Settings_ModuleManager_Basic_Action extends Settings_Vtiger_IndexAjax_View
             }
             // Legacy vtlib callers keep their existing exception handling by default.
             $package->setImportExceptionPropagation(true);
+            $module = false;
+            $repair = false;
+            if (!in_array($type, ['language', 'layout'], true) && !$package->isModuleBundle()) {
+                if (!preg_match('/\A[A-Za-z][A-Za-z0-9_]*\z/', $name)) {
+                    throw new RuntimeException(vtranslate('LBL_MODULE_PACKAGE_INVALID', 'Settings:ModuleManager'));
+                }
+                $module = Vtiger_Module::getInstance($name);
+                if (!$update && $module) {
+                    throw new RuntimeException(vtranslate('LBL_MODULE_ALREADY_REGISTERED', 'Settings:ModuleManager'));
+                }
+                if ($update && !$module) {
+                    throw new RuntimeException(vtranslate('LBL_MODULE_NOT_REGISTERED', 'Settings:ModuleManager'));
+                }
+                if (!$update && is_dir('modules/' . $name)) {
+                    if ($request->get('module_import_repair') !== 'true') {
+                        throw new RuntimeException(vtranslate('LBL_MODULE_REPAIR_CONFIRM_REQUIRED', 'Settings:ModuleManager'));
+                    }
+                    $repair = true;
+                }
+            }
             $result = $update && !in_array($type, ['language', 'layout'], true)
-                ? $package->update(Vtiger_Module::getInstance($name), $path) : $package->import($path);
+                ? $package->update($module ?: Vtiger_Module::getInstance($name), $path)
+                : ($repair ? $package->import($path, true) : $package->import($path));
             // Native importers also return null on success; false explicitly rejects an operation.
             if ($result === false) {
                 throw new RuntimeException(vtranslate('LBL_MODULE_PACKAGE_OPERATION_FAILED', 'Settings:ModuleManager'));

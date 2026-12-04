@@ -1,4 +1,8 @@
 <?php
+/**
+ * Supplies recycle-bin links, restore/delete operations and deletion logging.
+ * @package RecycleBin
+ */
 /* +***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -8,6 +12,7 @@
  * All Rights Reserved.
  * *********************************************************************************** */
 
+/** Supplies recycle-bin links, restore/delete operations and deletion logging. */
 class RecycleBin_Module_Model extends Vtiger_Module_Model {
 	
     // path to logfile of permanently deleted records (for german data protection laws), set to false to disable
@@ -169,7 +174,7 @@ class RecycleBin_Module_Model extends Vtiger_Module_Model {
 		}
 	}
 
-	/**Function to delete files from CRM.
+	/** Function to delete files from CRM.
 	 *@param <Array> $recordIds
 	 */
 
@@ -220,13 +225,17 @@ class RecycleBin_Module_Model extends Vtiger_Module_Model {
 		}
 	}
         
+    /**
+     * Return the current number of deleted records.
+     * @return int
+     */
     public function getDeletedRecordsTotalCount() {  
         $db = PearDatabase::getInstance();  
         $totalCount = $db->pquery('select count(*) as count from vtiger_crmentity where deleted=1',array());  
         return $db->query_result($totalCount, 0, 'count');  
     }
     
-    /*
+    /**
      * Function to log time, user and IDs of permanently deleted records
      * @param <Array> $recordIds
      */

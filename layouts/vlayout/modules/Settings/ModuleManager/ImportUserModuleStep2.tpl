@@ -19,7 +19,9 @@
                                                     <b>{vtranslate('LBL_FAILED', $QUALIFIED_MODULE)}</b>
                                             </div>
                                             <div class="span10">
-                                                    {if $VERSION_NOT_SUPPORTED eq 'true'}
+                                                    {if $MODULEIMPORT_ERROR}
+                                                        <p class="alert alert-error" role="alert">{$MODULEIMPORT_ERROR|escape:'html'}</p>
+                                                    {elseif $VERSION_NOT_SUPPORTED eq 'true'}
                                                             <font color=red><b>{vtranslate('LBL_VERSION_NOT_SUPPORTED', $QUALIFIED_MODULE)}</b></font>
                                                     {else} 
                                                             {if $MODULEIMPORT_FILE_INVALID eq "true"}
@@ -53,68 +55,40 @@
                                                         </p>
                                                     </div>
                                                 </div>
-                                                {assign var="need_license_agreement" value="false"}
                                                 {if $MODULEIMPORT_LICENSE}
-                                                    {assign var="need_license_agreement" value="true"}
-                                                    <div class="row-fluid">
-                                                        <div class="span12">
-                                                            <p>
-                                                                {vtranslate('LBL_LICENSE', $QUALIFIED_MODULE)}
-                                                            </p>
-                                                        </div>
+                                                    <p>{vtranslate('LBL_LICENSE', $QUALIFIED_MODULE)}</p>
+                                                    <div style="background: #eee; padding: 20px; box-sizing: border-box; max-height: 150px; overflow-y: auto; margin-bottom: 15px;">
+                                                        {$MODULEIMPORT_LICENSE|escape:'html'|nl2br}
                                                     </div>
-                                                    <div class="row-fluid">
-                                                        <div class="span12">
-                                                            <div style="background: #eee;padding: 20px;box-sizing: border-box;height: 150px;overflow-y: scroll;">
-                                                                <p>
-                                                                    {$MODULEIMPORT_LICENSE|nl2br}
-                                                                </p>
-                                                            </div>
-                                                        </div>
+                                                    {if $MODULEIMPORT_EXISTS neq 'true'}
+                                                        <label class="checkbox" style="margin-bottom: 15px;">
+                                                            <input type="checkbox" class="acceptLicense">
+                                                            {vtranslate('LBL_LICENSE_ACCEPT_AGREEMENT', $QUALIFIED_MODULE)}
+                                                        </label>
+                                                    {/if}
+                                                {/if}
+                                                {if $MODULEIMPORT_REPAIR_REQUIRED}
+                                                    <div class="alert alert-warning moduleImportRepairNotice" role="alert">
+                                                        <p>{vtranslate('LBL_MODULE_FILES_WITHOUT_REGISTRATION', $QUALIFIED_MODULE)}</p>
+                                                        <p><code>{$MODULEIMPORT_DIR|escape:'html'}</code></p>
+                                                        <label class="checkbox">
+                                                            <input type="checkbox" class="confirmExistingFiles">
+                                                            {vtranslate('LBL_MODULE_REPAIR_CONFIRM', $QUALIFIED_MODULE)}
+                                                        </label>
                                                     </div>
-                                                {/if}<br>
-                                                <div class="row-fluid">
-                                                    <div class="span4">
-                                                        {if $MODULEIMPORT_EXISTS neq 'true'}
-                                                                <input type="checkbox"  class="acceptLicense"> {vtranslate('LBL_LICENSE_ACCEPT_AGREEMENT', $QUALIFIED_MODULE)}
-                                                        {/if}&nbsp;
-                                                    </div>
-                                                    <div class="span8">
-                                                        <span class="pull-right">
-                                                                <div class="row-fluid">
-                                                                    {if $MODULEIMPORT_EXISTS eq 'true' || $MODULEIMPORT_DIR_EXISTS eq 'true'}
-                                                                        <div class="span10">
-                                                                            {if $MODULEIMPORT_EXISTS eq 'true'}
-                                                                                    <input type="hidden" name="module_import_file" value="{$MODULEIMPORT_FILE}">
-                                                                                    <input type="hidden" name="module_import_type" value="{$MODULEIMPORT_TYPE}">
-                                                                                    <input type="hidden" name="module_import_name" value="{$MODULEIMPORT_NAME}">
-
-                                                                                    <button type="button" class="btn btn-success updateModule" name="saveButton">{vtranslate('LBL_UPDATE_NOW', $QUALIFIED_MODULE)}</button>
-                                                                            {else}
-                                                                                <p class="alert-info">{vtranslate('LBL_DELETE_EXIST_DIRECTORY', $QUALIFIED_MODULE)}</p>
-                                                                            {/if}
-                                                                        </div>
-                                                                        <div class="span2">
-                                                                            <div class=" pull-right cancelLinkContainer">
-                                                                                    <a class="cancelLink" type="reset" data-dismiss="modal" onclick="javascript:window.history.back();">{vtranslate('LBL_CANCEL', $MODULE)}</a>
-                                                                            </div>
-                                                                        </div>
-                                                                 </div>
-                                                            </span>
-                                                        {else}
-                                                                <input type="hidden" name="module_import_file" value="{$MODULEIMPORT_FILE}">
-                                                                <input type="hidden" name="module_import_type" value="{$MODULEIMPORT_TYPE}">
-                                                                <input type="hidden" name="module_import_name" value="{$MODULEIMPORT_NAME}">
-                                                                <span class="pull-right">
-                                                                        <div class=" pull-right cancelLinkContainer">
-                                                                                <a class="cancelLink" type="reset" data-dismiss="modal" onclick="javascript:window.history.back();">{vtranslate('LBL_CANCEL', $MODULE)}</a>
-                                                                        </div>
-                                                                        <button type="button" class="btn btn-success importModule" name="saveButton"
-                                                                        {if $need_license_agreement eq 'true'} disabled {/if}><strong>{vtranslate('LBL_IMPORT_NOW', $QUALIFIED_MODULE)}</strong></button>
-
-                                                                </span>
-                                                        {/if}
-                                                    </div>
+                                                {/if}
+                                                <input type="hidden" name="module_import_file" value="{$MODULEIMPORT_FILE|escape:'html'}">
+                                                <input type="hidden" name="module_import_type" value="{$MODULEIMPORT_TYPE|escape:'html'}">
+                                                <input type="hidden" name="module_import_name" value="{$MODULEIMPORT_NAME|escape:'html'}">
+                                                <div class="moduleImportActions" style="display: flex; flex-wrap: wrap; align-items: center; gap: 15px; margin-top: 20px;">
+                                                    {if $MODULEIMPORT_EXISTS eq 'true'}
+                                                        <button type="button" class="btn btn-success updateModule" name="saveButton">{vtranslate('LBL_UPDATE_NOW', $QUALIFIED_MODULE)}</button>
+                                                    {else}
+                                                        <button type="button" class="btn btn-success importModule" name="saveButton"{if $MODULEIMPORT_LICENSE || $MODULEIMPORT_REPAIR_REQUIRED} disabled="disabled"{/if}>
+                                                            <strong>{vtranslate('LBL_IMPORT_NOW', $QUALIFIED_MODULE)}</strong>
+                                                        </button>
+                                                    {/if}
+                                                    <a class="cancelLink" href="index.php?module=ModuleManager&amp;parent=Settings&amp;view=List">{vtranslate('LBL_CANCEL', $QUALIFIED_MODULE)}</a>
                                                 </div>
                                             </div><br><br>
                                         {/if}

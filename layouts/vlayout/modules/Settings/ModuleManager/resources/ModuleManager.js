@@ -76,8 +76,47 @@ jQuery.Class('Settings_Module_Manager_Js', {
             }});
         },
 
+        /** Keep package actions visible, enabling import after all displayed confirmations. */
+        updateImportButtons : function(container) {
+            var unchecked = container.find('.acceptLicense,.confirmExistingFiles').filter(':not(:checked)').length > 0;
+            container.find('.importModule,.updateModule').prop('disabled', unchecked || !!container.data('packageInstallPending'));
+        },
+
+        /** Show a native animated spinner with the operation currently running. */
+        showPackageProgress : function(container, messageKey) {
+            container.attr('aria-busy', 'true');
+            return jQuery.progressIndicator({
+                position: 'html',
+                message: jQuery('<div role="status" aria-live="polite"></div>').text(app.vtranslate(messageKey)),
+                imageContainerCss: {backgroundColor: '#fff', padding: '20px', border: '1px solid #ddd', borderRadius: '4px'},
+                blockInfo: {enabled: true}
+            });
+        },
+
         registerEventsForImportFromZip : function(container) {
            var thisInstance = this;
+           thisInstance.updateImportButtons(container);
+           var uploadProgress;
+           container.on('submit', '#importUserModule', function(e) {
+               if (e.isDefaultPrevented()) { return; }
+               var form = jQuery(e.currentTarget);
+               if (container.data('packageInstallPending') || !form.find('[name="moduleZip"]').val()
+                   || !container.find('[name="acceptDisclaimer"]').is(':checked')
+                   || (typeof form.validationEngine === 'function' && !form.validationEngine('validate'))) {
+                   e.preventDefault();
+                   return;
+               }
+               container.data('packageInstallPending', true);
+               form.find('[name="importFromZip"]').prop('disabled', true);
+               uploadProgress = thisInstance.showPackageProgress(container, 'JS_MODULE_UPLOAD_RUNNING');
+           });
+           jQuery(window).on('pageshow', function(e) {
+               if (e.originalEvent && e.originalEvent.persisted && uploadProgress) {
+                   uploadProgress.progressIndicator({mode: 'hide'});
+                   container.data('packageInstallPending', false).attr('aria-busy', 'false');
+                   container.find('[name="acceptDisclaimer"]').trigger('change');
+               }
+           });
            container.on('change','[ name="acceptDisclaimer"]', function(e){
                 var element = jQuery(e.currentTarget);
                 var importFromZip = container.find('[name="importFromZip"]');
@@ -101,9 +140,10 @@ jQuery.Class('Settings_Module_Manager_Js', {
             container.on('click','.importModule,.updateModule',function(e){
                e.preventDefault();
                var element = jQuery(e.currentTarget);
-               if (element.prop('disabled')) { return; }
+               if (element.prop('disabled') || container.data('packageInstallPending')) { return; }
                var update = element.hasClass('updateModule');
-               var buttons = container.find('.importModule,.updateModule').prop('disabled', true);
+               container.data('packageInstallPending', true);
+               thisInstance.updateImportButtons(container);
                var params = {};
                if(element.hasClass('updateModule')){
                    params = {
@@ -123,17 +163,15 @@ jQuery.Class('Settings_Module_Manager_Js', {
                params['module_import_file'] = container.find('[name="module_import_file"]').val();
                params['module_import_type'] = container.find('[name="module_import_type"]').val();
                params['module_import_name'] = container.find('[name="module_import_name"]').val();
+               params['module_import_repair'] = container.find('.confirmExistingFiles').is(':checked') ? 'true' : 'false';
                
-               var progressIndicatorElement = jQuery.progressIndicator({
-                        'position' : 'html',
-                        'blockInfo' : {
-                                'enabled' : true
-                        }
-                });
+                var progressIndicatorElement = thisInstance.showPackageProgress(container,
+                    update ? 'JS_MODULE_UPDATE_RUNNING' : 'JS_MODULE_IMPORT_RUNNING');
                 
                 AppConnector.request(params).then(function(data) {
                     progressIndicatorElement.progressIndicator({'mode': 'hide'});
-                    buttons.prop('disabled', false);
+                    container.data('packageInstallPending', false).attr('aria-busy', 'false');
+                    thisInstance.updateImportButtons(container);
                     var result = data && data.result;
                     if (data && data.success === true && result && typeof result === 'object' && result.success !== false && result.importModuleName) {
                         element.addClass('hide');
@@ -149,22 +187,15 @@ jQuery.Class('Settings_Module_Manager_Js', {
                     }
                 }, function() {
                     progressIndicatorElement.progressIndicator({'mode': 'hide'});
-                    buttons.prop('disabled', false);
+                    container.data('packageInstallPending', false).attr('aria-busy', 'false');
+                    thisInstance.updateImportButtons(container);
                     thisInstance.showImportStatus(container, update, false, app.vtranslate('JS_MODULE_RESPONSE_FAILED'), true);
                 });
                
             });
             
-            container.on('click','.acceptLicense', function(e){
-               var element = jQuery(e.currentTarget);
-               var saveButton = container.find('[name="saveButton"]')
-               if(element.is(':checked')){
-                   saveButton.removeAttr("disabled");
-               } else {
-                   if(typeof saveButton.attr('disabled') == 'undefined'){
-                       saveButton.attr('disabled',"disabled");
-                   }
-               }
+            container.on('change','.acceptLicense,.confirmExistingFiles', function(){
+               thisInstance.updateImportButtons(container);
             });
         },
 	

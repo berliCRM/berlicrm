@@ -77,6 +77,12 @@ $jsLanguageStrings = array(
  );
 
 $languageStrings += [
+    'LBL_MODULE_UPLOAD_FAILED' => 'Die Paketdatei konnte nicht hochgeladen werden. Bitte prüfen Sie das Upload-Limit und die Schreibrechte des Upload-Verzeichnisses und versuchen Sie es erneut.',
+    'LBL_MODULE_FILES_WITHOUT_REGISTRATION' => 'Das Modulverzeichnis ist bereits vorhanden, das Modul ist jedoch nicht in der Datenbank registriert. Sie können die Installation mit dem hochgeladenen Paket vervollständigen. Dabei werden enthaltene Moduldateien ersetzt; das Verzeichnis wird nicht gelöscht.',
+    'LBL_MODULE_REPAIR_CONFIRM' => 'Ich möchte die vorhandenen Moduldateien mit diesem Paket übernehmen und die Installation vervollständigen.',
+    'LBL_MODULE_REPAIR_CONFIRM_REQUIRED' => 'Moduldateien sind bereits vorhanden. Bitte bestätigen Sie im Importdialog, dass die Installation mit diesen Dateien vervollständigt werden soll.',
+    'LBL_MODULE_ALREADY_REGISTERED' => 'Das Modul ist bereits registriert. Bitte laden Sie das Paket erneut hoch und verwenden Sie die Aktualisierung.',
+    'LBL_MODULE_NOT_REGISTERED' => 'Das Modul ist nicht registriert. Bitte laden Sie das Paket erneut hoch und verwenden Sie den Import.',
     'LBL_MODULE_PACKAGE_INSTALLATION_BLOCKED' => 'Die Installation und Aktualisierung von Paketen über den Modulmanager ist für diese CRM-Installation durch die Serverkonfiguration gesperrt. Bitte wenden Sie sich an den Betreiber.',
     'LBL_MODULE_PACKAGE_INVALID' => 'Die hochgeladene Paketdatei fehlt oder passt nicht zu den bestätigten Moduldetails. Bitte die ZIP-Datei erneut hochladen.',
     'LBL_MODULE_PACKAGE_OPERATION_FAILED' => 'Das Paket konnte nicht importiert oder aktualisiert werden. Bitte Paket und Versionsnummer prüfen; eine Aktualisierung benötigt eine neuere Version.',
@@ -84,6 +90,9 @@ $languageStrings += [
 ];
 
 $jsLanguageStrings += [
+    'JS_MODULE_UPLOAD_RUNNING' => 'Paket wird hochgeladen und geprüft. Bitte warten …',
+    'JS_MODULE_IMPORT_RUNNING' => 'Modul wird installiert. Bitte warten …',
+    'JS_MODULE_UPDATE_RUNNING' => 'Modul wird aktualisiert. Bitte warten …',
     'JS_IMPORT_FAILED' => 'Import fehlgeschlagen',
     'JS_UPDATE_FAILED' => 'Aktualisierung fehlgeschlagen',
     'JS_MODULE_OPERATION_FAILED' => 'Das Paket konnte nicht importiert oder aktualisiert werden.',
