@@ -1,8 +1,5 @@
 <?php
 
-// Capture the legacy updater output and render it safely inside the final page.
-ob_start();
-
 /**
  * Applies repeatable CRM schema, module and integration updates.
  *
@@ -12,9 +9,14 @@ ob_start();
  * Workflow mail audit installation/upgrades run before the release guard so
  * existing systems can acquire or repair the feature even within one CRM release.
  * The existing berlicrm_mailtracker schema and records remain unchanged.
+ * Recent package upgrades and missing RecycleBin installations are repaired even
+ * when the CRM release tag is already current.
  *
  * @package berliCRM
  */
+
+// Capture the legacy updater output and render it safely inside the final page.
+ob_start();
 
 require_once __DIR__ . '/include/utils/ComposerUpdate.php';
 require_once __DIR__ . '/include/utils/UpdatePage.php';
@@ -28,6 +30,7 @@ $installedVersionLabel = 'Unknown installation';
 $updateStatuses = array(
     'composer' => array('title' => 'Composer dependencies', 'state' => 'pending', 'message' => 'Waiting for dependency installation.'),
     'pbx' => array('title' => 'PBXManager cleanup', 'state' => 'pending', 'message' => 'Waiting for cleanup.'),
+    'modules' => array('title' => 'Core module packages', 'state' => 'pending', 'message' => 'Waiting for package verification.'),
     'crm' => array('title' => 'CRM update', 'state' => 'pending', 'message' => 'Waiting for prerequisites.'),
 );
 
@@ -96,6 +99,7 @@ require_once 'include/utils/utils.php';
 require_once 'include/utils/VersionUtils.php';
 require_once __DIR__ . '/include/utils/PBXManagerCleanup.php';
 require_once __DIR__ . '/include/utils/HelpDeskEmailTemplate.php';
+require_once __DIR__ . '/include/utils/RecentModuleUpdate.php';
 include_once 'vtlib/Vtiger/Module.php';
 include_once 'include/Webservices/Utils.php';
 require_once 'vtlib/Vtiger/Package.php';
@@ -359,10 +363,29 @@ try {
     $renderUpdatePage('Ticket email template could not be configured.', 'error');
     exit(1);
 }
+$updateStatuses['modules']['state'] = 'running';
+$updateStatuses['modules']['message'] = 'Checking package changes since release 1.1.4 and missing RecycleBin installations.';
+try {
+    $moduleReport = (new BerliCRM_Recent_Module_Update($adb, __DIR__))->run();
+    $updateStatuses['modules']['state'] = 'success';
+    $updateStatuses['modules']['message'] = implode(' ', $moduleReport['messages']);
+    echo PHP_EOL . implode(PHP_EOL, $moduleReport['messages']) . PHP_EOL;
+} catch (Throwable $exception) {
+    error_log('berliCRM packaged module update: ' . $exception);
+    $updateStatuses['modules']['state'] = 'error';
+    $updateStatuses['modules']['message'] = $exception->getMessage();
+    $updateStatuses['crm']['state'] = 'skipped';
+    $updateStatuses['crm']['message'] = 'The CRM release was not advanced because a module package update failed.';
+    echo PHP_EOL . 'Module package update error: ' . $exception->getMessage() . PHP_EOL;
+    $renderUpdatePage('Core module packages could not be updated.', 'error');
+    return;
+}
 if ($installedtag == $current_release_tag) {
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'The installed release is already current.';
-    $renderUpdatePage('This berliCRM installation is up to date.', 'skipped');
+    $renderUpdatePage($moduleReport['changed']
+        ? 'Core module packages were updated; the CRM release is already current.'
+        : 'This berliCRM installation is up to date.', $moduleReport['changed'] ? 'success' : 'skipped');
     return;
 }
 
