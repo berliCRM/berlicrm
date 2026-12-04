@@ -10,3 +10,8 @@
 .berlimap-page .berli-map-legend{min-width:0}.berlimap-page .berli-focus-note{display:block;color:var(--berli-blue);font-weight:600;margin-top:5px}.berlimap-page #berliFit{flex-shrink:0}
 
 .berlimap-page .berli-cluster-members{max-height:240px;overflow:auto;margin:8px 0 0;padding-left:18px}.berlimap-page .berli-cluster-members li{margin:5px 0}
+
+/* Keep the indicator after the plain status text without changing the reserved status height. */
+.berlimap-page .berli-status.is-loading::after{content:'';display:inline-block;width:15px;height:15px;margin-left:8px;vertical-align:-3px;border:2px solid rgba(23,97,122,.22);border-top-color:#17617a;border-radius:50%;animation:berlimap-spin .75s linear infinite}
+@keyframes berlimap-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.berlimap-page .berli-status.is-loading::after{animation:none}}

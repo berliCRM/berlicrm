@@ -358,6 +358,7 @@ Vtiger_List_Js('berlimap_List_Js', {
     /** Set request state and mark old results as pending while preventing duplicate requests. */
     busy: function (active) {
         this.loading = active;
+        jQuery('#berliStatus').toggleClass('is-loading', active).attr('aria-busy', active ? 'true' : 'false');
         jQuery('#showButton').prop('disabled', active);
         jQuery('#berliSearchButton').prop('disabled', active || !this.area);
         jQuery('.berli-results').toggleClass('is-stale', active).attr('aria-busy', active ? 'true' : 'false');
@@ -437,6 +438,8 @@ Vtiger_List_Js('berlimap_List_Js', {
     /** Extract a safe public failure message from the native CRM response. */
     errorText: function (response) {
         var error = response.error || {};
+        // Older endpoints may send a PHP language key as either message or code.
+        if ((error.message || error.code) === 'LBL_PERMISSION_DENIED') { return this.message('PERMISSION_DENIED'); }
         return error.message || (error.code ? app.vtranslate(error.code) : this.message('REQUEST_FAILED'));
     },
 

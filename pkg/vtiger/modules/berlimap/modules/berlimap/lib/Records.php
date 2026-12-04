@@ -23,7 +23,7 @@ final class BerliMapRecords
         $model = Vtiger_Module_Model::getInstance($module);
         $privileges = Users_Privileges_Model::getCurrentUserPrivilegesModel();
         if (!$model || !$model->isActive() || !$privileges->hasModulePermission($model->getId())
-            || !Users_Privileges_Model::isPermitted($module, 'DetailView')) { throw new AppException('LBL_PERMISSION_DENIED'); }
+            || !Users_Privileges_Model::isPermitted($module, 'DetailView')) { throw new AppException(vtranslate('LBL_PERMISSION_DENIED', 'Vtiger')); }
     }
 
     /**
@@ -37,14 +37,14 @@ final class BerliMapRecords
     {
         self::requireModule('berlimap');
         if (!is_string($module) || !isset(self::MODULES[$module]) || !(is_int($viewId) || is_string($viewId)) || !ctype_digit((string)$viewId) || (int)$viewId < 1) {
-            throw new AppException('LBL_PERMISSION_DENIED');
+            throw new AppException(vtranslate('LBL_PERMISSION_DENIED', 'Vtiger'));
         }
         self::requireModule($module);
         $views = array_map(static fn($view) => (int)$view->getId(), CustomView_Record_Model::getAll($module));
         $db = PearDatabase::getInstance();
         $view = $db->pquery('SELECT entitytype FROM vtiger_customview WHERE cvid=?', [(int)$viewId]);
         if (!in_array((int)$viewId, $views, true) || !$view || !$db->num_rows($view)
-            || $db->query_result($view, 0, 'entitytype') !== $module) { throw new AppException('LBL_PERMISSION_DENIED'); }
+            || $db->query_result($view, 0, 'entitytype') !== $module) { throw new AppException(vtranslate('LBL_PERMISSION_DENIED', 'Vtiger')); }
         $mapping = self::MODULES[$module];
         $fields = Vtiger_Module_Model::getInstance($module)->getFields();
         $visible = array_filter($fields, static fn($field) => $field->isViewable());

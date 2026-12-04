@@ -29,7 +29,7 @@ class berlimap_SpatialSearch_Action extends Vtiger_Action_Controller
         BerliMapRecords::requireModule('berlimap');
         if ($request->get('mode') === 'center') { return; }
         $module = $request->get('targetModule');
-        if (!is_string($module) || !isset(BerliMapRecords::MODULES[$module])) { throw new AppException('LBL_PERMISSION_DENIED'); }
+        if (!is_string($module) || !isset(BerliMapRecords::MODULES[$module])) { throw new AppException(vtranslate('LBL_PERMISSION_DENIED', 'Vtiger')); }
         BerliMapRecords::requireModule($module);
     }
 
@@ -43,7 +43,7 @@ class berlimap_SpatialSearch_Action extends Vtiger_Action_Controller
         $this->checkPermission($request);
         if ($request->get('mode') === 'center') { $result = $this->center($request); }
         elseif ($request->get('mode') === 'search') { $result = $this->search($request); }
-        else { throw new AppException('LBL_PERMISSION_DENIED'); }
+        else { throw new AppException(vtranslate('LBL_PERMISSION_DENIED', 'Vtiger')); }
         $response = new Vtiger_Response();
         $response->setResult($result);
         $response->emit();

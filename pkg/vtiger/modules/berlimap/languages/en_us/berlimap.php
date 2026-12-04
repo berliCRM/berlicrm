@@ -79,6 +79,7 @@ $jsLanguageStrings += [
     'JS_MAP_FINDING_CENTER' => 'Resolving the centre using the existing Google geocoder …',
     'JS_MAP_CENTER_APPROX' => 'Approximate centre found. Please check the map position.',
     'JS_MAP_CENTER_FOUND' => 'Centre found. Check the radius and choose Search.',
+    'JS_MAP_PERMISSION_DENIED' => 'Permission denied',
     'JS_MAP_REQUEST_FAILED' => 'The request could not be completed. Please try again.',
     'JS_MAP_LOCATION_FAILED' => 'Your location is unavailable. Use a map click or an address instead.',
     'JS_MAP_LOCATING' => 'The browser is determining your location …',

@@ -81,6 +81,7 @@ $jsLanguageStrings += [
     'JS_MAP_FINDING_CENTER' => 'Mittelpunkt wird mit der vorhandenen Google-Geokodierung ermittelt …',
     'JS_MAP_CENTER_APPROX' => 'Ungefährer Mittelpunkt ermittelt. Bitte die Position auf der Karte prüfen.',
     'JS_MAP_CENTER_FOUND' => 'Mittelpunkt ermittelt. Jetzt Radius prüfen und „Suchen“ wählen.',
+    'JS_MAP_PERMISSION_DENIED' => 'Sie haben dafür keine Berechtigung!',
     'JS_MAP_REQUEST_FAILED' => 'Die Anfrage konnte nicht abgeschlossen werden. Bitte erneut versuchen.',
     'JS_MAP_LOCATION_FAILED' => 'Der eigene Standort ist nicht verfügbar. Bitte Kartenklick oder Adresssuche verwenden.',
     'JS_MAP_LOCATING' => 'Der Browser ermittelt den eigenen Standort …',

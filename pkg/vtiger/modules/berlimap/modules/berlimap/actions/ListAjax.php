@@ -44,7 +44,7 @@ class berlimap_ListAjax_Action extends Vtiger_BasicAjax_Action
     {
         BerliMapRecords::requireModule('berlimap');
         $mode = $request->get('mode');
-        if (!in_array($mode, ['getGeoData', 'getGeoDistance'], true)) { throw new AppException('LBL_PERMISSION_DENIED'); }
+        if (!in_array($mode, ['getGeoData', 'getGeoDistance'], true)) { throw new AppException(vtranslate('LBL_PERMISSION_DENIED', 'Vtiger')); }
         $this->invokeExposedMethod($mode, $request);
     }
 

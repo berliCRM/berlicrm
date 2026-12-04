@@ -1,9 +1,9 @@
-berlimap 3.5 – Core-Version
+berlimap 3.5.2 – Core-Version
 ==========================
 
 Installation / Aktualisierung
 -----------------------------
-Das Paket build/berlimap-3.5.zip über den Modulmanager manuell installieren
+Das Paket build/berlimap-3.5.2.zip über den Modulmanager manuell installieren
 beziehungsweise das vorhandene Modul damit aktualisieren. Identischer
 Paketstand: packages/vtiger/optional/berlimap.zip.
 Nach dem Update die CRM-Seite mit geleertem Browsercache neu laden.
@@ -86,7 +86,7 @@ Die Statusmeldung reserviert stets zwei Textzeilen, auf kleinen Ansichten
 vier. Längere Meldungen sind innerhalb der Statusbox scrollbar. Wechselnde
 Lade- und Treffermeldungen verschieben die Karte beim Zoomen nicht mehr.
 
-Gruppenmarker ab berlimap 3.5
+Gruppenmarker ab berlimap 3.5.2
 -----------------------------------
 Auch kleine Treffermengen werden nach Bildschirmabstand (40 Pixel) als
 anklickbare Zahlen zusammengefasst. Ein Klick zoomt zur Gruppe. Beim
@@ -97,3 +97,9 @@ Datensätze an identischer Position sind in der Nahansicht über eine
 scrollbare Auswahlliste im Popup einzeln erreichbar.
 Die Anzahl der Kartenelemente folgt der aktuellen Gruppierung; die Anzahl
 der Datensätze bleibt unverändert. Nach dem Update den Browsercache leeren.
+
+Berechtigungsfehler werden in der gewählten CRM-Sprache angezeigt, auch wenn
+ein älterer Endpunkt den Schlüssel LBL_PERMISSION_DENIED zurückgibt.
+
+Ein Spinner direkt hinter dem Statushinweis zeigt laufende Kartenabfragen an.
+Nach Erfolg, Fehler oder Abbruch wird er wieder ausgeblendet.

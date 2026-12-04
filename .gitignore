@@ -43,4 +43,4 @@ logs/installLog.txt
 # berlimap: keep local tooling and older builds out of commits.
 /build/berlimap/
 /build/berlimap-*.zip
-!/build/berlimap-3.5.zip
+!/build/berlimap-3.5.2.zip
