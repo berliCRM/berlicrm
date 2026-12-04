@@ -73,6 +73,7 @@ $jsLanguageStrings = array(
   'JS_UPDATED_MODULE' => 'module was updated successfully',
 );
 $languageStrings += [
+    'LBL_MODULE_PACKAGE_INSTALLATION_BLOCKED' => 'Package installation and updates through Module Manager are disabled for this CRM installation by the server configuration. Please contact the operator.',
     'LBL_MODULE_PACKAGE_INVALID' => 'The uploaded package is missing or does not match the confirmed module details. Please upload the ZIP file again.',
     'LBL_MODULE_PACKAGE_OPERATION_FAILED' => 'The package could not be imported or updated. Please check the package and version number; an update requires a newer version.',
     'LBL_MODULE_PACKAGE_CLEANUP_FAILED' => 'The package was installed, but the uploaded ZIP file could not be removed afterwards.',

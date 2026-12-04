@@ -77,6 +77,7 @@ $jsLanguageStrings = array(
  );
 
 $languageStrings += [
+    'LBL_MODULE_PACKAGE_INSTALLATION_BLOCKED' => 'Die Installation und Aktualisierung von Paketen über den Modulmanager ist für diese CRM-Installation durch die Serverkonfiguration gesperrt. Bitte wenden Sie sich an den Betreiber.',
     'LBL_MODULE_PACKAGE_INVALID' => 'Die hochgeladene Paketdatei fehlt oder passt nicht zu den bestätigten Moduldetails. Bitte die ZIP-Datei erneut hochladen.',
     'LBL_MODULE_PACKAGE_OPERATION_FAILED' => 'Das Paket konnte nicht importiert oder aktualisiert werden. Bitte Paket und Versionsnummer prüfen; eine Aktualisierung benötigt eine neuere Version.',
     'LBL_MODULE_PACKAGE_CLEANUP_FAILED' => 'Das Paket wurde installiert, die hochgeladene ZIP-Datei konnte anschließend jedoch nicht entfernt werden.',

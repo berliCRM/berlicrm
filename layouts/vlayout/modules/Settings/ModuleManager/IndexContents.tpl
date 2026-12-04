@@ -11,6 +11,9 @@
 -->*}
 {strip}	
 	<div class="well contentsBackground">
+		{if !$MODULE_PACKAGE_INSTALLATION_ALLOWED}
+			<div class="alert alert-info" role="status">{vtranslate('LBL_MODULE_PACKAGE_INSTALLATION_BLOCKED', 'Settings:ModuleManager')}</div>
+		{/if}
 		<div class="row-fluid">
 			<span class="span12">
 					{foreach item=MODULE_MODEL key=MODULE_ID from=$ALL_MODULES}

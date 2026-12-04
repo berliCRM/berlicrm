@@ -44,3 +44,8 @@ logs/installLog.txt
 /build/berlimap/
 /build/berlimap-*.zip
 !/build/berlimap-3.5.2.zip
+
+# Local Module Manager security update artifacts.
+/build/README-modulemanager-security.txt
+/build/berlicrm-modulemanager-security-20261204.zip
+/tests/security/module-manager-package-policy.php

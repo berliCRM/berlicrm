@@ -71,7 +71,11 @@
 			</table>
 		</div>
 		<div class="row-fluid" style="padding: 20px 0px;">
+			{if $MODULE_PACKAGE_INSTALLATION_ALLOWED}
 			<a href="index.php?module=ModuleManager&parent=Settings&view=ModuleImport&mode=importUserModuleStep1">{vtranslate('LBL_INSTALL_FROM_ZIP', $QUALIFIED_MODULE)}</a>
+			{else}
+				<div class="alert alert-info" role="status">{vtranslate('LBL_MODULE_PACKAGE_INSTALLATION_BLOCKED', $QUALIFIED_MODULE)}</div>
+			{/if}
 		</div>
 	</div>
 {/strip}

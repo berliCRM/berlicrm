@@ -12,6 +12,7 @@
  * All Rights Reserved.
  ************************************************************************************/
 require_once 'vtlib/Vtiger/Layout.php';
+require_once 'modules/Settings/ModuleManager/models/PackagePolicy.php';
 
 /** Provides module status changes and reliable ZIP installation results. */
 class Settings_ModuleManager_Basic_Action extends Settings_Vtiger_IndexAjax_View
@@ -68,6 +69,7 @@ class Settings_ModuleManager_Basic_Action extends Settings_Vtiger_IndexAjax_View
         $bufferLevel = ob_get_level();
         ob_start();
         try {
+            Settings_ModuleManager_PackagePolicy_Model::assertInstallationAllowed();
             $name = $request->get('module_import_name');
             $file = $request->get('module_import_file');
             $type = $request->get('module_import_type');
