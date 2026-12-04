@@ -14,7 +14,8 @@
 		<div class="row-fluid">
 			<span class="span12">
 					{foreach item=MODULE_MODEL key=MODULE_ID from=$ALL_MODULES}
-						{$MODULE_MODEL->get('name')}  &nbsp;&nbsp;
+						{assign var=MODULE_VERSION value=$MODULE_MODEL->get('version')|default:''|regex_replace:'/^\s+|\s+$/':''}
+						{$MODULE_MODEL->get('name')}{if $MODULE_VERSION ne ''} ({$MODULE_VERSION|escape:'html'}){/if}  &nbsp;&nbsp;
 						{if $MODULE_MODEL->isEntityModule() eq true}
 							{$MODULE_MODEL->getSettingLinks()} &nbsp;&nbsp; 
 						{/if}<br>
