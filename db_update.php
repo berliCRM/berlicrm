@@ -9,8 +9,8 @@
  * Workflow mail audit installation/upgrades run before the release guard so
  * existing systems can acquire or repair the feature even within one CRM release.
  * The existing berlicrm_mailtracker schema and records remain unchanged.
- * Recent package upgrades and missing RecycleBin installations are repaired even
- * when the CRM release tag is already current.
+ * Module packages are discovered from the deployment and reconciled by manifest
+ * version, including missing modules and installations with an already current CRM release.
  *
  * @package berliCRM
  */
@@ -99,73 +99,39 @@ require_once 'include/utils/utils.php';
 require_once 'include/utils/VersionUtils.php';
 require_once __DIR__ . '/include/utils/PBXManagerCleanup.php';
 require_once __DIR__ . '/include/utils/HelpDeskEmailTemplate.php';
-require_once __DIR__ . '/include/utils/RecentModuleUpdate.php';
+require_once __DIR__ . '/include/utils/ModulePackageUpdate.php';
 include_once 'vtlib/Vtiger/Module.php';
 include_once 'include/Webservices/Utils.php';
 require_once 'vtlib/Vtiger/Package.php';
 require_once('modules/Install/models/InitSchema.php');
 
 /**
- * Updates installed modules from available mandatory and optional ZIP packages.
- *
- * @return void
+ * Run generic package reconciliation and render failures before advancing the CRM release.
+ * @param array $updateStatuses Updater result cards.
+ * @param callable $renderUpdatePage Buffered result-page renderer.
+ * @return array|null Package report, or null when the failure page has already been rendered.
  */
-function berli_updateAllModules() {
-    echo "<br>\n Updating all modules automatically... ";
-    $moduleFolders = array('packages/vtiger/mandatory', 'packages/vtiger/optional');
-
-    foreach ($moduleFolders as $moduleFolder) {
-        if ($handle = opendir($moduleFolder)) {
-            while (false != ($file = readdir($handle))) {
-
-                // only zip files
-                $parts = explode('.', $file);
-                if (end($parts) !== 'zip') {
-                    continue;
-                }
-                array_pop($parts);
-                //$zipName = implode('', $parts);
-
-                $packagepath = "$moduleFolder/$file";
-                $package = new Vtiger_Package();
-                $moduleName = $package->getModuleNameFromZip($packagepath);
-
-                if ($moduleName) {
-                    echo "<br>\n Auto-update for module: {$moduleName} ";
-                    berli_updateModuleByName($moduleName, $moduleFolder, $file);
-                }
-            }
-            closedir($handle);
-        }
-    }
-    echo "<br>\n Finished automatic module updates. ";
-}
-/**
- * Updates an installed module from a package; skips modules not yet installed.
- *
- * @param string $moduleName Module name used in progress messages.
- * @param string $moduleFolder Directory containing the ZIP package.
- * @param string $file ZIP filename.
- * @return void
- */
-function berli_updateModuleByName($moduleName, $moduleFolder, $file) {
-    $packagepath = "$moduleFolder/$file";
-    $package = new Vtiger_Package();
-    $module = $package->getModuleNameFromZip($packagepath);
-    if ($module != null) {
-        $moduleInstance = Vtiger_Module::getInstance($module);
-
-        if (!$moduleInstance) {
-            echo "<br>\n Module {$moduleName} is not installed. Skipping update.";
-            return; // installVtlibModule($module, $packagepath);
-        }
-        else{
-            echo "<br>\n Updating module {$moduleName}... ";
-            updateVtlibModule($module, $packagepath);
-        }
+function berli_updateModulePackages(array &$updateStatuses, callable $renderUpdatePage): ?array {
+    global $adb;
+    $updateStatuses['modules']['state'] = 'running';
+    $updateStatuses['modules']['message'] = 'Comparing shipped module package versions with registered modules.';
+    try {
+        $report = (new BerliCRM_Module_Package_Update($adb, __DIR__))->run();
+        $updateStatuses['modules']['state'] = 'success';
+        $updateStatuses['modules']['message'] = implode(' ', $report['messages']);
+        echo PHP_EOL . implode(PHP_EOL, $report['messages']) . PHP_EOL;
+        return $report;
+    } catch (Throwable $exception) {
+        error_log('berliCRM packaged module update: ' . $exception);
+        $updateStatuses['modules']['state'] = 'error';
+        $updateStatuses['modules']['message'] = $exception->getMessage();
+        $updateStatuses['crm']['state'] = 'error';
+        $updateStatuses['crm']['message'] = 'The CRM release was not advanced because a module package update failed.';
+        echo PHP_EOL . 'Module package update error: ' . $exception->getMessage() . PHP_EOL;
+        $renderUpdatePage('Core module packages could not be updated.', 'error');
+        return null;
     }
 }
-
 
 /**
  * Adds missing module blocks and fields described by the update configuration.
@@ -363,24 +329,9 @@ try {
     $renderUpdatePage('Ticket email template could not be configured.', 'error');
     exit(1);
 }
-$updateStatuses['modules']['state'] = 'running';
-$updateStatuses['modules']['message'] = 'Checking package changes since release 1.1.4 and missing RecycleBin installations.';
-try {
-    $moduleReport = (new BerliCRM_Recent_Module_Update($adb, __DIR__))->run();
-    $updateStatuses['modules']['state'] = 'success';
-    $updateStatuses['modules']['message'] = implode(' ', $moduleReport['messages']);
-    echo PHP_EOL . implode(PHP_EOL, $moduleReport['messages']) . PHP_EOL;
-} catch (Throwable $exception) {
-    error_log('berliCRM packaged module update: ' . $exception);
-    $updateStatuses['modules']['state'] = 'error';
-    $updateStatuses['modules']['message'] = $exception->getMessage();
-    $updateStatuses['crm']['state'] = 'skipped';
-    $updateStatuses['crm']['message'] = 'The CRM release was not advanced because a module package update failed.';
-    echo PHP_EOL . 'Module package update error: ' . $exception->getMessage() . PHP_EOL;
-    $renderUpdatePage('Core module packages could not be updated.', 'error');
-    return;
-}
 if ($installedtag == $current_release_tag) {
+    $moduleReport = berli_updateModulePackages($updateStatuses, $renderUpdatePage);
+    if ($moduleReport === null) { return; }
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'The installed release is already current.';
     $renderUpdatePage($moduleReport['changed']
@@ -1724,8 +1675,9 @@ require_once 'modules/Settings/Datev/models/Module.php';
 Settings_Datev_Module_Model::registerAll();
 echo "<br>\n Install DATEV export END ";
 
-// Update all packaged modules before recording the successfully installed release.
-berli_updateAllModules();
+// Older CRM releases finish their schema migrations before installing/upgrading module packages.
+$moduleReport = berli_updateModulePackages($updateStatuses, $renderUpdatePage);
+if ($moduleReport === null) { return; }
 
 BerliCRM_Version_Utils::setInstalledTag($adb, $current_release_tag, $vtiger_current_version);
 echo "<h2>Finished updating to $current_release_tag!</h2>";
