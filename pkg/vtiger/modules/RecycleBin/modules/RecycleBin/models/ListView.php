@@ -1,4 +1,8 @@
 <?php
+/**
+ * Builds the permitted deleted-record list and its paging data.
+ * @package RecycleBin
+ */
 /*+***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -8,6 +12,7 @@
  * All Rights Reserved.
  *************************************************************************************/
 
+/** Builds the permitted deleted-record list and its paging data. */
 class RecycleBin_ListView_Model extends Vtiger_ListView_Model {
 
 	/**
@@ -125,6 +130,10 @@ class RecycleBin_ListView_Model extends Vtiger_ListView_Model {
 	}
 
     // switch "modified by" label for "deleted by"
+	/**
+	 * Provide the native getListViewHeaders operation.
+	 * @return void
+	 */
 	public function getListViewHeaders() {
         $headerFieldModels = parent::getListViewHeaders();
 		if (isset($headerFieldModels['modifiedby']) && is_object($headerFieldModels['modifiedby'])) {

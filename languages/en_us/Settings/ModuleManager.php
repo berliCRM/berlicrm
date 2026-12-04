@@ -1,4 +1,8 @@
 <?php
+/**
+ * Localized Module Manager interface and package-operation results.
+ * @package Settings.ModuleManager
+ */
 /*+***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -68,3 +72,26 @@ $jsLanguageStrings = array(
   'JS_UPDATE_SUCCESSFULL' => 'Update Successfull',
   'JS_UPDATED_MODULE' => 'module was updated successfully',
 );
+$languageStrings += [
+    'LBL_MODULE_UPLOAD_FAILED' => 'The package could not be uploaded. Please check the upload limit and upload directory permissions and try again.',
+    'LBL_MODULE_FILES_WITHOUT_REGISTRATION' => 'The module directory already exists, but the module is not registered in the database. You can complete installation using the uploaded package. Files supplied by the package will be replaced; the directory will not be deleted.',
+    'LBL_MODULE_REPAIR_CONFIRM' => 'Use this package with the existing module files and complete installation.',
+    'LBL_MODULE_REPAIR_CONFIRM_REQUIRED' => 'Module files already exist. Please confirm in the import dialog that installation should be completed using these files.',
+    'LBL_MODULE_ALREADY_REGISTERED' => 'The module is already registered. Please upload the package again and use the update action.',
+    'LBL_MODULE_NOT_REGISTERED' => 'The module is not registered. Please upload the package again and use the import action.',
+    'LBL_MODULE_PACKAGE_INSTALLATION_BLOCKED' => 'Package installation and updates through Module Manager are disabled for this CRM installation by the server configuration. Please contact the operator.',
+    'LBL_MODULE_PACKAGE_INVALID' => 'The uploaded package is missing or does not match the confirmed module details. Please upload the ZIP file again.',
+    'LBL_MODULE_PACKAGE_OPERATION_FAILED' => 'The package could not be imported or updated. Please check the package and version number; an update requires a newer version.',
+    'LBL_MODULE_PACKAGE_CLEANUP_FAILED' => 'The package was installed, but the uploaded ZIP file could not be removed afterwards.',
+];
+
+$jsLanguageStrings += [
+    'JS_MODULE_UPLOAD_RUNNING' => 'Uploading and verifying package. Please wait …',
+    'JS_MODULE_IMPORT_RUNNING' => 'Installing module. Please wait …',
+    'JS_MODULE_UPDATE_RUNNING' => 'Updating module. Please wait …',
+    'JS_IMPORT_FAILED' => 'Import failed',
+    'JS_UPDATE_FAILED' => 'Update failed',
+    'JS_MODULE_OPERATION_FAILED' => 'The package could not be imported or updated.',
+    'JS_MODULE_RESULT_UNCONFIRMED' => 'Result unavailable',
+    'JS_MODULE_RESPONSE_FAILED' => 'No valid server response was received. Please check the module status and installation log before starting the operation again.',
+];

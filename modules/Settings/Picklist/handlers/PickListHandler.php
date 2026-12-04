@@ -1,7 +1,20 @@
 <?php
+/**
+ * Keeps picklist references in filters and workflow task objects synchronized after rename or deletion.
+ *
+ * @package berliCRM.Picklist
+ */
 
+/** Updates dependent settings using PHP 8-compatible object and JSON access. */
 class PickListHandler extends VTEventHandler {
 
+	/**
+	 * Dispatch a picklist rename or deletion to its dependent configuration updates.
+	 *
+	 * @param string $eventName Picklist event name.
+	 * @param array $entityData Field, module and replacement values supplied by the picklist model.
+	 * @return void
+	 */
 	function handleEvent($eventName, $entityData) {
 		global $adb;
 
@@ -14,7 +27,8 @@ class PickListHandler extends VTEventHandler {
 	
 	/**
 	 * Function to perform operation after picklist rename
-	 * @param type $entityData
+	 * @param array $entityData Field, module and old/new or deleted/replacement values.
+	 * @return void
 	 */
 	function operationsAfterPicklistRename($entityData) {
 		
@@ -81,13 +95,13 @@ class PickListHandler extends VTEventHandler {
 		}
 		
 		//update Workflows values
-		$query= 'SELECT workflow_id,test FROM com_vtiger_workflows where module_name=? AND test != "" AND test IS NOT NULL AND test !="null" AND test LIKE "%'.$oldValue.'%"';
-		$result = $db->pquery($query, array($moduleName));
+		$query= 'SELECT workflow_id,test FROM com_vtiger_workflows where module_name=? AND test != "" AND test IS NOT NULL AND test !="null" AND test LIKE ?';
+		$result = $db->pquery($query, array($moduleName, '%' . $oldValue . '%'));
 		$num_rows = $db->num_rows($result);
 		for($i = 0;$i < $num_rows; $i++) {
 			$row = $db->query_result_rowdata($result, $i);
 			$condition = decode_html($row['test']);
-			$decodedArrayConditions = json_decode($condition);
+			$decodedArrayConditions = json_decode($condition, true);
 			if(!empty($decodedArrayConditions)){
 				foreach($decodedArrayConditions as $key=>$condition) {
 					if($condition['fieldname'] == $pickListFieldName){
@@ -109,8 +123,8 @@ class PickListHandler extends VTEventHandler {
 		}
 		
 		//update workflow task
-		$query = 'SELECT task,task_id,workflow_id FROM com_vtiger_workflowtasks where task LIKE "%'.$oldValue.'%"';
-		$result = $db->pquery($query, array());
+		$query = 'SELECT task,task_id,workflow_id FROM com_vtiger_workflowtasks where task LIKE ?';
+		$result = $db->pquery($query, array('%' . $oldValue . '%'));
 		$num_rows = $db->num_rows($result);
 		
 		for ($i = 0; $i < $num_rows; $i++) {
@@ -122,8 +136,10 @@ class PickListHandler extends VTEventHandler {
 			require_once("modules/com_vtiger_workflow/VTTaskManager.inc");
 			require_once 'modules/com_vtiger_workflow/tasks/'.$className.'.inc';
 			$unserializeTask = unserialize($task);
-			if(array_key_exists("field_value_mapping",$unserializeTask)) {
-				$fieldMapping = json_decode($unserializeTask->field_value_mapping);
+			$taskProperties = is_object($unserializeTask) ? get_object_vars($unserializeTask) : array();
+			$taskFieldName = $pickListFieldName;
+			if(array_key_exists("field_value_mapping",$taskProperties)) {
+				$fieldMapping = json_decode($unserializeTask->field_value_mapping, true);
 				if (!empty($fieldMapping)) {
 					foreach ($fieldMapping as $key => $condition) {
 						if ($condition['fieldname'] == $pickListFieldName) {
@@ -146,27 +162,27 @@ class PickListHandler extends VTEventHandler {
 				}
 			} else {
 				if($className == 'VTCreateEventTask') {
-					if($pickListFieldName == 'eventstatus') {
-						$pickListFieldName = 'status';
-					} elseif($pickListFieldName == 'activitytype') {
-						$pickListFieldName = 'eventType';
+					if($taskFieldName == 'eventstatus') {
+						$taskFieldName = 'status';
+					} elseif($taskFieldName == 'activitytype') {
+						$taskFieldName = 'eventType';
 					}
 				} elseif($className == 'VTCreateTodoTask'){
-					if($pickListFieldName == 'taskstatus') {
-						$pickListFieldName = 'status';
-					} elseif($pickListFieldName == 'taskpriority') {
-						$pickListFieldName = 'priority';
+					if($taskFieldName == 'taskstatus') {
+						$taskFieldName = 'status';
+					} elseif($taskFieldName == 'taskpriority') {
+						$taskFieldName = 'priority';
 					}
 				}
-				if(array_key_exists($pickListFieldName, $unserializeTask)){
-					$value = $unserializeTask->$pickListFieldName;
+				if(array_key_exists($taskFieldName, $taskProperties)){
+					$value = $unserializeTask->$taskFieldName;
 					$explodedValueArray = explode(',', $value);
 					$arrayKey = array_search($oldValue, $explodedValueArray);
 					if ($arrayKey !== false) {
 						$explodedValueArray[$arrayKey] = $newValue;
 					}
 					$value = implode(',', $explodedValueArray);
-					$unserializeTask->$pickListFieldName = $value;
+					$unserializeTask->$taskFieldName = $value;
 					$serializeTask = serialize($unserializeTask);
 					$query = 'UPDATE com_vtiger_workflowtasks SET task=? where workflow_id=? AND task_id=?';
 					$db->pquery($query, array($serializeTask, $row['workflow_id'], $row['task_id']));
@@ -177,7 +193,8 @@ class PickListHandler extends VTEventHandler {
 	
 	/**
 	 * Function to perform operation after picklist delete
-	 * @param type $entityData
+	 * @param array $entityData Field, module and old/new or deleted/replacement values.
+	 * @return void
 	 */
 	function operationsAfterPicklistDelete($entityData) {
 		$db = PearDatabase::getInstance();
@@ -265,8 +282,8 @@ class PickListHandler extends VTEventHandler {
 		
 		foreach ($valueToDelete as $value) {
 			//update workflow task
-			$query = 'SELECT task,task_id,workflow_id FROM com_vtiger_workflowtasks where task LIKE "%' . $value . '%"';
-			$result = $db->pquery($query, array());
+			$query = 'SELECT task,task_id,workflow_id FROM com_vtiger_workflowtasks where task LIKE ?';
+			$result = $db->pquery($query, array('%' . $value . '%'));
 			$num_rows = $db->num_rows($result);
 
 			for ($i = 0; $i < $num_rows; $i++) {
@@ -278,8 +295,10 @@ class PickListHandler extends VTEventHandler {
 				require_once("modules/com_vtiger_workflow/VTTaskManager.inc");
 				require_once 'modules/com_vtiger_workflow/tasks/' . $className . '.inc';
 				$unserializeTask = unserialize($task);
-				if (array_key_exists("field_value_mapping", $unserializeTask)) {
-					$fieldMapping = json_decode($unserializeTask->field_value_mapping);
+				$taskProperties = is_object($unserializeTask) ? get_object_vars($unserializeTask) : array();
+				$taskFieldName = $pickListFieldName;
+				if (array_key_exists("field_value_mapping", $taskProperties)) {
+					$fieldMapping = json_decode($unserializeTask->field_value_mapping, true);
 					if (!empty($fieldMapping)) {
 						foreach ($fieldMapping as $key => $condition) {
 							if ($condition['fieldname'] == $pickListFieldName) {
@@ -304,20 +323,20 @@ class PickListHandler extends VTEventHandler {
 					}
 				} else {
 					if ($className == 'VTCreateEventTask') {
-						if ($pickListFieldName == 'eventstatus') {
-							$pickListFieldName = 'status';
-						} elseif ($pickListFieldName == 'activitytype') {
-							$pickListFieldName = 'eventType';
+						if ($taskFieldName == 'eventstatus') {
+							$taskFieldName = 'status';
+						} elseif ($taskFieldName == 'activitytype') {
+							$taskFieldName = 'eventType';
 						}
 					} elseif ($className == 'VTCreateTodoTask') {
-						if ($pickListFieldName == 'taskstatus') {
-							$pickListFieldName = 'status';
-						} elseif ($pickListFieldName == 'taskpriority') {
-							$pickListFieldName = 'priority';
+						if ($taskFieldName == 'taskstatus') {
+							$taskFieldName = 'status';
+						} elseif ($taskFieldName == 'taskpriority') {
+							$taskFieldName = 'priority';
 						}
 					}
-					if (array_key_exists($pickListFieldName, $unserializeTask)) {
-						$value = $unserializeTask->$pickListFieldName;
+					if (array_key_exists($taskFieldName, $taskProperties)) {
+						$value = $unserializeTask->$taskFieldName;
 						$explodedValueArray = explode(',', $value);
 						foreach ($valueToDelete as $value) {
 							$arrayKey = array_search($value, $explodedValueArray);
@@ -326,7 +345,7 @@ class PickListHandler extends VTEventHandler {
 							}
 						}
 						$value = implode(',', $explodedValueArray);
-						$unserializeTask->$pickListFieldName = $value;
+						$unserializeTask->$taskFieldName = $value;
 						$serializeTask = serialize($unserializeTask);
 						$query = 'UPDATE com_vtiger_workflowtasks SET task=? where workflow_id=? AND task_id=?';
 						$db->pquery($query, array($serializeTask, $row['workflow_id'], $row['task_id']));

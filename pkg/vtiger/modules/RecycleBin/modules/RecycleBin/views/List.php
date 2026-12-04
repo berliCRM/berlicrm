@@ -1,4 +1,8 @@
 <?php
+/**
+ * Renders the recycle-bin list with signatures compatible with the Core view hierarchy.
+ * @package RecycleBin
+ */
 /*+**********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -8,8 +12,21 @@
  * All Rights Reserved.
  ************************************************************************************/
 
+/** Renders the recycle-bin list with signatures compatible with the Core view hierarchy. */
 class RecycleBin_List_View extends Vtiger_Index_View {
 
+	/** @var array|false Cached list headers. */
+	protected $listViewHeaders = false;
+	/** @var array|false Cached deleted-record entries. */
+	protected $listViewEntries = false;
+	/** @var int|false Cached deleted-record count. */
+	protected $listViewCount = false;
+
+	/**
+	 * Apply the native recycle-bin module/action permission checks.
+	 * @param Vtiger_Request $request Authenticated CRM request.
+	 * @return bool|void
+	 */
 	function checkPermission(Vtiger_Request $request) {
 		$moduleName = $request->getModule();
 		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
@@ -20,7 +37,13 @@ class RecycleBin_List_View extends Vtiger_Index_View {
 		}
 	}
 
-	public function preProcess (Vtiger_Request $request, bool $display=true): void {
+	/**
+	 * Prepare the view or action using the Core lifecycle contract.
+	 * @param Vtiger_Request $request Authenticated CRM request.
+	 * @param bool $display Whether preprocessing output is displayed.
+	 * @return void
+	 */
+	public function preProcess(Vtiger_Request $request, bool $display = true): void {
 		parent::preProcess($request, false);
 		$viewer = $this->getViewer ($request);
 		$moduleName = $request->getModule();
@@ -39,10 +62,20 @@ class RecycleBin_List_View extends Vtiger_Index_View {
 		}
 	}
 
+	/**
+	 * Return the native list preprocessing template.
+	 * @param Vtiger_Request $request Authenticated CRM request.
+	 * @return string
+	 */
 	protected function preProcessTplName(Vtiger_Request $request): string {
 		return 'ListViewPreProcess.tpl';
 	}
 
+	/**
+	 * Dispatch the authenticated recycle-bin request.
+	 * @param Vtiger_Request $request Authenticated CRM request.
+	 * @return void
+	 */
 	function process (Vtiger_Request $request) {
 		$viewer = $this->getViewer ($request);
 		$moduleName = $request->getModule();
@@ -56,6 +89,11 @@ class RecycleBin_List_View extends Vtiger_Index_View {
 		$viewer->view('ListViewContents.tpl', $moduleName);
 	}
 
+    /**
+     * Complete the view or action using the Core lifecycle contract.
+     * @param Vtiger_Request $request Authenticated CRM request.
+     * @return void
+     */
     public function postProcess(Vtiger_Request $request): void {
         $viewer = $this->getViewer ($request);
 		$moduleName = $request->getModule();
@@ -64,7 +102,7 @@ class RecycleBin_List_View extends Vtiger_Index_View {
 		parent::postProcess($request);
     }
 
-	/*
+	/**
 	 * Function to initialize the required data in smarty to display the List View Contents
 	 */
 	public function initializeListViewContents(Vtiger_Request $request, Vtiger_Viewer $viewer) {

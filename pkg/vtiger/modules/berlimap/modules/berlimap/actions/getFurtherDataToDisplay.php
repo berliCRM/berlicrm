@@ -1,4 +1,8 @@
 <?php
+/**
+ * Preserves the native optional popup-content extension endpoint.
+ * @package berlimap
+ */
 /*+***********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -8,13 +12,16 @@
  * All Rights Reserved.
  *************************************************************************************/
 
+/** Provides the existing customer extension point for optional marker content. */
 class berlimap_getFurtherDataToDisplay_Action extends Vtiger_BasicAjax_Action {
 
+    /** Register the existing popup-content operation. */
     public function __construct() {
         parent::__construct();
         $this->exposeMethod('getDisplayData');
     }
 
+    /** @param Vtiger_Request $request Current CRM request. @return void */
     public function process(Vtiger_Request $request): void {
         $mode = $request->get('mode');
         if (!empty($mode)) {

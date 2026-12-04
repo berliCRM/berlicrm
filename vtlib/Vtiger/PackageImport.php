@@ -1,4 +1,8 @@
 <?php
+/**
+ * Imports vtlib module packages and supports explicit exception propagation for AJAX callers.
+ * @package vtlib
+ */
 /*+**********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.0
  * ("License"); You may not use this file except in compliance with the License
@@ -19,6 +23,15 @@ include_once('vtlib/Vtiger/Cron.php');
  */
 class Vtiger_PackageImport extends Vtiger_PackageExport
 {
+    /** @var bool Whether the calling UI handles installation exceptions itself. */
+    protected $propagateImportExceptions = false;
+
+    /** @param bool $propagate Whether to rethrow logged installation exceptions. @return void */
+    public function setImportExceptionPropagation(bool $propagate): void
+    {
+        $this->propagateImportExceptions = $propagate;
+    }
+
 
 	/**
 	 * Module Meta XML File (Parsed)
@@ -200,6 +213,7 @@ class Vtiger_PackageImport extends Vtiger_PackageExport
 		$manifestxml_found = false;
 		$languagefile_found = false;
 		$layoutfile_found = false;
+		$extensionfile_found = false;
 		$vtigerversion_found = false;
 
 		$modulename = null;
@@ -607,6 +621,7 @@ class Vtiger_PackageImport extends Vtiger_PackageExport
 			Vtiger_Utils::ModuleLog('PackageImport', "$tabname INSTALL FINISHED");
 		} catch (Exception $e) {
 			Vtiger_Utils::ModuleLog('PackageImport', $e);
+            if ($this->propagateImportExceptions) { throw $e; }
 		}
 	}
 

@@ -22,6 +22,7 @@
 				{foreach item=MODULE_MODEL key=MODULE_ID from=$ALL_MODULES}
 					{assign var=MODULE_NAME value=$MODULE_MODEL->get('name')}
 					{assign var=MODULE_ACTIVE value=$MODULE_MODEL->isActive()}
+					{assign var=MODULE_VERSION value=$MODULE_MODEL->get('version')|default:''|regex_replace:'/^\s+|\s+$/':''}
 					{if $COUNTER eq 2}
 						</tr><tr>
 						{assign var=COUNTER value=0}
@@ -44,7 +45,7 @@
 									<img class="alignMiddle" src="{vimage_path('DefaultModule.png')}" alt="{vtranslate($MODULE_NAME, $MODULE_NAME)}" title="{vtranslate($MODULE_NAME, $MODULE_NAME)}"/>
 								{/if}	
 							</span>
-							<span class="span5 moduleName {if !$MODULE_ACTIVE}dull {/if}"><h4>{vtranslate($MODULE_NAME, $MODULE_NAME)}</h4></span>
+							<span class="span5 moduleName {if !$MODULE_ACTIVE}dull {/if}"><h4>{vtranslate($MODULE_NAME, $MODULE_NAME)}{if $MODULE_VERSION ne ''} ({$MODULE_VERSION|escape:'html'}){/if}</h4></span>
                             {assign var=SETTINGS_LINKS value=$MODULE_MODEL->getSettingLinks()}
 							{if !in_array($MODULE_NAME, $RESTRICTED_MODULES_LIST) && (count($SETTINGS_LINKS) > 0)}
 								<span class="span3">
@@ -70,7 +71,11 @@
 			</table>
 		</div>
 		<div class="row-fluid" style="padding: 20px 0px;">
+			{if $MODULE_PACKAGE_INSTALLATION_ALLOWED}
 			<a href="index.php?module=ModuleManager&parent=Settings&view=ModuleImport&mode=importUserModuleStep1">{vtranslate('LBL_INSTALL_FROM_ZIP', $QUALIFIED_MODULE)}</a>
+			{else}
+				<div class="alert alert-info" role="status">{vtranslate('LBL_MODULE_PACKAGE_INSTALLATION_BLOCKED', $QUALIFIED_MODULE)}</div>
+			{/if}
 		</div>
 	</div>
 {/strip}
