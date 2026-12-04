@@ -31,7 +31,151 @@ Vtiger_List_Js('berlimap_List_Js', {
 
     /** Render an accessible non-HTML status message. */
     status: function (text, kind) {
-        jQuery('#berliStatus').removeClass('is-error is-warning').addClass(kind ? 'is-' + kind : '').text(text);
+        jQuery('#berliStatus,#berliMapStatus').removeClass('is-error is-warning').addClass(kind ? 'is-' + kind : '').text(text);
+    },
+
+    /** Observe native drag resizing, keyboard height controls and browser fullscreen transitions. */
+    registerMapSize: function () {
+        var self = this, frame = document.getElementById('berliMapFrame');
+        jQuery('#berliMapStatus').text(jQuery('#berliStatus').text());
+        jQuery('#berliMapHeight').on('input.berlimap change.berlimap', function () {
+            frame.style.height = Math.max(320, Math.min(1600, Number(this.value))) + 'px';
+            self.queueMapResize();
+        });
+        jQuery('#berliMapHeightReset').on('click.berlimap', function () { frame.style.height = ''; self.queueMapResize(); });
+        jQuery('#berliFullscreen').on('click.berlimap', function () { self.toggleMapFullscreen(); });
+        jQuery(document).on('fullscreenchange.berlimap webkitfullscreenchange.berlimap', function () {
+            var active = document.fullscreenElement || document.webkitFullscreenElement;
+            if (active === document.getElementById('berliMapCard')) { self.setMapFullscreen(true, false); }
+            else if (self.mapFullscreen && !self.fullscreenFallback) { self.setMapFullscreen(false, false); }
+        });
+        jQuery(document).on('keydown.berlimap', function (event) {
+            if (!self.mapFullscreen) { return; }
+            if (event.key === 'Escape') {
+                event.preventDefault(); event.stopImmediatePropagation(); self.toggleMapFullscreen();
+            } else if (event.key === 'Tab') {
+                var focusable = jQuery('#berliMapCard').find('button,input,select,a[href],[tabindex]').filter(':visible:not(:disabled)').filter(function () { return this.tabIndex >= 0; });
+                var edge = focusable[event.shiftKey ? 0 : focusable.length - 1];
+                if (document.activeElement === edge || !document.getElementById('berliMapCard').contains(document.activeElement)) {
+                    event.preventDefault(); focusable[event.shiftKey ? focusable.length - 1 : 0].focus();
+                }
+            }
+        });
+        if (typeof ResizeObserver !== 'undefined') {
+            this.mapResizeObserver = new ResizeObserver(function () { self.queueMapResize(); });
+            this.mapResizeObserver.observe(frame);
+        }
+        jQuery(window).on('resize.berlimap pointerup.berlimap', function () { self.queueMapResize(); });
+        this.queueMapResize();
+    },
+
+    /** Synchronize OpenLayers with physical dimensions while retaining the current centre and zoom. */
+    queueMapResize: function () {
+        var self = this;
+        if (this.mapResizeFrame) { return; }
+        this.mapResizeFrame = window.requestAnimationFrame(function () {
+            self.mapResizeFrame = null;
+            var view = self.map.getView(), center = view.getCenter(), resolution = view.getResolution();
+            if (!center || !resolution) { return; }
+            center = center.slice();
+            var before = (self.map.getSize() || [0, 0]).slice();
+            self.map.updateSize();
+            var size = self.map.getSize();
+            if (!size) { return; }
+            if (!self.mapFullscreen) {
+                var height = Math.round(document.getElementById('berliMapFrame').getBoundingClientRect().height);
+                jQuery('#berliMapHeight').val(height).attr('aria-valuetext', height + ' px');
+                jQuery('#berliMapHeightValue').text(height + ' px');
+            }
+            if (before[0] === size[0] && before[1] === size[1]) { return; }
+            self.userMapMove = false;
+            clearTimeout(self.viewportRefreshTimer);
+            view.setCenter(center); view.setResolution(resolution);
+            clearTimeout(self.mapResizeRefreshTimer);
+            self.mapResizeRefreshTimer = setTimeout(function () { self.refreshResizedMap(); }, 250);
+        });
+    },
+
+    /** Refresh bounded stored-coordinate results for an expanded viewport without refitting the camera. */
+    refreshResizedMap: function () {
+        if (this.loading) { this.resizeReloadPending = true; return; }
+        if (!this.mapDataReady || (!this.groupedLocations && !this.locationViewportActive)) { return; }
+        this.loadLocations(this.lastSpatialMode, this.areaFromExtent(this.map.getView().calculateExtent(this.map.getSize())));
+    },
+
+    /** Prefer browser fullscreen, with a browser-window fallback when the API is unavailable or denied. */
+    toggleMapFullscreen: function () {
+        var self = this, card = document.getElementById('berliMapCard');
+        if (this.fullscreenPending) { return; }
+        if (this.mapFullscreen && this.fullscreenFallback) { this.setMapFullscreen(false, true); return; }
+        var active = document.fullscreenElement || document.webkitFullscreenElement;
+        if (active !== card) { this.captureMapFullscreenLayout(); }
+        var operation = active === card ? (document.exitFullscreen || document.webkitExitFullscreen) : (card.requestFullscreen || card.webkitRequestFullscreen);
+        if (!operation) { this.setMapFullscreen(!this.mapFullscreen, true); return; }
+        this.fullscreenPending = true;
+        jQuery('#berliFullscreen').prop('disabled', true);
+        try {
+            var result = operation.call(active === card ? document : card);
+            if (result && typeof result.then === 'function') {
+                result.then(function () {
+                    self.setMapFullscreen((document.fullscreenElement || document.webkitFullscreenElement) === card, false);
+                }, function () {
+                    if (active === card) { self.fullscreenPending = false; jQuery('#berliFullscreen').prop('disabled', false); }
+                    else { self.setMapFullscreen(true, true); }
+                });
+            }
+        } catch (error) {
+            this.fullscreenPending = false;
+            jQuery('#berliFullscreen').prop('disabled', false);
+            if (active !== card) { this.setMapFullscreen(true, true); }
+        }
+    },
+
+    /** Capture the normal page before the browser changes its scroll position on fullscreen entry. */
+    captureMapFullscreenLayout: function () {
+        this.fullscreenScroll = [window.scrollX, window.scrollY];
+        this.fullscreenOverflow = [document.body.style.overflow, document.documentElement.style.overflow];
+    },
+
+    /** Enter/leave the same map surface, restoring layout, document scrolling and keyboard focus on exit. */
+    setMapFullscreen: function (active, fallback) {
+        var card = document.getElementById('berliMapCard');
+        this.fullscreenPending = false;
+        jQuery('#berliFullscreen').prop('disabled', false);
+        if (!!this.mapFullscreen === active) { this.queueMapResize(); return; }
+        this.mapFullscreen = active;
+        if (active) {
+            this.fullscreenFallback = fallback;
+            if (!this.fullscreenScroll) { this.captureMapFullscreenLayout(); }
+            document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden';
+            if (fallback) {
+                this.mapPlaceholder = document.createComment('berlimap position');
+                card.parentNode.insertBefore(this.mapPlaceholder, card);
+                this.mapPortal = document.createElement('div'); this.mapPortal.className = 'berlimap-page berli-map-portal';
+                document.body.appendChild(this.mapPortal); this.mapPortal.appendChild(card);
+            }
+            card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
+        } else {
+            if (this.mapPortal) {
+                this.mapPlaceholder.parentNode.replaceChild(card, this.mapPlaceholder);
+                this.mapPortal.parentNode.removeChild(this.mapPortal); this.mapPortal = null; this.mapPlaceholder = null;
+            }
+            document.body.style.overflow = this.fullscreenOverflow[0]; document.documentElement.style.overflow = this.fullscreenOverflow[1];
+            card.removeAttribute('role'); card.removeAttribute('aria-modal');
+            this.fullscreenFallback = false;
+        }
+        jQuery(card).toggleClass('is-fullscreen', active);
+        jQuery('#berliMapStatus').prop('hidden', !active);
+        jQuery('#berliFullscreen').attr('aria-pressed', active ? 'true' : 'false').find('span').text(this.message(active ? 'EXIT_FULLSCREEN' : 'FULLSCREEN'));
+        document.getElementById('berliFullscreen').focus({preventScroll: true});
+        if (!active) {
+            var scroll = this.fullscreenScroll, self = this;
+            this.fullscreenScroll = null;
+            window.requestAnimationFrame(function () {
+                if (!self.mapFullscreen) { window.scrollTo(scroll[0], scroll[1]); document.getElementById('berliFullscreen').focus({preventScroll: true}); }
+            });
+        }
+        this.queueMapResize();
     },
 
     /** Construct the OSM map, selection layer, marker layer and safe popup handlers. */
@@ -358,10 +502,15 @@ Vtiger_List_Js('berlimap_List_Js', {
     /** Set request state and mark old results as pending while preventing duplicate requests. */
     busy: function (active) {
         this.loading = active;
-        jQuery('#berliStatus').toggleClass('is-loading', active).attr('aria-busy', active ? 'true' : 'false');
+        jQuery('#berliStatus,#berliMapStatus').toggleClass('is-loading', active).attr('aria-busy', active ? 'true' : 'false');
         jQuery('#showButton').prop('disabled', active);
         jQuery('#berliSearchButton').prop('disabled', active || !this.area);
         jQuery('.berli-results').toggleClass('is-stale', active).attr('aria-busy', active ? 'true' : 'false');
+        if (!active && this.resizeReloadPending) {
+            this.resizeReloadPending = false;
+            var self = this;
+            setTimeout(function () { self.refreshResizedMap(); }, 0);
+        }
     },
 
     /** Retrieve native list markers or search all stored coordinates in the selected authorized list. */
@@ -652,6 +801,7 @@ Vtiger_List_Js('berlimap_List_Js', {
         this._super();
         this.init();
         this.showMap();
+        this.registerMapSize();
         this.registerShowButton();
         this.registerTools();
         // BERLIMAP_TARGET_MODULE

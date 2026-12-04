@@ -121,3 +121,15 @@ $jsLanguageStrings += [
     'JS_MAP_VISUAL_GROUPS' => 'Nearby locations are grouped by number. Click a group or zoom in to expand it.',
     'JS_MAP_GROUP_MEMBERS' => '{shown} of {total} locations at this position:',
 ];
+
+$languageStrings += [
+    'LBL_MAP_HEIGHT' => 'Map height',
+    'LBL_MAP_HEIGHT_RESET' => 'Default height',
+    'LBL_MAP_HEIGHT_HINT' => 'Drag the bottom-right edge of the map frame or use the height slider.',
+    'LBL_MAP_FULLSCREEN' => 'Fullscreen',
+    'LBL_MAP_FULLSCREEN_HINT' => 'Open the current map fullscreen. Return with Esc or the button.',
+];
+$jsLanguageStrings += [
+    'JS_MAP_FULLSCREEN' => 'Fullscreen',
+    'JS_MAP_EXIT_FULLSCREEN' => 'Exit fullscreen',
+];

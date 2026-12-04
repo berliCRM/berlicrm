@@ -45,8 +45,13 @@
         <div class="berli-search-footer"><p id="berliAreaHint" aria-live="polite">{vtranslate('LBL_MAP_DRAW_HINT', $MODULE)}</p><button type="button" class="btn btn-primary" id="berliSearchButton" disabled>{vtranslate('LBL_MAP_SEARCH', $MODULE)}</button></div>
     </section>
     <div id="berliStatus" class="berli-status" role="status" aria-live="polite">{vtranslate('LBL_MAP_INITIAL_HINT', $MODULE)}</div>
-    <section class="berli-map-card" aria-label="{vtranslate('LBL_MAP_WORKSPACE', $MODULE)}">
-        <div id="map" class="berli-map" tabindex="0" aria-label="{vtranslate('LBL_MAP_WORKSPACE', $MODULE)}"></div>
+    <section class="berli-map-card" id="berliMapCard" aria-label="{vtranslate('LBL_MAP_WORKSPACE', $MODULE)}">
+        <div class="berli-map-controls">
+            <div class="berli-map-size"><label for="berliMapHeight">{vtranslate('LBL_MAP_HEIGHT', $MODULE)}</label><input id="berliMapHeight" type="range" min="320" max="1600" step="10" value="560"><output id="berliMapHeightValue" for="berliMapHeight">560 px</output><button type="button" class="btn btn-small" id="berliMapHeightReset">{vtranslate('LBL_MAP_HEIGHT_RESET', $MODULE)}</button></div>
+            <button type="button" class="btn" id="berliFullscreen" aria-controls="berliMapCard" aria-pressed="false" title="{vtranslate('LBL_MAP_FULLSCREEN_HINT', $MODULE)}"><i class="icon-fullscreen" aria-hidden="true"></i> <span>{vtranslate('LBL_MAP_FULLSCREEN', $MODULE)}</span></button>
+        </div>
+        <div id="berliMapStatus" class="berli-status berli-map-status" role="status" aria-live="polite" hidden></div>
+        <div id="berliMapFrame" class="berli-map-frame" title="{vtranslate('LBL_MAP_HEIGHT_HINT', $MODULE)}"><div id="map" class="berli-map" tabindex="0" aria-label="{vtranslate('LBL_MAP_WORKSPACE', $MODULE)}"></div></div>
         <div class="berli-map-caption"><div class="berli-map-legend"><span><i class="berli-dot" aria-hidden="true"></i> {vtranslate('LBL_MAP_POINT_HINT', $MODULE)}</span><span id="berliFocusNote" class="berli-focus-note" hidden role="status"></span></div><button type="button" class="btn btn-small" id="berliFit">{vtranslate('LBL_MAP_FIT', $MODULE)}</button></div>
     </section>
     <section class="berli-results" aria-labelledby="berliResultsTitle">

@@ -123,3 +123,15 @@ $jsLanguageStrings += [
     'JS_MAP_VISUAL_GROUPS' => 'Nahe Standorte werden als Zahl zusammengefasst. Zum Auflösen die Gruppe anklicken oder hineinzoomen.',
     'JS_MAP_GROUP_MEMBERS' => '{shown} von {total} Standorten an dieser Position:',
 ];
+
+$languageStrings += [
+    'LBL_MAP_HEIGHT' => 'Kartenhöhe',
+    'LBL_MAP_HEIGHT_RESET' => 'Standardhöhe',
+    'LBL_MAP_HEIGHT_HINT' => 'Kartenhöhe unten rechts am Rahmen ziehen oder mit dem Regler ändern.',
+    'LBL_MAP_FULLSCREEN' => 'Vollbild',
+    'LBL_MAP_FULLSCREEN_HINT' => 'Aktuelle Karte im Vollbild öffnen. Mit Esc oder dem Button zurückkehren.',
+];
+$jsLanguageStrings += [
+    'JS_MAP_FULLSCREEN' => 'Vollbild',
+    'JS_MAP_EXIT_FULLSCREEN' => 'Vollbild verlassen',
+];

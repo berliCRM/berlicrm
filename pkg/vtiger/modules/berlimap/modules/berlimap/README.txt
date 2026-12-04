@@ -1,9 +1,9 @@
-berlimap 3.5.2 – Core-Version
+berlimap 3.6.0 – Core-Version
 ==========================
 
 Installation / Aktualisierung
 -----------------------------
-Das Paket build/berlimap-3.5.2.zip über den Modulmanager manuell installieren
+Das Paket build/berlimap-3.6.0.zip über den Modulmanager manuell installieren
 beziehungsweise das vorhandene Modul damit aktualisieren. Identischer
 Paketstand: packages/vtiger/optional/berlimap.zip.
 Nach dem Update die CRM-Seite mit geleertem Browsercache neu laden.
@@ -103,3 +103,16 @@ ein älterer Endpunkt den Schlüssel LBL_PERMISSION_DENIED zurückgibt.
 
 Ein Spinner direkt hinter dem Statushinweis zeigt laufende Kartenabfragen an.
 Nach Erfolg, Fehler oder Abbruch wird er wieder ausgeblendet.
+
+Kartenhöhe und Vollbild ab berlimap 3.6.0
+---------------------------------------
+Die Kartenhöhe lässt sich mit dem Regler über der Karte oder durch Ziehen
+am unteren rechten Rand des Kartenrahmens ändern. Der Regler ist auch
+mit der Tastatur bedienbar. „Standardhöhe“ setzt die flexible Höhe zurück.
+
+„Vollbild“ vergrößert dieselbe Karte auf den gesamten Bildschirm. Falls
+der Browser die Vollbildfunktion nicht freigibt, wird das Browserfenster
+verwendet. Mit „Vollbild verlassen“ oder Esc zur normalen Ansicht zurückkehren.
+Mittelpunkt, Zoom, Suchbereich und Listenauswahl bleiben erhalten. Bei
+großen Treffermengen wird der größere sichtbare Bereich mit gespeicherten
+Positionen nachgeladen. Die Größenänderung ermittelt keine neuen Geodaten.

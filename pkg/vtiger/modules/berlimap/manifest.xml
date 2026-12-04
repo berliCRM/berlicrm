@@ -4,7 +4,7 @@
 <name>berlimap</name>
 <label>Map</label>
 <parent>Tools</parent>
-<version>3.5.2</version>
+<version>3.6.0</version>
 <type>extension</type>
 <dependencies>
 <vtiger_version>6.5.0</vtiger_version>
