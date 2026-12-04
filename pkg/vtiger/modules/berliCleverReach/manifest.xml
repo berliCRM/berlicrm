@@ -4,7 +4,7 @@
 <name>berliCleverReach</name>
 <label>CleverReach</label>
 <parent>Marketing</parent>
-<version>0.101</version>
+<version>0.102</version>
 <dependencies>
 <vtiger_version>6.5.0</vtiger_version>
 <vtiger_max_version>6.*</vtiger_max_version>
