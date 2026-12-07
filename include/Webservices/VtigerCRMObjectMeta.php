@@ -407,13 +407,26 @@ class VtigerCRMObjectMeta extends EntityMeta {
 		global $adb;
 		
 		$tabid = $this->getTabId();
+
+		// TT2464: Calendar ListView loaded metadata only from Calendar (tabid 9).
+		// Custom fields from the related virtual Events module (tabid 16) were ignored,
+		// causing reference fields (e.g. UIType 10) to be displayed as "--".
+		// Therefore metadata from both Calendar and Events must be loaded here.
+        $tabids = array($tabid);
+        if ($tabid == getTabid('Calendar')) {
+            $tabids[] = getTabid('Events');
+        }
+
 		require('user_privileges/user_privileges_'.$this->user->id.'.php');
 		if($is_admin == true || $profileGlobalPermission[1] == 0 || $profileGlobalPermission[2] ==0){
-			$sql = "select *, '0' as readonly from vtiger_field where tabid =? and block in (".generateQuestionMarks($block).") and displaytype in (1,2,3,4,5) and presence in (0,2)";
-			$params = array($tabid, $block);	
+			$sql = "SELECT *, '0' as readonly from vtiger_field 
+            WHERE vtiger_field.tabid IN (" . generateQuestionMarks($tabids) . ") 
+            AND block in (".generateQuestionMarks($block).") 
+            AND displaytype in (1,2,3,4,5)"; 
+            $params = array_merge($tabids, $block);
 		}else{
 			$profileList = getCurrentUserProfileList();
-			
+
 			if (count($profileList) > 0) {
 				$sql = "SELECT vtiger_field.*, vtiger_profile2field.readonly
 						FROM vtiger_field
@@ -421,10 +434,12 @@ class VtigerCRMObjectMeta extends EntityMeta {
 						ON vtiger_profile2field.fieldid = vtiger_field.fieldid
 						INNER JOIN vtiger_def_org_field
 						ON vtiger_def_org_field.fieldid = vtiger_field.fieldid
-						WHERE vtiger_field.tabid =? AND vtiger_profile2field.visible = 0 
+                        WHERE vtiger_field.tabid IN (" . generateQuestionMarks($tabids) . ") 
+                        AND vtiger_profile2field.visible = 0 
 						AND vtiger_profile2field.profileid IN (". generateQuestionMarks($profileList) .")
 						AND vtiger_def_org_field.visible = 0 and vtiger_field.block in (".generateQuestionMarks($block).") and vtiger_field.displaytype in (1,2,3,4,5) and vtiger_field.presence in (0,2) group by columnname";
-				$params = array($tabid, $profileList, $block);
+
+                $params = array_merge($tabids, $profileList, $block);
 			} else {
 				$sql = "SELECT vtiger_field.*, vtiger_profile2field.readonly
 						FROM vtiger_field
@@ -432,10 +447,11 @@ class VtigerCRMObjectMeta extends EntityMeta {
 						ON vtiger_profile2field.fieldid = vtiger_field.fieldid
 						INNER JOIN vtiger_def_org_field
 						ON vtiger_def_org_field.fieldid = vtiger_field.fieldid
-						WHERE vtiger_field.tabid=? 
+                        WHERE vtiger_field.tabid IN (" . generateQuestionMarks($tabids) . ") 
 						AND vtiger_profile2field.visible = 0 
 						AND vtiger_def_org_field.visible = 0 and vtiger_field.block in (".generateQuestionMarks($block).") and vtiger_field.displaytype in (1,2,3,4,5) and vtiger_field.presence in (0,2) group by columnname";
-				$params = array($tabid, $block);
+
+                $params = array_merge($tabids, $block);
 			}
 		}
 
@@ -569,4 +585,5 @@ class VtigerCRMObjectMeta extends EntityMeta {
 	}
 
 }
+
 ?>
