@@ -99,8 +99,9 @@ foreach ($pdfmodule as $modulename) {
 	unset($fieldlist[0]);
 	unset($fieldlist[1]);
 	foreach ($fieldlist as $fieldvalue) {
-		// An older form or a disabled checkbox may omit the net price option.
-		if ($fieldvalue === 'netpriceshow' && !isset($configuration[$modulename][$fieldvalue])) {
+		// An older form or a disabled checkbox may omit these options.
+		if (in_array($fieldvalue, ['netpriceshow', 'hideemptydiscount'], true)
+			&& !isset($configuration[$modulename][$fieldvalue])) {
 			continue;
 		}
 		if (isset($configuration[$modulename][$fieldvalue]))

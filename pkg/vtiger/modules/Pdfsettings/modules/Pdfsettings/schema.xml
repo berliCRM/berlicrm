@@ -77,6 +77,7 @@
   `spaceheadline` int(1) NOT NULL DEFAULT '1',
   `summaryradio` varchar(5) COLLATE utf8_unicode_ci NOT NULL DEFAULT 'true',
   `netpriceshow` varchar(5) COLLATE utf8_unicode_ci NOT NULL DEFAULT 'true',
+  `hideemptydiscount` varchar(5) COLLATE utf8_unicode_ci NOT NULL DEFAULT 'true',
   `gprodname` varchar(5) COLLATE utf8_unicode_ci NOT NULL DEFAULT 'true',
   `gproddes` varchar(5) COLLATE utf8_unicode_ci NOT NULL DEFAULT 'true',
   `gprodcom` varchar(5) COLLATE utf8_unicode_ci NOT NULL DEFAULT 'true',
