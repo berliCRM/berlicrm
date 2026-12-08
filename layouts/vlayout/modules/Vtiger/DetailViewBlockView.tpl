@@ -131,9 +131,12 @@
 						colspan="3" {assign var=COUNTER value=$COUNTER+1} 
 					{/if}
 				>
-					<span class="value" data-field-type="{$FIELD_MODEL->getFieldDataType()}" 
+					{assign var=DETAIL_VIEW_COLOR value=$FIELD_MODEL->getDetailViewColor($FIELD_MODEL->get('fieldvalue'))}
+					<span class="value{if $DETAIL_VIEW_COLOR neq ''} detailViewColoredValue{/if}" data-field-type="{$FIELD_MODEL->getFieldDataType()}"
 						{if $FIELD_MODEL->get('uitype') eq '19' or $FIELD_MODEL->get('uitype') eq '20' or $FIELD_MODEL->get('uitype') eq '21'} 
 							style="white-space:normal;" 
+						{elseif $DETAIL_VIEW_COLOR neq ''}
+							style="--detail-view-color:{$DETAIL_VIEW_COLOR};"
 						{/if} 
 					> 
 						{if $FIELD_MODEL->get('uitype') eq '21' &&  $FIELD_MODEL->get('name') eq 'signature'}

@@ -1416,7 +1416,6 @@ class Vtiger_Functions {
 	 * include\ListView\ListViewController.php and modules/Vtiger/models/RelationListView.php used it.
 	 */
 	public static function getListViewColor($fieldName,$fieldValue, $moduleName, $moduleFieldInstances) {
-		$db = PearDatabase::getInstance();
 		// do it the same way as ListViewColor does to prevent ID issues with Calendar
 		if (!isset($moduleFieldInstances)) {
 			$moduleInstance = Vtiger_Module_Model::getInstance($moduleName);
@@ -1434,22 +1433,18 @@ class Vtiger_Functions {
 			}
 		}
 		
-		if (isset($field)) {
-            $fieldId = $field->get('id');
-
-            $query = 'SELECT listcolor FROM berli_listview_colors WHERE listfieldid = ? AND fieldcontent =?';
-            $result = $db->pquery($query,array($fieldId, decode_html($fieldValue)));
-            if ($result && $db->num_rows($result) > 0) {
-                $rowListColor = $db->query_result($result,0,'listcolor');
-            }
-        }
-
-        if (!isset($rowListColor)) $rowListColor = '';
-
-        // $this->fieldColorMap[$fieldName][$fieldValue] = $rowListColor;
-
-        return $rowListColor;
+		return isset($field) ? self::getListViewColorByFieldId($field->get('id'), $fieldValue) : '';
     }
+
+	public static function getListViewColorByFieldId($fieldId, $fieldValue) {
+		$db = PearDatabase::getInstance();
+		$query = 'SELECT listcolor FROM berli_listview_colors WHERE listfieldid = ? AND fieldcontent = ?';
+		$result = $db->pquery($query, array($fieldId, decode_html($fieldValue)));
+		if ($result && $db->num_rows($result) > 0) {
+			return $db->query_result($result, 0, 'listcolor') ?? '';
+		}
+		return '';
+	}
 
     //
 	/**

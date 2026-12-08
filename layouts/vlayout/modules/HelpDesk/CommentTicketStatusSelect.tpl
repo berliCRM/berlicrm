@@ -18,7 +18,8 @@
             <select id="comment_ticketstatus" name="comment_ticketstatus" class="input-max">
                 <option value="" selected>{vtranslate('LBL_STATUS_UNCHANGED', $MODULE_NAME)}</option>
                 {foreach key=TICKET_STATUS item=TICKET_STATUS_LABEL from=$TICKET_STATUS_PICKLIST_VALUES}
-                    <option value="{$TICKET_STATUS}">{$TICKET_STATUS_LABEL}</option>
+                    {assign var=DETAIL_VIEW_COLOR value=$TICKET_STATUS_FIELD_MODEL->getDetailViewColor($TICKET_STATUS)}
+                    <option value="{$TICKET_STATUS}" data-detail-view-color="{$DETAIL_VIEW_COLOR}">{$TICKET_STATUS_LABEL}</option>
                 {/foreach}
             </select>
         </div>

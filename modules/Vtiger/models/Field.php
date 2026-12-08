@@ -105,6 +105,21 @@ class Vtiger_Field_Model extends Vtiger_Field {
 		return $uiTypeInstance->getDisplayValue($value, $record, $recordInstance);
 	}
 
+	public function getDetailViewColor($value): string {
+		$uiType = (int) $this->get('uitype');
+		if ($value === '' || !is_scalar($value) || !$this->getId()
+			|| !in_array($uiType, Settings_ListViewColors_IndexAjax_View::getSupportedUITypes(), true)) {
+			return '';
+		}
+
+		if ($uiType === 56) {
+			// Inline saves can return the submitted checkbox value instead of the stored 1 or 0.
+			$value = $value == 1 || $value === 'on' ? '1' : '0';
+		}
+		$color = Vtiger_Functions::getListViewColorByFieldId($this->getId(), (string) $value);
+		return is_string($color) && preg_match('/\A#[0-9a-f]{6}\z/i', $color) ? $color : '';
+	}
+
 	/**
 	 * Function to retrieve display type of a field
 	 * @return <String> - display type of the field

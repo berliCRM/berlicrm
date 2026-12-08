@@ -14,6 +14,7 @@ class Vtiger_SaveAjax_Action extends Vtiger_Save_Action {
 		$recordModel = $this->saveRecord($request);
 
 		$fieldModelList = $recordModel->getModule()->getFields();
+		$editedField = $request->get('field');
 		$result = array();
 		foreach ($fieldModelList as $fieldName => $fieldModel) {
             $recordFieldValue = $recordModel->get($fieldName);
@@ -26,6 +27,9 @@ class Vtiger_SaveAjax_Action extends Vtiger_Save_Action {
 			}
 			
 			$result[$fieldName] = array('value' => $fieldValue, 'display_value' => $displayValue);
+			if ($fieldName === $editedField) {
+				$result[$fieldName]['detail_view_color'] = $fieldModel->getDetailViewColor($recordFieldValue);
+			}
 		}
 
 		$result['_recordLabel'] = decode_html($recordModel->getName());

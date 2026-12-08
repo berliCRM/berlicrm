@@ -1104,3 +1104,9 @@ td.fieldValue .input-append {
 .conditionGroup .deleteCondition {
   vertical-align: bottom;
 }
+.fieldValue .detailViewColoredValue {
+  outline: 1px solid var(--detail-view-color);
+  outline-offset: 1px;
+  border-radius: 2px;
+  overflow-wrap: anywhere;
+}

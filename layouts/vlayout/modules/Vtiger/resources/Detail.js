@@ -689,7 +689,21 @@ jQuery.Class("Vtiger_Detail_Js", {
 		return aDeferred.promise();
 	},
 
-	updateSummaryPicklistFieldDisplay: function (fieldName, fieldValue, fieldDisplayValue) {
+	updateDetailViewFieldColor: function (detailViewValue, color) {
+		var valueElement = detailViewValue[0];
+		if (!valueElement) {
+			return;
+		}
+		var hasColor = typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+		detailViewValue.toggleClass('detailViewColoredValue', hasColor);
+		if (hasColor) {
+			valueElement.style.setProperty('--detail-view-color', color);
+		} else {
+			valueElement.style.removeProperty('--detail-view-color');
+		}
+	},
+
+	updateSummaryPicklistFieldDisplay: function (fieldName, fieldValue, fieldDisplayValue, color) {
 		if (typeof fieldValue === 'undefined' || typeof fieldDisplayValue === 'undefined') {
 			return;
 		}
@@ -710,6 +724,7 @@ jQuery.Class("Vtiger_Detail_Js", {
 			return;
 		}
 		detailViewValue.empty().text(fieldDisplayValue);
+		this.updateDetailViewFieldColor(detailViewValue, color);
 
 		var editElement = fieldValueElement.children('.edit').first();
 		if (editElement.length <= 0) {
@@ -1891,6 +1906,7 @@ jQuery.Class("Vtiger_Detail_Js", {
 							postSaveRecordDetails[fieldName].display_value = JSON.stringify(postSaveRecordDetails[fieldName].value);
 						}
 						detailViewValue.html(postSaveRecordDetails[fieldName].display_value);
+						thisInstance.updateDetailViewFieldColor(detailViewValue, postSaveRecordDetails[fieldName].detail_view_color);
 						fieldElement.trigger(thisInstance.fieldUpdatedEvent, { 'old': previousValue, 'new': fieldValue });
 						fieldnameElement.data('prevValue', ajaxEditNewValue);
 						fieldElement.data('selectedValue', ajaxEditNewValue);
@@ -2864,14 +2880,13 @@ jQuery.Class("Vtiger_Detail_Js", {
 				const commentBlock = element.closest('.addCommentBlock');
 				const ticketStatusSelect = commentBlock.find('[name="comment_ticketstatus"]').first();
 				const ticketStatus = ticketStatusSelect.val();
-				const ticketStatusLabel = ticketStatusSelect.find(':selected').text();
+				const ticketStatusOption = ticketStatusSelect.find(':selected');
+				const ticketStatusLabel = ticketStatusOption.text();
+				const ticketStatusColor = ticketStatusOption.attr('data-detail-view-color');
 				const dataObj = thisInstance.saveComment(e);
 				const refreshComments = function () {
 					const commentsContainer = detailContentsHolder.find("[data-name='ModComments']");
 					const updatesContainer = detailContentsHolder.find("[data-name='LBL_UPDATES']");
-					if (typeof ticketStatus !== 'undefined' && ticketStatus !== '') {
-						thisInstance.updateSummaryPicklistFieldDisplay('ticketstatus', ticketStatus, ticketStatusLabel);
-					}
 					thisInstance.loadWidget(commentsContainer).then(function () {
 						element.removeAttr('disabled');
 					});
@@ -2880,6 +2895,9 @@ jQuery.Class("Vtiger_Detail_Js", {
 				dataObj.then(
 					function (data) {
 						thisInstance.showCommentMailErrorNotification(data);
+						if (ticketStatus) {
+							thisInstance.updateSummaryPicklistFieldDisplay('ticketstatus', ticketStatus, ticketStatusLabel, ticketStatusColor);
+						}
 						refreshComments();
 					},
 					function () {
@@ -2914,10 +2932,10 @@ jQuery.Class("Vtiger_Detail_Js", {
 					thisInstance.showCommentMailErrorNotification(data);
 					var closestAddCommentBlock = currentTarget.closest('.addCommentBlock');
 					var commentTextAreaElement = closestAddCommentBlock.find('.commentcontent');
-					var selectedTicketStatus = closestAddCommentBlock.find('[name="comment_ticketstatus"]').val();
+					var selectedTicketStatus = closestAddCommentBlock.find('[name="comment_ticketstatus"] option:selected');
 					var commentInfoBlock = currentTarget.closest('.singleComment');
-					if (typeof selectedTicketStatus !== 'undefined' && selectedTicketStatus !== '') {
-						thisInstance.getContentHolder().find('[name="ticketstatus"]').val(selectedTicketStatus);
+					if (selectedTicketStatus.val()) {
+						thisInstance.updateSummaryPicklistFieldDisplay('ticketstatus', selectedTicketStatus.val(), selectedTicketStatus.text(), selectedTicketStatus.attr('data-detail-view-color'));
 					}
 					commentTextAreaElement.val('');
 					commentTextAreaElement.trigger('change');
