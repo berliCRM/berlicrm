@@ -420,9 +420,6 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         $taxtype_listings['value' . $tax_count] = '0';
     }
 
-    // custom demand connectware, hide discount if not used
-    $hasDiscount = false;
-
     //Population of current date
     $addyear = strtotime("+0 year");
     if ($purpose == 'customerportal') {
@@ -649,9 +646,6 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         $product_line[$j][$pdf_strings['UnitPrice']] = $list_price[$i];
         $product_line[$j][$pdf_strings['Discount']] = $discount_totalformated[$i];
         // custom demand connectware, hide discount if not used
-        if ($discount_total[$i] > 0) {
-            $hasDiscount = true;
-        }
         $product_line[$j][$pdf_strings['LineTotal']] = $prod_total[$i];
 
         $exemptionReason = '';

@@ -31,31 +31,8 @@ function return_specific_language_pdf($language, $module) {
 /** Ensure the net price setting exists for both new and existing PDF configurations. */
 function ensurePdfNetPriceSetting($adb)
 {
-    $columns = $adb->getColumnNames('berli_pdfconfiguration');
-    if (!in_array('netpriceshow', $columns, true)) {
-        $result = $adb->pquery("ALTER TABLE berli_pdfconfiguration ADD COLUMN netpriceshow VARCHAR(5) NOT NULL DEFAULT 'true'", []);
-        if (!$result) {
-            throw new RuntimeException('Could not add the PDF net price setting.');
-        }
-    }
-
-    foreach (['Quotes', 'Invoice', 'SalesOrder', 'PurchaseOrder'] as $module) {
-        $existing = $adb->pquery('SELECT pdfieldid FROM berli_pdfsettings WHERE pdffieldname = ? AND pdfmodul = ?', ['netpriceshow', $module]);
-        if (!$existing) {
-            throw new RuntimeException('Could not read the PDF net price permissions.');
-        }
-        if ($adb->num_rows($existing) > 0) {
-            continue;
-        }
-        $result = $adb->pquery(
-            'INSERT INTO berli_pdfsettings (pdfieldid, pdffieldname, pdfeditable, pdfmodul)
-             SELECT COALESCE(MAX(pdfieldid), 0) + 1, ?, 0, ? FROM berli_pdfsettings',
-            ['netpriceshow', $module]
-        );
-        if (!$result) {
-            throw new RuntimeException('Could not add the PDF net price permissions.');
-        }
-    }
+    require_once __DIR__ . '/PDFDisplaySettings.php';
+    ensurePdfDisplaySetting($adb, 'netpriceshow');
 }
 
 /**	Function used to get the list of PDF configuration settings as a array
@@ -79,6 +56,7 @@ function getAllPDFDetails ($module)
 	$pdfsettings['space_headline'] = $adb->query_result($pdfsettings_result,0,'spaceheadline');
 	$pdfsettings['summaryradio'] = $adb->query_result($pdfsettings_result,0,'summaryradio');
 	$pdfsettings['netpriceshow'] = $adb->query_result($pdfsettings_result, 0, 'netpriceshow') === 'false' ? 'false' : 'true';
+	$pdfsettings['hideemptydiscount'] = $adb->query_result($pdfsettings_result, 0, 'hideemptydiscount') === 'false' ? 'false' : 'true';
 	$pdfsettings['gprodname'] = $adb->query_result($pdfsettings_result,0,'gprodname');
 	$pdfsettings['gproddes'] = $adb->query_result($pdfsettings_result,0,'gproddes');
 	$pdfsettings['gprodcom'] = $adb->query_result($pdfsettings_result,0,'gprodcom');

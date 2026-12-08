@@ -16,7 +16,7 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
 			jQuery(window).data("pnotify", []);
             var form = jQuery(e.currentTarget);
             var inputdata = form.serializeFormData();
-            form.find('input[data-net-price-option]:enabled').each(function() {
+            form.find('input[data-pdf-display-option]:enabled').each(function() {
                 inputdata[this.name] = this.checked ? 'on' : 'off';
             });
 			var data = new Object();

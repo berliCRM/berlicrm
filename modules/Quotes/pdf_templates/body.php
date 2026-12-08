@@ -56,6 +56,13 @@ if($focus->column_fields["hdnTaxType"] == "individual") {
 else {
 	$column_body_content = $pdfcolumnsettings[0];
 }
+if (InventoryPdfGenerator::shouldHideDiscountColumn(
+    $pdf_config_details,
+    (string) ($focus->column_fields['hdnTaxType'] ?? ''),
+    $discount_total ?? []
+)) {
+    $column_body_content['Discount']['selected'] = '';
+}
 // the total width of all columns must be 180
 //the width for each column if all columns are selected is predefined, if a column gets unchecked the space is added to the description column 
 $columnwidth_taken =0;

@@ -312,7 +312,7 @@
 																			    <td valign="top" class="smalltxt">
 																			        <label for="Quotes_netpriceshow_qc">
 																			            {vtranslate('LBL_PDFCONFIGURATOR_NET_PRICE', $MODULE)}&nbsp;&nbsp;
-																			            <input type="checkbox" name="Quotes_netpriceshow_qc" id="Quotes_netpriceshow_qc" data-net-price-option {$NETPRICECHECKED.Quotes} {if $CHANGEPERMISSION.Quotes.netpriceshow}disabled data-net-price-locked{/if}>
+																			            <input type="checkbox" name="Quotes_netpriceshow_qc" id="Quotes_netpriceshow_qc" data-pdf-display-option {$NETPRICECHECKED.Quotes} {if $CHANGEPERMISSION.Quotes.netpriceshow}disabled data-pdf-display-locked{/if}>
 																			        </label>
 																			    </td>
 																			    {if $MODULEVIEW==1}
@@ -374,6 +374,19 @@
 																<tr>
 																	<td align="left">
 																		<table align="" border=0 cellspacing=0 cellpadding=0 width="100%" >
+																			<tr>
+																			    <td class="smalltxt">
+																			        <label for="Quotes_hideemptydiscount_qc">
+																			            <input type="checkbox" name="Quotes_hideemptydiscount_qc" id="Quotes_hideemptydiscount_qc" data-pdf-display-option {$HIDEEMPTYDISCOUNTCHECKED.Quotes} {if $CHANGEPERMISSION.Quotes.hideemptydiscount}disabled data-pdf-display-locked{/if}>
+																			            {vtranslate('LBL_PDFCONFIGURATOR_HIDE_EMPTY_DISCOUNT', $MODULE)}
+																			        </label>
+																			    </td>
+																			    {if $MODULEVIEW==1}
+																			        <td class="smalltxt" align="right">
+																			            <label><small class="muted"><input type="checkbox" name="Quotes_hideemptydiscount_perm" id="Quotes_hideemptydiscount_perm" {$EDITPERMISSION.Quotes.hideemptydiscount}>&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE', $MODULE)}</small></label>
+																			        </td>
+																			    {/if}
+																			</tr>
 																			<tr>
 																				<td valign="top" class="smalltxt">{$PDFMODULLANGUAGEQUOTES.LBL_PDF_DESCRIPTION_CONTENT}
 																				</td>
@@ -748,7 +761,7 @@
 																			    <td valign="top" class="smalltxt">
 																			        <label for="Invoice_netpriceshow_ic">
 																			            {vtranslate('LBL_PDFCONFIGURATOR_NET_PRICE', $MODULE)}&nbsp;&nbsp;
-																			            <input type="checkbox" name="Invoice_netpriceshow_ic" id="Invoice_netpriceshow_ic" data-net-price-option {$NETPRICECHECKED.Invoice} {if $CHANGEPERMISSION.Invoice.netpriceshow}disabled data-net-price-locked{/if}>
+																			            <input type="checkbox" name="Invoice_netpriceshow_ic" id="Invoice_netpriceshow_ic" data-pdf-display-option {$NETPRICECHECKED.Invoice} {if $CHANGEPERMISSION.Invoice.netpriceshow}disabled data-pdf-display-locked{/if}>
 																			        </label>
 																			    </td>
 																			    {if $MODULEVIEW==1}
@@ -810,6 +823,19 @@
 																<tr>
 																	<td  align="left" >
 																		<table align="" border=0 cellspacing=0 cellpadding=0 width="100%" >
+																			<tr>
+																			    <td class="smalltxt">
+																			        <label for="Invoice_hideemptydiscount_ic">
+																			            <input type="checkbox" name="Invoice_hideemptydiscount_ic" id="Invoice_hideemptydiscount_ic" data-pdf-display-option {$HIDEEMPTYDISCOUNTCHECKED.Invoice} {if $CHANGEPERMISSION.Invoice.hideemptydiscount}disabled data-pdf-display-locked{/if}>
+																			            {vtranslate('LBL_PDFCONFIGURATOR_HIDE_EMPTY_DISCOUNT', $MODULE)}
+																			        </label>
+																			    </td>
+																			    {if $MODULEVIEW==1}
+																			        <td class="smalltxt" align="right">
+																			            <label><small class="muted"><input type="checkbox" name="Invoice_hideemptydiscount_perm" id="Invoice_hideemptydiscount_perm" {$EDITPERMISSION.Invoice.hideemptydiscount}>&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE', $MODULE)}</small></label>
+																			        </td>
+																			    {/if}
+																			</tr>
 																			<tr>
 																				<td valign="top" class="smalltxt">{$PDFMODULLANGUAGEINVOICES.LBL_PDF_DESCRIPTION_CONTENT}
 																				</td>
@@ -1186,7 +1212,7 @@
 																			    <td valign="top" class="smalltxt">
 																			        <label for="SalesOrder_netpriceshow_sc">
 																			            {vtranslate('LBL_PDFCONFIGURATOR_NET_PRICE', $MODULE)}&nbsp;&nbsp;
-																			            <input type="checkbox" name="SalesOrder_netpriceshow_sc" id="SalesOrder_netpriceshow_sc" data-net-price-option {$NETPRICECHECKED.SalesOrder} {if $CHANGEPERMISSION.SalesOrder.netpriceshow}disabled data-net-price-locked{/if}>
+																			            <input type="checkbox" name="SalesOrder_netpriceshow_sc" id="SalesOrder_netpriceshow_sc" data-pdf-display-option {$NETPRICECHECKED.SalesOrder} {if $CHANGEPERMISSION.SalesOrder.netpriceshow}disabled data-pdf-display-locked{/if}>
 																			        </label>
 																			    </td>
 																			    {if $MODULEVIEW==1}
@@ -1248,6 +1274,19 @@
 																<tr>
 																	<td align="left">
 																		<table align="" border=0 cellspacing=0 cellpadding=0 width="100%" >
+																			<tr>
+																			    <td class="smalltxt">
+																			        <label for="SalesOrder_hideemptydiscount_sc">
+																			            <input type="checkbox" name="SalesOrder_hideemptydiscount_sc" id="SalesOrder_hideemptydiscount_sc" data-pdf-display-option {$HIDEEMPTYDISCOUNTCHECKED.SalesOrder} {if $CHANGEPERMISSION.SalesOrder.hideemptydiscount}disabled data-pdf-display-locked{/if}>
+																			            {vtranslate('LBL_PDFCONFIGURATOR_HIDE_EMPTY_DISCOUNT', $MODULE)}
+																			        </label>
+																			    </td>
+																			    {if $MODULEVIEW==1}
+																			        <td class="smalltxt" align="right">
+																			            <label><small class="muted"><input type="checkbox" name="SalesOrder_hideemptydiscount_perm" id="SalesOrder_hideemptydiscount_perm" {$EDITPERMISSION.SalesOrder.hideemptydiscount}>&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE', $MODULE)}</small></label>
+																			        </td>
+																			    {/if}
+																			</tr>
 																			<tr>
 																				<td valign="top" class="smalltxt">{$PDFMODULLANGUAGESO.LBL_PDF_DESCRIPTION_CONTENT}
 																				</td>
@@ -1644,7 +1683,7 @@
 																			    <td valign="top" class="smalltxt">
 																			        <label for="PurchaseOrder_netpriceshow_pc">
 																			            {vtranslate('LBL_PDFCONFIGURATOR_NET_PRICE', $MODULE)}&nbsp;&nbsp;
-																			            <input type="checkbox" name="PurchaseOrder_netpriceshow_pc" id="PurchaseOrder_netpriceshow_pc" data-net-price-option {$NETPRICECHECKED.PurchaseOrder} {if $CHANGEPERMISSION.PurchaseOrder.netpriceshow}disabled data-net-price-locked{/if}>
+																			            <input type="checkbox" name="PurchaseOrder_netpriceshow_pc" id="PurchaseOrder_netpriceshow_pc" data-pdf-display-option {$NETPRICECHECKED.PurchaseOrder} {if $CHANGEPERMISSION.PurchaseOrder.netpriceshow}disabled data-pdf-display-locked{/if}>
 																			        </label>
 																			    </td>
 																			    {if $MODULEVIEW==1}
@@ -1706,6 +1745,19 @@
 																<tr>
 																	<td align="left">
 																		<table align="" border=0 cellspacing=0 cellpadding=0 width="100%" >
+																			<tr>
+																			    <td class="smalltxt">
+																			        <label for="PurchaseOrder_hideemptydiscount_pc">
+																			            <input type="checkbox" name="PurchaseOrder_hideemptydiscount_pc" id="PurchaseOrder_hideemptydiscount_pc" data-pdf-display-option {$HIDEEMPTYDISCOUNTCHECKED.PurchaseOrder} {if $CHANGEPERMISSION.PurchaseOrder.hideemptydiscount}disabled data-pdf-display-locked{/if}>
+																			            {vtranslate('LBL_PDFCONFIGURATOR_HIDE_EMPTY_DISCOUNT', $MODULE)}
+																			        </label>
+																			    </td>
+																			    {if $MODULEVIEW==1}
+																			        <td class="smalltxt" align="right">
+																			            <label><small class="muted"><input type="checkbox" name="PurchaseOrder_hideemptydiscount_perm" id="PurchaseOrder_hideemptydiscount_perm" {$EDITPERMISSION.PurchaseOrder.hideemptydiscount}>&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE', $MODULE)}</small></label>
+																			        </td>
+																			    {/if}
+																			</tr>
 																			<tr>
 																				<td valign="top" class="smalltxt">{$PDFMODULLANGUAGEPO.LBL_PDF_DESCRIPTION_CONTENT}
 																				</td>
@@ -1894,7 +1946,7 @@ function enableFields(form_id) {
 	}
 	var g = document.getElementsByTagName('input');
 	for(var i=0;i<g.length;i++){
-		if (g[i].getAttribute('type') === 'checkbox' && !g[i].hasAttribute('data-net-price-locked')) {
+		if (g[i].getAttribute('type') === 'checkbox' && !g[i].hasAttribute('data-pdf-display-locked')) {
 		var t = g[i].innerHTML;
 		if (g[i].id != 'Description' & g[i].id != 'Qty' & g[i].id != 'UnitPrice' & g[i].id != 'LineTotal' & g[i].id != 'Tax')
 			g[i].removeAttribute('disabled');

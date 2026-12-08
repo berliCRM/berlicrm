@@ -451,6 +451,20 @@ class InventoryPdfGenerator
         return $pdf;
     }
 
+    public static function shouldHideDiscountColumn(array $settings, string $taxType, array $positionDiscounts): bool
+    {
+        if ($taxType !== 'group' || ($settings['hideemptydiscount'] ?? 'true') !== 'true') {
+            return false;
+        }
+
+        foreach ($positionDiscounts as $discount) {
+            if ((float) $discount !== 0.0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Calculate the legacy 1/2/4 bit mask used by the inventory body templates. */
     public static function productDetailMask(array $settings, $prefix)
     {

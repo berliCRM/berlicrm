@@ -91,7 +91,7 @@ class Pdfsettings_List_View extends Vtiger_Index_View {
 				$fieldName = $adb->query_result($pdfsettings, $j, 'pdffieldname');
 				$isLocked = $adb->query_result($pdfsettings, $j, 'pdfeditable') == 1;
 				$isDisabled = $isLocked && $current_user->is_admin !== 'on';
-				$pdfpermission[$fld_module][$fieldName] = $isLocked && ($isDisabled || $fieldName === 'netpriceshow') ? 'checked="checked"' : '';
+				$pdfpermission[$fld_module][$fieldName] = $isLocked && ($isDisabled || in_array($fieldName, ['netpriceshow', 'hideemptydiscount'], true)) ? 'checked="checked"' : '';
 				$pdfactive[$fld_module][$fieldName] = $isDisabled ? 'disabled' : '';
 			}
 			$pdf_details[$fld_module] = getAllPDFDetails($fld_module);
@@ -192,6 +192,7 @@ class Pdfsettings_List_View extends Vtiger_Index_View {
 			If ($summaryratio[$fld_module] =='true') $summary_selection[$fld_module] = 'checked="checked"';
 			else $summary_selection[$fld_module] = '';
 			$net_price_selection[$fld_module] = $pdf_details[$fld_module]['netpriceshow'] === 'true' ? 'checked="checked"' : '';
+			$hide_empty_discount_selection[$fld_module] = $pdf_details[$fld_module]['hideemptydiscount'] === 'true' ? 'checked="checked"' : '';
 
 			//get footer information
 			$footerradio[$fld_module] = $pdf_details[$fld_module]['footerradio'];
@@ -281,6 +282,7 @@ class Pdfsettings_List_View extends Vtiger_Index_View {
 		// assign summary information
 		$viewer->assign("SUMMARYRADIO",$summary_selection);
 		$viewer->assign('NETPRICECHECKED', $net_price_selection);
+		$viewer->assign('HIDEEMPTYDISCOUNTCHECKED', $hide_empty_discount_selection);
 		// assign logo and other information
 		$viewer->assign("LOGORADIO",$logo_selection);
 		$viewer->assign("OWNER",$owner_selection);
