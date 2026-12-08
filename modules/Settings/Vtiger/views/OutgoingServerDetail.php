@@ -8,12 +8,6 @@
  * All Rights Reserved.
  ************************************************************************************/
  
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\OAuth;
-use PHPMailer\PHPMailer\SMTP;
-use TheNetworg\OAuth2\Client\Provider\Azure;
-use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
-
 class Settings_Vtiger_OutgoingServerDetail_View extends Settings_Vtiger_Index_View {
     
     public function process(Vtiger_Request $request) {
@@ -21,20 +15,17 @@ class Settings_Vtiger_OutgoingServerDetail_View extends Settings_Vtiger_Index_Vi
         $viewer = $this->getViewer($request);
         $qualifiedName = $request->getModule(false);
 		
-		// oAuth Support
-		// requires vendor/autoload.php
-		$includePath = 'vendor/autoload.php';
-		if (file_exists($includePath)) {
-			require_once($includePath);
-			
-			if (class_exists('TheNetworg\OAuth2\Client\Provider\Azure') && class_exists('PHPMailer\PHPMailer\OAuth')) {
-				require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
-				$settingsoAuth = Settings_Vtiger_oAuth::getInstance();
-				$oAuthDetails = $settingsoAuth->getData();
-				$viewer->assign('OAUTH_DETAILS', $oAuthDetails);
-			}
-		}
-        
+        require_once 'modules/Settings/Vtiger/models/OutgoingServerOAuth.php';
+        $saved = Settings_Vtiger_oAuth::getInstance()->getData();
+        $providers = Settings_Vtiger_OutgoingServerOAuth_Model::providers();
+        $provider = (string) ($saved['provider'] ?? '');
+        $oauthActive = in_array($provider, ['AZURE', 'GOOGLE'], true);
+        $viewer->assign('OAUTH_PROVIDER_LABEL', $providers[$provider]
+            ?? ($oauthActive ? 'LBL_SMTP_OAUTH_PROVIDER_UNAVAILABLE' : 'LBL_SMTP_STANDARD'));
+        $viewer->assign('OAUTH_ACTIVE', $oauthActive);
+        $viewer->assign('OAUTH_GOOGLE_AVAILABLE', isset($providers['GOOGLE']));
+        $viewer->assign('OAUTH_AUTHORIZED', Settings_Vtiger_OutgoingServerOAuth_Model::hasCredentials($saved));
+
         $viewer->assign('MODEL',$systemDetailsModel);
 		$viewer->assign('QUALIFIED_MODULE', $qualifiedName);
 		$viewer->assign('CURRENT_USER_MODEL', Users_Record_Model::getCurrentUserModel());
@@ -46,21 +37,4 @@ class Settings_Vtiger_OutgoingServerDetail_View extends Settings_Vtiger_Index_Vi
 		return vtranslate('LBL_OUTGOING_SERVER',$qualifiedModuleName);
 	}
 	
-	/**
-	 * Function to get the list of Script models to be included
-	 * @param Vtiger_Request $request
-	 * @return <Array> - List of Vtiger_JsScript_Model instances
-	 */
-	function getHeaderScripts(Vtiger_Request $request):array {
-		$headerScriptInstances = parent::getHeaderScripts($request);
-		$moduleName = $request->getModule();
-
-		$jsFileNames = array(
-			"modules.Settings.$moduleName.resources.OutgoingServer"
-		);
-
-		$jsScriptInstances = $this->checkAndConvertJsScripts($jsFileNames);
-		$headerScriptInstances = array_merge($headerScriptInstances, $jsScriptInstances);
-		return $headerScriptInstances;
-	}
 }

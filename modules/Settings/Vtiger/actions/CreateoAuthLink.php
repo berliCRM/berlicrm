@@ -14,7 +14,43 @@ use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 
 class Settings_Vtiger_CreateoAuthLink_Action extends Settings_Vtiger_Basic_Action {
     
+    public function validateRequest(Vtiger_Request $request): bool {
+        return $request->get('type') === 'mailmanager'
+            ? parent::validateRequest($request) : $request->validateWriteAccess();
+    }
+
+    private function createSmtpLink(Vtiger_Request $request): void {
+        require_once 'modules/Settings/Vtiger/models/OutgoingServerOAuth.php';
+        $response = new Vtiger_Response();
+        if ($request->getMode() === 'cancel') {
+            Settings_Vtiger_OutgoingServerOAuth_Model::clearDraft();
+            $response->setResult(true);
+            $response->emit();
+            return;
+        }
+        try {
+            $fields = Settings_Vtiger_OutgoingServerOAuth_Model::fields($request);
+            $userId = (int) Users_Record_Model::getCurrentUserModel()->getId();
+            $server = Settings_Vtiger_Systems_Model::getInstanceFromServerType('email', 'OutgoingServer');
+            $saved = Settings_Vtiger_oAuth::getInstance()->getData();
+            $response->setResult(Settings_Vtiger_OutgoingServerOAuth_Model::begin(
+                $fields, $saved, decode_html((string) $server->get('server_username')), $userId
+            ));
+        } catch (DomainException $error) {
+            $response->setError(vtranslate($error->getMessage(), 'Settings:Vtiger'));
+        } catch (Throwable $error) {
+            $response->setError(vtranslate('LBL_SMTP_OAUTH_FAILED', 'Settings:Vtiger'));
+        }
+        $response->emit();
+    }
+
     public function process(Vtiger_Request $request) {
+        $type = $request->get('type');
+        if ($type === '' || $type === 'smtp') {
+            $this->createSmtpLink($request);
+            return;
+        }
+
 		global $site_URL;
 		$response = new Vtiger_Response();
 		
@@ -22,8 +58,7 @@ class Settings_Vtiger_CreateoAuthLink_Action extends Settings_Vtiger_Basic_Actio
 		if (file_exists($includePath)) {
 			require_once($includePath);
 			$provider = $request->get('provider');
-			$type = $request->get('type');
-			if ($provider == 'AZURE') {
+			if ($type === 'mailmanager' && $provider === 'AZURE') {
 				if (class_exists('TheNetworg\OAuth2\Client\Provider\Azure')) {
 					try {
 						require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';

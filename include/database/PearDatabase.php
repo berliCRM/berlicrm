@@ -187,7 +187,15 @@ class PearDatabase{
 				$uri  = $_SERVER['REQUEST_URI'];
 				$qmarkIndex = strpos($_SERVER['REQUEST_URI'], '?');
 				if ($qmarkIndex !== false) $uri = substr($uri, 0, $qmarkIndex);
-				$data = $uri . '?'. http_build_query($_SERVER['REQUEST_METHOD'] == 'GET'? $_GET:$_POST);
+				$requestData = $_SERVER['REQUEST_METHOD'] === 'GET' ? $_GET : $_POST;
+				if (in_array($requestData['action'] ?? '', ['CreateoAuthLink', 'OutgoingServerSaveAjax'], true)) {
+					unset($requestData['client_secret'], $requestData['server_password']);
+					$requestData = array_filter($requestData, static fn($key) => !str_starts_with((string) $key, 'hidden_'), ARRAY_FILTER_USE_KEY);
+				}
+				if (str_ends_with($uri, '/OAuth2-Mail/callback.php')) {
+					unset($requestData['state'], $requestData['code'], $requestData['error_description']);
+				}
+				$data = $uri . '?' . http_build_query($requestData);
 			} else if ($argv) {
 				$data = implode(' ', $argv);
 			}
@@ -198,7 +206,15 @@ class PearDatabase{
 		$type = 'SQL';
 		$data = trim($sql);
 		if (is_array($params) && !empty($params)) {
-			$data .= "\n[" . implode(",", $params) . "]";
+			if (stripos($sql, 'vtiger_settings_config_param') !== false
+				&& array_intersect(['client_secret', 'hidden_access_token', 'hidden_refresh_token', 'hidden_csrf_state'], $params)) {
+				$data .= "\n[redacted]";
+			} elseif (stripos($sql, 'vtiger_systems') !== false
+				&& preg_match('/^\s*(?:INSERT|UPDATE)\b/i', $sql)) {
+				$data .= "\n[redacted]";
+			} else {
+				$data .= "\n[" . implode(",", $params) . "]";
+			}
 		}
 		$this->database->Execute($logsql, array($this->logSqlTimingID, $type, $startat, $endat, $data, $today));
 

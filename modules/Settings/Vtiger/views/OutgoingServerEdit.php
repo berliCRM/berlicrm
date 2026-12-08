@@ -8,36 +8,38 @@
  * All Rights Reserved.
  ************************************************************************************/
  
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\OAuth;
-use PHPMailer\PHPMailer\SMTP;
-use TheNetworg\OAuth2\Client\Provider\Azure;
-use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
-
 class Settings_Vtiger_OutgoingServerEdit_View extends Settings_Vtiger_Index_View {
 	
-	const OAUTH_PROVIDERS = ['AZURE' => []
-							];
-    
     public function process(Vtiger_Request $request) {
         $systemDetailsModel = Settings_Vtiger_Systems_Model::getInstanceFromServerType('email', 'OutgoingServer');
         $viewer = $this->getViewer($request);
         $qualifiedName = $request->getModule(false);
 		
-		// oAuth Support
-		// requires vendor/autoload.php
-		$includePath = 'vendor/autoload.php';
-		if (file_exists($includePath)) {
-			require_once($includePath);
-			if (class_exists('TheNetworg\OAuth2\Client\Provider\Azure') && class_exists('PHPMailer\PHPMailer\OAuth')) {
-				$viewer->assign('OAUTH_PROVIDERS', array_keys(self::OAUTH_PROVIDERS));
-				require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
-				$settingsoAuth = Settings_Vtiger_oAuth::getInstance();
-				$oAuthDetails = $settingsoAuth->getData();
-				$viewer->assign('OAUTH_DETAILS', $oAuthDetails);
-			}
-		}
-		
+        require_once 'modules/Settings/Vtiger/models/OutgoingServerOAuth.php';
+        $saved = Settings_Vtiger_oAuth::getInstance()->getData();
+        $user = Users_Record_Model::getCurrentUserModel();
+        $draft = Settings_Vtiger_OutgoingServerOAuth_Model::draft((int) $user->getId());
+        $providers = Settings_Vtiger_OutgoingServerOAuth_Model::providers();
+        $requestedProvider = $request->get('oauthProvider');
+        $hasRequestedProvider = is_string($requestedProvider) && isset($providers[$requestedProvider]);
+        if ($hasRequestedProvider && ($draft['credentials']['provider'] ?? '') !== $requestedProvider) {
+            $draft = [];
+        }
+
+        $credentials = $draft['credentials'] ?? $saved;
+        $switching = $hasRequestedProvider && ($credentials['provider'] ?? '') !== $requestedProvider;
+        if ($switching) {
+            $credentials = ['provider' => $requestedProvider, 'username' => '', 'tenant_id' => '', 'client_id' => ''];
+        }
+        $viewer->assign('OAUTH_PROVIDERS', $providers);
+        $viewer->assign('OAUTH_DETAILS', array_intersect_key($credentials, array_flip(['provider', 'tenant_id', 'client_id'])));
+        $viewer->assign('OAUTH_AUTHORIZED', Settings_Vtiger_OutgoingServerOAuth_Model::hasCredentials($credentials));
+        $viewer->assign('OAUTH_DRAFT', isset($draft['credentials']));
+        $viewer->assign('OAUTH_ERROR', $draft['error'] ?? '');
+        $viewer->assign('OAUTH_USERNAME', $credentials['username'] ?? decode_html((string) $systemDetailsModel->get('server_username')));
+        $viewer->assign('OAUTH_FROM', $switching ? '' : ($draft['from_email_field'] ?? decode_html((string) $systemDetailsModel->get('from_email_field'))));
+        $viewer->assign('OAUTH_CALLBACK_URL', Settings_Vtiger_OutgoingServerOAuth_Model::callbackUrl());
+
         $viewer->assign('MODEL',$systemDetailsModel);
 		$viewer->assign('QUALIFIED_MODULE', $qualifiedName);
 		$viewer->assign('CURRENT_USER_MODEL', Users_Record_Model::getCurrentUserModel());
@@ -63,6 +65,9 @@ class Settings_Vtiger_OutgoingServerEdit_View extends Settings_Vtiger_Index_View
 		);
 
 		$jsScriptInstances = $this->checkAndConvertJsScripts($jsFileNames);
+		foreach ($jsScriptInstances as $script) {
+			$script->set('version', filemtime($script->getSrc()));
+		}
 		$headerScriptInstances = array_merge($headerScriptInstances, $jsScriptInstances);
 		return $headerScriptInstances;
 	}

@@ -45,7 +45,7 @@
 	<script type="text/javascript" src="libraries/jquery/jquery.ba-outside-events.min.js"></script>
 
 	{foreach key=index item=jsModel from=$SCRIPTS}
-        <script type="{$jsModel->getType()}" src="{$jsModel->getSrc()}?v={$SVN_TAG}"></script>
+        <script type="{$jsModel->getType()}" src="{$jsModel->getSrc()}?v={$jsModel->get('version')|default:$SVN_TAG}"></script>
 	{/foreach}
 
 	<!-- Added in the end since it should be after less file loaded -->
