@@ -11,13 +11,14 @@
 require_once('include/database/PearDatabase.php');
 require_once('include/utils/UserInfoUtil.php');
 require_once('include/utils/utils.php');
-global $adb;
+global $adb, $current_user;
 // all modules available
 $pdfmodule = array ('Quotes','Invoice','SalesOrder','PurchaseOrder');
 $entrylevel = $_REQUEST['fld_module'];
+$isSettingsAdmin = $entrylevel == '1' && $current_user->is_admin === 'on';
 
 foreach ($pdfmodule as $modulename) {
-	if ($entrylevel!='1') {
+	if (!$isSettingsAdmin) {
 		//get PDF permissions from Settings
 		$pdfsettings_query="select * from berli_pdfsettings where pdfmodul='".$modulename."'";
 		$pdfsettings = $adb->pquery($pdfsettings_query,array());
@@ -81,7 +82,7 @@ foreach ($pdfmodule as $modulename) {
 
 
 	//save permission list if Settings
-	if ($entrylevel=='1'){
+	if ($isSettingsAdmin) {
 		$fieldlist = getPDFSetList($modulename);
 		foreach ($fieldlist as $fieldvalue) {
 			if (!isset($removedpermissions[$modulename][$fieldvalue]))
@@ -98,6 +99,10 @@ foreach ($pdfmodule as $modulename) {
 	unset($fieldlist[0]);
 	unset($fieldlist[1]);
 	foreach ($fieldlist as $fieldvalue) {
+		// An older form or a disabled checkbox may omit the net price option.
+		if ($fieldvalue === 'netpriceshow' && !isset($configuration[$modulename][$fieldvalue])) {
+			continue;
+		}
 		if (isset($configuration[$modulename][$fieldvalue]))
 			$configurationlist[$modulename][$fieldvalue] = $configuration[$modulename][$fieldvalue];
 		else $configurationlist[$modulename][$fieldvalue] = 'false';

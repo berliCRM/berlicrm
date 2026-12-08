@@ -1533,6 +1533,12 @@ $adb->pquery("CREATE TABLE IF NOT EXISTS `berli_pdfletterhead` (
 echo "<br>\n Install global PDF letterhead configuration END ";
 
 
+// Per-module net price option in the PDF configurator.
+if (tableExists('berli_pdfconfiguration') && tableExists('berli_pdfsettings')) {
+    require_once 'modules/Pdfsettings/helpers/PDFutils.php';
+    ensurePdfNetPriceSetting($adb);
+}
+
 // do some table modifications
 echo "<br>\n Install_InitSchema_Model::alterTables() START ";
 if (method_exists('Install_InitSchema_Model', 'alterTables')) {

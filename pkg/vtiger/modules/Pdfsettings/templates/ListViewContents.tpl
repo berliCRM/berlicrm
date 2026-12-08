@@ -308,6 +308,19 @@
 																				</td>
 																				{/if}
 																			</tr>
+																			<tr>
+																			    <td valign="top" class="smalltxt">
+																			        <label for="Quotes_netpriceshow_qc">
+																			            {vtranslate('LBL_PDFCONFIGURATOR_NET_PRICE', $MODULE)}&nbsp;&nbsp;
+																			            <input type="checkbox" name="Quotes_netpriceshow_qc" id="Quotes_netpriceshow_qc" data-net-price-option {$NETPRICECHECKED.Quotes} {if $CHANGEPERMISSION.Quotes.netpriceshow}disabled data-net-price-locked{/if}>
+																			        </label>
+																			    </td>
+																			    {if $MODULEVIEW==1}
+																			        <td class="smalltxt" align="right">
+																			            <input type="checkbox" name="Quotes_netpriceshow_perm" id="Quotes_netpriceshow_perm" {$EDITPERMISSION.Quotes.netpriceshow}>&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE', $MODULE)}
+																			        </td>
+																			    {/if}
+																			</tr>
 																		</table>
 																	</td>
 													            </tr>
@@ -730,6 +743,19 @@
 																					<label><small class="muted"><input type="checkbox" name="Invoice_summaryradio_perm" id="Invoice_summaryradio_perm"  {$EDITPERMISSION.Invoice.summaryradio} >&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE',$MODULE)}</small></label>
 																				</td>
 																				{/if}
+																			</tr>
+																			<tr>
+																			    <td valign="top" class="smalltxt">
+																			        <label for="Invoice_netpriceshow_ic">
+																			            {vtranslate('LBL_PDFCONFIGURATOR_NET_PRICE', $MODULE)}&nbsp;&nbsp;
+																			            <input type="checkbox" name="Invoice_netpriceshow_ic" id="Invoice_netpriceshow_ic" data-net-price-option {$NETPRICECHECKED.Invoice} {if $CHANGEPERMISSION.Invoice.netpriceshow}disabled data-net-price-locked{/if}>
+																			        </label>
+																			    </td>
+																			    {if $MODULEVIEW==1}
+																			        <td class="smalltxt" align="right">
+																			            <input type="checkbox" name="Invoice_netpriceshow_perm" id="Invoice_netpriceshow_perm" {$EDITPERMISSION.Invoice.netpriceshow}>&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE', $MODULE)}
+																			        </td>
+																			    {/if}
 																			</tr>
 																		</table>
 																	</td>
@@ -1155,6 +1181,19 @@
 																					<label><small class="muted"><input type="checkbox" name="SalesOrder_summaryradio_perm" id="SalesOrder_summaryradio_perm"  {$EDITPERMISSION.SalesOrder.summaryradio} >&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE',$MODULE)}</small></label>
 																				</td>
 																				{/if}
+																			</tr>
+																			<tr>
+																			    <td valign="top" class="smalltxt">
+																			        <label for="SalesOrder_netpriceshow_sc">
+																			            {vtranslate('LBL_PDFCONFIGURATOR_NET_PRICE', $MODULE)}&nbsp;&nbsp;
+																			            <input type="checkbox" name="SalesOrder_netpriceshow_sc" id="SalesOrder_netpriceshow_sc" data-net-price-option {$NETPRICECHECKED.SalesOrder} {if $CHANGEPERMISSION.SalesOrder.netpriceshow}disabled data-net-price-locked{/if}>
+																			        </label>
+																			    </td>
+																			    {if $MODULEVIEW==1}
+																			        <td class="smalltxt" align="right">
+																			            <input type="checkbox" name="SalesOrder_netpriceshow_perm" id="SalesOrder_netpriceshow_perm" {$EDITPERMISSION.SalesOrder.netpriceshow}>&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE', $MODULE)}
+																			        </td>
+																			    {/if}
 																			</tr>
 																		</table>
 																	</td>
@@ -1601,6 +1640,19 @@
 																				</td>
 																				{/if}
 																			</tr>
+																			<tr>
+																			    <td valign="top" class="smalltxt">
+																			        <label for="PurchaseOrder_netpriceshow_pc">
+																			            {vtranslate('LBL_PDFCONFIGURATOR_NET_PRICE', $MODULE)}&nbsp;&nbsp;
+																			            <input type="checkbox" name="PurchaseOrder_netpriceshow_pc" id="PurchaseOrder_netpriceshow_pc" data-net-price-option {$NETPRICECHECKED.PurchaseOrder} {if $CHANGEPERMISSION.PurchaseOrder.netpriceshow}disabled data-net-price-locked{/if}>
+																			        </label>
+																			    </td>
+																			    {if $MODULEVIEW==1}
+																			        <td class="smalltxt" align="right">
+																			            <input type="checkbox" name="PurchaseOrder_netpriceshow_perm" id="PurchaseOrder_netpriceshow_perm" {$EDITPERMISSION.PurchaseOrder.netpriceshow}>&nbsp;{vtranslate('LBL_PDFCONFIGURATOR_ENABLE', $MODULE)}
+																			        </td>
+																			    {/if}
+																			</tr>
 																		</table>
 																	</td>
 													            </tr>
@@ -1842,7 +1894,7 @@ function enableFields(form_id) {
 	}
 	var g = document.getElementsByTagName('input');
 	for(var i=0;i<g.length;i++){
-		if(g[i].getAttribute('type')=='checkbox'){
+		if (g[i].getAttribute('type') === 'checkbox' && !g[i].hasAttribute('data-net-price-locked')) {
 		var t = g[i].innerHTML;
 		if (g[i].id != 'Description' & g[i].id != 'Qty' & g[i].id != 'UnitPrice' & g[i].id != 'LineTotal' & g[i].id != 'Tax')
 			g[i].removeAttribute('disabled');

@@ -19,6 +19,7 @@ $languageStrings = Array(
 	'LBL_PDFCONFIGURATOR_SHORT' =>'PDF Settings',
 	'LBL_PDFCONFIGURATOR_DESCRIPTION' =>'configure the PDF output for quotes, orders and invoices',
 	'LBL_PDFCONFIGURATOR_ENABLE' =>'disable for users',
+	'LBL_PDFCONFIGURATOR_NET_PRICE' => 'Show net price',
 	'LBL_PDFCONFIGURATOR_QUOTES' =>'Settings For Quotes',
 	'LBL_PDFCONFIGURATOR_INVOICES' =>'Settings For Invoices',
 	'LBL_PDFCONFIGURATOR_SO' =>'Settings For Sales Order Confirmations',

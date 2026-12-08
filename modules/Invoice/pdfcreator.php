@@ -354,9 +354,8 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     $final_details = $associated_products[1]['final_details'];
 
     //getting the Net Total
-    $price_subtotal = $signMultiplier * $final_details["hdnSubTotal"];
-    $price_subtotal_formated = number_format($final_details["hdnSubTotal"], $decimal_precision, $decimals_separator, $thousands_separator);
-    //$price_subtotal_formated = number_format($price_subtotal, $decimal_precision, $decimals_separator, $thousands_separator);
+    $price_subtotal = $final_details["hdnSubTotal"];
+    $price_subtotal_formated = number_format($price_subtotal, $decimal_precision, $decimals_separator, $thousands_separator);
 
     //Final discount amount/percentage
     $discount_amount = $final_details["discountTotal_final"];

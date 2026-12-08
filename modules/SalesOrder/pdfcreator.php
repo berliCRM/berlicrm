@@ -223,6 +223,7 @@ function createpdffile ($idnumber,$purpose='', $path='',$current_id='') {
 	else {
 		$price_discount = "0.00";
 	}
+	$nettoprice_formated = number_format($price_subtotal - $price_discount, $decimal_precision, $decimals_separator, $thousands_separator);
 	//Adjustment
 	$price_adjustment = $final_details["adjustment"];
 	$price_adjustment_formated = number_format($price_adjustment,$decimal_precision,$decimals_separator,$thousands_separator);

@@ -19,6 +19,7 @@ $languageStrings = Array(
 	'LBL_PDFCONFIGURATOR_SHORT' =>'PDF Einstellungen',
 	'LBL_PDFCONFIGURATOR_DESCRIPTION' =>'formatieren Sie PDF Ausgaben für Angebote, Bestellungen und Rechnungen',
 	'LBL_PDFCONFIGURATOR_ENABLE' =>'für Nutzer sperren',
+	'LBL_PDFCONFIGURATOR_NET_PRICE' => 'Nettopreis anzeigen',
 	'LBL_PDFCONFIGURATOR_QUOTES' =>'Einstellungen für Angebote',
 	'LBL_PDFCONFIGURATOR_INVOICES' =>'Einstellungen Ffür Rechnungen',
 	'LBL_PDFCONFIGURATOR_SO' =>'Einstellungen für Bestellbestätigungen',

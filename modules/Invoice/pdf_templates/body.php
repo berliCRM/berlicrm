@@ -192,11 +192,21 @@ $line_y_location = $pdf->GetY();
 $pdf->SetXY(PDF_MARGIN_LEFT, $line_y_location);
 if ($summaryradio == 'true') {
     $currency_symbol = decode_html($currency_symbol);
-    //check whether the space available at this page for total is sufficiant
-    //the space is not calculated but estimated, we want to keep the summary as a block not divided by a page break
-    $hight = 25;
-    //Issue a page break if the space available is not enough to print the summary
-    $newpage = $pdf->CheckPageBreakSummary($hight);
+    $showNetPrice = $pdf_config_details['netpriceshow'] === 'true'
+        && $focus->column_fields['hdnTaxType'] === 'group'
+        && $price_discount != '0.00';
+    $summaryHeight = 25;
+    if ($showNetPrice) {
+        $pdf->SetFont($default_font, '', $font_size_body);
+        $line_distance = $pdf->getFontSize() + 2;
+        // Subtotal, discount, net price, tax and total, plus optional rows and spacing.
+        $summaryRows = 5 + ($sh_amount != '0.00' ? 2 : 0) + ($price_adjustment != '0.00' ? 1 : 0);
+        $summaryHeight = 6 + $summaryRows * $line_distance;
+        if ($invoice_received > 0) {
+            $summaryHeight += 2 * $line_distance + 4;
+        }
+    }
+    $newpage = $pdf->CheckPageBreakSummary($summaryHeight);
     //set y-margin if new page
     if ($newpage == true) {
         $pdf->SetXY(PDF_MARGIN_LEFT, PDF_MARGIN_HEADER);
@@ -237,7 +247,7 @@ if ($summaryradio == 'true') {
         //line & text $price_discount
         if ($price_discount != '0.00') {
             $pdf->Line("105", $line_y_location, "200", $line_y_location);
-            if ($final_price_discount_percent != '') {
+            if (!empty($final_price_discount_percent)) {
                 $data = $pdf_strings['Discount']."   $final_price_discount_percent:";
             } else {
                 $data = $pdf_strings['Discount'].":";
@@ -248,9 +258,11 @@ if ($summaryradio == 'true') {
             $pdf->SetXY(144, $line_y_location);
             $pdf->Cell(54, $line_distance, decode_html($price_discount_formated), 0, 1, 'R', 0, 1);
             $line_y_location = $pdf->GetY();
-            // netto price
+        }
+
+        if ($showNetPrice) {
             $pdf->SetXY(105, $line_y_location);
-            $pdf->Cell(110, $line_distance, $pdf_strings['LBL_NETTO_PRICE'], 0, 0, 'L', 0, 0);
+            $pdf->Cell(110, $line_distance, decode_html($pdf_strings['LBL_NETTO_PRICE'] ?? 'Net price:'), 0, 0, 'L', 0, 0);
             $pdf->SetXY(144, $line_y_location);
             $pdf->Cell(54, $line_distance, $nettoprice_formated, 0, 1, 'R', 0, 1);
             $line_y_location = $pdf->GetY();
@@ -289,7 +301,7 @@ if ($summaryradio == 'true') {
 
         //line & text $price_discount
         if ($price_discount != '0.00') {
-            if ($final_price_discount_percent != '') {
+            if (!empty($final_price_discount_percent)) {
                 $data = $pdf_strings['Discount']."   $final_price_discount_percent:";
             } else {
                 $data = $pdf_strings['Discount'].":";
