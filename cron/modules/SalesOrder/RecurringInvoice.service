@@ -12,6 +12,7 @@ ini_set('include_path',ini_get('include_path'). PATH_SEPARATOR . '../../..');
 
 require_once('include/utils/utils.php');
 require_once('include/logging.php');
+require_once('modules/SalesOrder/models/RecurringSchedule.php');
 
 // Get the list of Invoice for which Recurring is enabled.
 
@@ -41,71 +42,9 @@ for($i=0; $i<$no_of_salesorder;$i++) {
 	$last_recurring_date = $adb->query_result($result, $i,'last_recurring_date');
 	$recurring_frequency = $adb->query_result($result, $i,'recurring_frequency');
 	
-	if (empty($last_recurring_date)) {
-		$last_recurring_date = '1970-01-01';
-	}
 	$cDate = new DateTime($currentDate);
-	$lDate = new DateTime($last_recurring_date);
-	$sDate = new DateTime($start_period);
-	$expectedDate = clone $lDate;
-	
-	if (strtolower($recurring_frequency) == 'daily') {
-		$interval = 'P1D';
-		$format = 'd';
-	} elseif (strtolower($recurring_frequency) == 'weekly') {
-		$interval = 'P7D';
-		//get day of week
-		$format = 'N';
-	} elseif (strtolower($recurring_frequency) == 'monthly') {
-		$interval = 'P1M';
-		//get day of month
-		$format = 'j';
-	}
-	elseif (strtolower($recurring_frequency) == 'quarterly') {
-		$interval = 'P3M';
-		//get day of month
-		$format = 'j';
-	}
-	elseif (strtolower($recurring_frequency) == 'every 4 months') {
-		$interval = 'P4M';
-		//get day of month
-		$format = 'j';
-	}
-	elseif (strtolower($recurring_frequency) == 'yearly') {
-		$interval = 'P1Y';
-		//get day of month
-		$format = 'Y';
-	} else {
-		continue;
-	}
-
-	$expectedDate->add(new DateInterval($interval));
-
-	$sDoW = $sDate->format($format);
-	$eDoW = $expectedDate->format($format);
-	//last day of month
-	$ssDoM = $sDate->format('t');
-	$slDoM = $expectedDate->format('t');
-	$diff = 0;
-	if ($format == 'j' && $sDoW == $ssDoM) {
-		$tmpDate = clone $expectedDate;
-		$diff = $slDoM - $eDoW;
-		//start month had more days than following month
-		if ($lDate != $tmpDate->sub(new DateInterval($interval))) {
-			$diff = -$eDoW;
-		}
-	} elseif ($format == 'Y') {
-		$expectedDate->setDate($expectedDate->format('Y'), $sDate->format('m'), $sDate->format('d'));
-	} elseif ($format != 'd') {
-		$diff = $sDoW - $eDoW;
-	}
-	if ($diff < 0) {
-		$diff = abs($diff);
-		$ops = 'sub';
-	} else {
-		$ops = 'add';
-	}
-	$expectedDate->$ops(new DateInterval('P'.$diff.'D'));
+	$expectedDate = SalesOrder_RecurringSchedule_Model::nextDate($start_period, $last_recurring_date, $recurring_frequency);
+	if (!$expectedDate) { continue; }
 		
 	if ($expectedDate <= $cDate) {
 		createInvoice($salesorder_id);
