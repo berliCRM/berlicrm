@@ -41,8 +41,20 @@ class Settings_MailConverter_Edit_View extends Settings_Vtiger_Index_View {
 	
 		$viewer = $this->getViewer($request);
 	
-		if ($recordId)
-		    $viewer->assign('RECORD_ID', $recordId);
+		if ($recordId) {
+			$viewer->assign('RECORD_ID', $recordId);
+			$viewer->assign('OAUTH_ID', $recordId);
+		} else {
+			global $dbconfig;
+			$adb = PearDatabase::getInstance();
+			// we need to get the next insert somehow
+			$query = "SELECT auto_increment FROM INFORMATION_SCHEMA.TABLES
+					  WHERE table_name = 'vtiger_mailscanner' AND table_schema = ?;";
+			$res = $adb->pquery($query, [$dbconfig['db_name']]);
+			$row = $adb->getNextRow($res, false);
+			$scannerId = $row['auto_increment'];
+			$viewer->assign('OAUTH_ID', $scannerId);
+		}
 		$viewer->assign('CREATE', $request->get('create'));
 		$viewer->assign('RECORD_MODEL', $recordModel);
 		$viewer->assign('MODULE_MODEL', $recordModel->getModule());
@@ -63,7 +75,7 @@ class Settings_MailConverter_Edit_View extends Settings_Vtiger_Index_View {
 	public function step2(Vtiger_Request $request) {
 		$recordId = $request->get('record');
 		$qualifiedModuleName = $request->getModule(false);
-                $folders = Settings_MailConverter_Module_Model::getFolders($recordId);
+        $folders = Settings_MailConverter_Module_Model::getFolders($recordId);
 		$viewer = $this->getViewer($request);
                 if(is_array($folders))
                         $viewer->assign('FOLDERS', $folders);

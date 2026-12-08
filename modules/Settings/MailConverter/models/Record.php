@@ -339,6 +339,7 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 		if ($db->num_rows($result)) {
 			$recordModel = self::getCleanInstance();
 			$recordModel->setData($db->query_result_rowdata($result));
+			self::initializeOAuth($recordId, $recordModel);
             return $recordModel->set('password', $recordModel->__crypt($recordModel->get('password'),false));
 		}
 		return false;
@@ -402,4 +403,22 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
         }
         return $value;
     }
+	
+	private static function initializeOAuth($recordId, $recordModel) {
+		require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
+		
+		$identifier = 'mailscanner_'.$recordId;
+		$settingsoAuth = Settings_Vtiger_oAuth::getInstance($identifier);
+		$oAuthDetails = $settingsoAuth->getData();
+		if ($oAuthDetails) {
+			foreach ($oAuthDetails AS $key => $value) {
+				if (strpos($key, 'hidden_') === false) {
+					$recordModel->set($key, $value);
+					if ($key == 'provider') {
+						$recordModel->set('oauth_type', $value);
+					}
+				}
+			}
+		}
+	}
 }

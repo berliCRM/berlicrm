@@ -137,13 +137,82 @@ jQuery.Class("Settings_MailConverter_Edit_Js",{
 	activateHeader : function() {
 		var step = jQuery("#step").val();
        jQuery('#'+step).addClass('active');
-	}  
+	},
+	
+	registerButtonEvents : function(){
+		var refreshTokenButton = jQuery('#refresh_token_button');
+		var refreshTokenStatus = jQuery('#refresh_token_exists');
+		if (refreshTokenButton) {
+			if (refreshTokenStatus && refreshTokenStatus.val() == 1) {
+				var txt = 'Token existiert';
+				var title = 'Token erneuern?';
+			} else {
+				var txt = 'Token existiert NICHT';
+				var title = 'Token erstellen?';
+			}
+			refreshTokenButton.prop('title', title);
+			refreshTokenButton.html('<strong>'+txt+'</strong>');
+			
+			refreshTokenButton.click(function(e) {
+				e.preventDefault();
+				e.stopPropagation();
+				var progressIndicatorElement = jQuery.progressIndicator({
+					'position' : 'html',
+					'blockInfo' : {
+						'enabled' : true
+					}
+				});
+				
+				
+				var fields = ['tenant_id', 'client_id', 'client_secret'];
+				var empty = [];
+				var data = {};
+				jQuery.each(fields, function(key, value) {
+					var tmp = jQuery('#'+value);
+					if (!tmp || tmp.val() == '') {
+						empty.push(value);
+					}
+					data[value] = tmp.val();
+				});
+				if (jQuery(empty).length > 0) {
+					alert('Folgende Werte dürfen nicht leer sein: '+empty.join(', '));
+				} else {
+					var id = jQuery("#oauthId").val();
+					if (!id) {
+						id = '1';
+					}
+					data.module = 'Vtiger';
+					data.parent = 'Settings';
+					data.action = 'CreateoAuthLink';
+					data.provider = jQuery('select[name="oauth_type"]').val();
+					data.type = 'mailscanner_'+id;
+					AppConnector.request(data).then(
+						function(data){
+							progressIndicatorElement.progressIndicator({'mode':'hide'});
+							if (data.success) {
+								if (data.success) {
+									window.open(data.result, '_blank').focus();
+								}
+							} else {
+								alert(data.error.message);
+							}
+						},
+						function(error, err) {
+							progressIndicatorElement.progressIndicator({'mode':'hide'});
+							alert(error);
+						}
+					);
+				}
+			});
+		}
+	}
 	
 },
 {	
 	registerEvents : function() {
 		Settings_MailConverter_Edit_Js.firstStep();
 		Settings_MailConverter_Edit_Js.activateHeader();
+		Settings_MailConverter_Edit_Js.registerButtonEvents();
 		jQuery('form[name="step1"]').validationEngine(app.validationEngineOptions);
 	}
 });

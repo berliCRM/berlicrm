@@ -58,7 +58,7 @@ class Settings_Vtiger_CreateoAuthLink_Action extends Settings_Vtiger_Basic_Actio
 		if (file_exists($includePath)) {
 			require_once($includePath);
 			$provider = $request->get('provider');
-			if ($type === 'mailmanager' && $provider === 'AZURE') {
+			if (($type === 'mailmanager' && $provider === 'AZURE') || (strtolower($provider) === 'office 365')) {
 				if (class_exists('TheNetworg\OAuth2\Client\Provider\Azure')) {
 					try {
 						require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';

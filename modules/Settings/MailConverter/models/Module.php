@@ -38,7 +38,12 @@ class Settings_MailConverter_Module_Model extends Settings_Vtiger_Module_Model {
             'searchfor'   => array('name' => 'searchfor', 'typeofdata'=>'V~O','label'=>'Look For','datatype'=>'picklist'),
             'markas'      => array('name' => 'markas', 'typeofdata'=>'V~O','label'=>'After Scan','datatype'=>'picklist'),
             'isvalid'     => array('name' => 'isvalid', 'typeofdata'=>'C~O','label'=>'Status','datatype'=>'boolean'),
-            'time_zone'    => array('name' => 'time_zone', 'typeofdata'=>'V~O','label'=>'Time Zone','datatype'=>'picklist'));
+            'time_zone'    => array('name' => 'time_zone', 'typeofdata'=>'V~O','label'=>'Time Zone','datatype'=>'picklist'),
+			'oauth_type'   => array('name' => 'oauth_type', 'typeofdata'=>'V~O','label'=>'oAuth Provider','datatype'=>'picklist'),
+			'tenant_id'    => array('name' => 'tenant_id', 'typeofdata'=>'V~O','label'=>'tenant_id','datatype'=>'password'),
+			'client_id'    => array('name' => 'client_id', 'typeofdata'=>'V~O','label'=>'client_id','datatype'=>'password'),
+			'client_secret'=> array('name' => 'client_secret', 'typeofdata'=>'V~O','label'=>'client_secret','datatype'=>'password'),
+		);
 
         $fieldsList = array();
         foreach($fields as $fieldName => $fieldInfo) {

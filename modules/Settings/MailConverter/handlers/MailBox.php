@@ -8,9 +8,15 @@
  * All Rights Reserved.
  *
  ********************************************************************************/
+ 
+use TheNetworg\OAuth2\Client\Provider\Azure;
+use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
+
+use Webklex\PHPIMAP\ClientManager;
+use Webklex\PHPIMAP\Client;
 
 require_once('modules/Settings/MailConverter/handlers/MailScannerInfo.php');
-require_once('modules/Settings/MailConverter/handlers/MailRecord.php');
+require_once('modules/MailManager/models/IMAP_Message.php');
 
 /**
  * Class to work with server mailbox.
@@ -32,6 +38,9 @@ class Vtiger_MailBox {
 
 	/** DEBUG functionality. */
 	var $debug = false;
+	
+	// IMAP folder object currently used
+	var $_folderObject = false;
 	function log($message, $force=false) {
 		if( ($force || $this->debug) ) echo "$message\n";
 	}
@@ -68,6 +77,9 @@ class Vtiger_MailBox {
 	 * Connect to mail box folder.
 	 */
 	function connect($folder='INBOX') {
+		$includePath = 'vendor/autoload.php';
+		require_once($includePath);
+		
 		$imap = false;
 		$mailboxsettings = $this->_mailboxsettings;
 		$isconnected = false;
@@ -79,56 +91,94 @@ class Vtiger_MailBox {
 		$sslMethod = $mailboxsettings['sslmethod'];
 		$userName = $mailboxsettings['username'];
 		$password = $mailboxsettings['password'];
+		$connectUrl = $mailboxsettings['connecturl'];
+		$type = strtolower($this->_scannerinfo->oauth_type);
 
-		// Connect using last successful url
-		if($mailboxsettings['connecturl']) {
-			$connecturl = $mailboxsettings['connecturl'];
-			$this->log("Trying to connect using connecturl $connecturl$folder", true);
-			$imap = @imap_open("$connecturl$folder", $userName, $password);
-			if($imap) {
+		if ($type == 'office 365') {
+			$scannerId = $this->_scannerinfo->scannerid;
+			if (empty($scannerId)) {
+				global $dbconfig;
+				$adb = PearDatabase::getInstance();
+				// we need to get the next insert somehow
+				$query = "SELECT auto_increment FROM INFORMATION_SCHEMA.TABLES
+						  WHERE table_name = 'vtiger_mailscanner' AND table_schema = ?;";
+				$res = $adb->pquery($query, [$dbconfig['db_name']]);
+				$row = $adb->getNextRow($res, false);
+				$scannerId = $row['auto_increment'];
+			}
+			$identifier = 'mailscanner_'.$scannerId;
+			
+			require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
+			
+			$settingsoAuth = Settings_Vtiger_oAuth::getInstance($identifier);
+			$oAuthDetails = $settingsoAuth->getData();
+			$access_token = $oAuthDetails['hidden_access_token'];
+			$refresh_token = $oAuthDetails['hidden_refresh_token'];
+			$access_token_expire = $oAuthDetails['hidden_access_token_expire'];
+			// refresh access_token if necessary
+			if (empty($access_token) || $access_token_expire <= time()) {
+				if (!empty($refresh_token)) {
+					require_once('modules/Settings/Vtiger/actions/RefreshoAuthToken.php');
+					$action = new Settings_Vtiger_RefreshoAuthToken_Action();
+					$request = new Vtiger_Request(array('provider' => 'AZURE', 'type' => $identifier));
+					$tmp = ob_get_contents();
+					$action->process($request);
+					ob_end_clean();
+					
+					$settingsoAuth->load();
+					$oAuthDetails = $settingsoAuth->getData();
+					$access_token = $oAuthDetails['hidden_access_token'];
+				} else {
+					throw new Exception("Couldn't refresh access_token");
+				}
+			}
+			$cm = new ClientManager($options = []);
+			
+			$client = $cm->make([
+				'host'          => 'outlook.office365.com',
+				'port'          => 993,
+				'encryption'    => 'ssl',
+				'validate_cert' => true,
+				'username'      => $userName,
+				'password'      => $access_token,
+				'protocol'      => 'imap',
+				'authentication' => 'oauth'
+			]);
+			if ($client->connect()) {
+				$imap = $client;
 				$this->_imapurl = $connecturl;
-				$this->_imapfolder = $folder;
-				$isconnected = true;
-
-				$this->log("Successfully connected", true);
-			}
-		}
-
-		if(!$imap) {
-			$connectString = '{'."$server:$port/$protocol/$sslType/$sslMethod".'}';
-			$connectStringShort = '{'."$server/$protocol:$port".'}';
-			// Microsoft shared
-			if (strpos($userName, '\\') !== false) {
-				$tmp = explode('\\', $userName);
-				// strange things happen with double backslash
-				$auth = array_shift($tmp);
-				$user = array_pop($tmp);
-				$userName = $auth.'\\'.$user;
-				$sharedConnectString = '{'."$server:$port/$protocol/$sslType/$sslMethod/authuser=$auth/user=$user".'}';
-			}
-
-			$this->log("Trying to connect using $connectString$folder", true);
-			if(!$imap = @imap_open("$connectString$folder", $userName, $password)) {
-				$this->log("Connect failed using $connectString$folder, trying with $connectStringShort$folder...", true);
-				if (isset($sharedConnectString)) {
-					$imap = @imap_open("$sharedConnectString$folder", $userName, $password);
+				$this->_folderObject = $client->getFolderByName($folder);
+				if ($this->_folderObject) {
+					$this->_imapfolder = $folder;
+					$isconnected = true;
+				} else {
+					$this->log("Folder not found: $folder", true);
 				}
-				if (!$imap) {
-					$imap = @imap_open("$connectStringShort$folder", $userName, $password);
-				}
-				if($imap) {
-					$this->_imapurl = $connectStringShort;
+			}
+		} else {
+			$this->log("Trying to connect using connecturl $connecturl$folder", true);
+			
+			$cm = new ClientManager($options = []);
+			$client = $cm->make([
+				'host'          => $server,
+				'port'          => $port,
+				'encryption'    => $protocol,
+				'validate_cert' => $sslMethod,
+				'username'      => $userName,
+				'password'      => $password,
+				'protocol'      => 'imap'
+			]);
+			if ($client->connect()) {
+				$imap = $client;
+				$this->_imapurl = $connecturl;
+				$this->_folderObject = $client->getFolderByName($folder);
+				if ($this->_folderObject) {
 					$this->_imapfolder = $folder;
 					$isconnected = true;
 					$this->log("Successfully connected", true);
 				} else {
-					$this->log("Connect failed using $connectStringShort$folder", true);
+					$this->log("Folder not found: $folder", true);
 				}
-			} else {
-				$this->_imapurl = $connectString;
-				$this->_imapfolder = $folder;
-				$isconnected = true;
-				$this->log("Successfully connected", true);
 			}
 		}
 
@@ -148,19 +198,12 @@ class Vtiger_MailBox {
 
 		if(!$this->_imap) return $this->connect($folder);
 
-		$mailboxsettings = $this->_mailboxsettings;
+		// $mailboxsettings = $this->_mailboxsettings;
 
 		$isconnected = false;
-		$connectString = $this->_imapurl;
-		$this->log("Trying to open folder using $connectString$folder");
-		$imap = @imap_open("$connectString$folder", $mailboxsettings[username], $mailboxsettings[password]);
-		if($imap) {
-
-			// Perform cleanup task before re-initializing the connection
-			$this->close();
-
+		$this->_folderObject = $this->_imap->getFolderByName($folder);
+		if ($this->_folderObject) {
 			$this->_imapfolder = $folder;
-			$this->_imap = $imap;
 			$isconnected = true;
 		}
 		return $isconnected;
@@ -173,23 +216,36 @@ class Vtiger_MailBox {
 	 * @return imap_search records or false
 	 */
 	function search($folder, $searchQuery=false) {
-		if(!$searchQuery) {
-			$lastscanOn = $this->_scannerinfo->getLastscan($folder);
-			$searchfor = $this->_scannerinfo->searchfor;
-
-			if($searchfor && $lastscanOn) {
-				if($searchfor == 'ALL') {
-					$searchQuery = "SINCE $lastscanOn";
-				} else {
-					$searchQuery = "$searchfor SINCE $lastscanOn";
-				}
-			} else {
-				$searchQuery = $lastscanOn? "SINCE $lastscanOn" : "BEFORE ". $this->_scannerinfo->dateBasedOnMailServerTimezone('d-M-Y');
-			}
-		}
 		if($this->open($folder)) {
 			$this->log("Searching mailbox[$folder] using query: $searchQuery");
-			return imap_search($this->_imap, $searchQuery);
+			$query = $this->_folderObject->query();
+			
+			if(!$searchQuery) {
+				$lastscanOn = $this->_scannerinfo->getLastscan($folder);
+				$searchfor = $this->_scannerinfo->searchfor;
+
+				if($searchfor && $lastscanOn) {
+					if($searchfor == 'ALL') {
+						$searchQuery = "SINCE $lastscanOn";
+						$query->since($lastscanOn);
+					} else {
+						$searchQuery = "$searchfor SINCE $lastscanOn";
+						$query->text($searchfor)->since($lastscanOn);
+					}
+				} else {
+					$searchQuery = $lastscanOn ? "SINCE $lastscanOn" : "BEFORE ". $this->_scannerinfo->dateBasedOnMailServerTimezone('d-M-Y');
+					if ($lastscanOn) {
+						$query->since($lastscanOn);
+					} else {
+						$query->before($this->_scannerinfo->dateBasedOnMailServerTimezone('d-M-Y'));
+					}
+				}
+			} else {
+				syslog(LOG_DEBUG, __FILE__.': '.serialize($searchQuery));
+				return false;
+			}
+			
+			return $query->get();
 		}
 		return false;
 	}
@@ -200,53 +256,52 @@ class Vtiger_MailBox {
 	function getFolders() {
 		$folders = false;
 		if($this->_imap) {
-			$imapfolders = imap_list($this->_imap, $this->_imapurl, '*');
-			if($imapfolders) {
-				foreach($imapfolders as $imapfolder) {
-					$folders[] = substr($imapfolder, strlen($this->_imapurl));
-				}
-			} else {
-                            return imap_last_error();
-                        }
+			$folders = [];
+			$result = $this->_imap->getFolders();
+			foreach($result AS $row) {
+				$folderName = $row->name;
+				$folders[] = $folderName;
+			}
 		}
 		return $folders;
 	}
 
 	/**
 	 * Fetch the email based on the messageid.
-	 * @param $messageid messageid of the email
+	 * @param $msgNo msgNo of the email
 	 * @param $fetchbody set to false to defer fetching the body, (default: true)
 	 */
-	function getMessage($messageid, $fetchbody=true) {
-		return new Vtiger_MailRecord($this->_imap, $messageid, $fetchbody);
+	function getMessage($message, $fetchbody=true) {
+		$model = new MailManager_IMAPMessage_Model($message, true);
+		if ($message) {
+			$model->setMsgNo($msgNo);
+			$message->setFlag('Seen');
+		}
+		return new MailManager_IMAPMessage_Model($message, $fetchbody);
 	}
 
 	/**
 	 * Mark the message in the mailbox.
 	 */
 	function markMessage($messageid) {
-		$markas = $this->_scannerinfo->markas;
-		if ($this->_imap && $markas) {
-		    if (strtoupper($markas) == 'SEEN') {
-				$markas = "\\Seen";
-				imap_setflag_full($this->_imap, $messageid, $markas);
-		    } else if (strtoupper($markas) == 'UNSEEN') {
-				imap_clearflag_full($this->_imap, $messageid, "\\Seen");
-		    }
-		}
+		// $markas = $this->_scannerinfo->markas;
+		// if ($this->_imap && $markas) {
+		    // if (strtoupper($markas) == 'SEEN') {
+				// $markas = "\\Seen";
+				// imap_setflag_full($this->_imap, $messageid, $markas);
+		    // } else if (strtoupper($markas) == 'UNSEEN') {
+				// imap_clearflag_full($this->_imap, $messageid, "\\Seen");
+		    // }
+		// }
 	}
 
 	/**
 	 * Close the open IMAP connection.
 	 */
 	function close() {
-		if($this->_needExpunge) {
-			imap_expunge($this->_imap);
-		}
-		$this->_needExpunge = false;
-		if($this->_imap) {
-			imap_close($this->_imap);
-			$this->_imap = false;
+		if (!empty($this->_imap)) {
+			$this->_imap->disconnect();
+			$this->_imap = null;
 		}
 	}
 }
