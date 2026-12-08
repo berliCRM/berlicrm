@@ -19,13 +19,16 @@ class InventoryPdfLetterheadSettings
     private static $tableAvailable;
 
     /**
-     * Read the configured document IDs. Missing schema is treated as no configuration.
+     * Read the configured documents and footer heights. Older rows use the default heights.
      *
-     * @return array{first_document_id:int,continuation_document_id:int}
+     * @return array{first_document_id:int,continuation_document_id:int,first_footer_height_mm:?int,continuation_footer_height_mm:?int}
      */
     public static function getDocumentIds()
     {
-        $empty = ['first_document_id' => 0, 'continuation_document_id' => 0];
+        $empty = [
+            'first_document_id' => 0, 'continuation_document_id' => 0,
+            'first_footer_height_mm' => null, 'continuation_footer_height_mm' => null,
+        ];
         if (!self::tableExists()) {
             return $empty;
         }
@@ -33,17 +36,21 @@ class InventoryPdfLetterheadSettings
         global $adb;
         try {
             $result = $adb->pquery(
-                'SELECT first_document_id, continuation_document_id FROM ' . self::TABLE . ' WHERE id = ?',
+                'SELECT * FROM ' . self::TABLE . ' WHERE id = ?',
                 [self::SINGLETON_ID]
             );
             if (!$result || $adb->num_rows($result) === 0) {
                 return $empty;
             }
 
-            return [
-                'first_document_id' => max(0, (int)$adb->query_result($result, 0, 'first_document_id')),
-                'continuation_document_id' => max(0, (int)$adb->query_result($result, 0, 'continuation_document_id')),
-            ];
+            $row = $adb->fetchByAssoc($result);
+            foreach (['first', 'continuation'] as $slot) {
+                $idKey = $slot . '_document_id';
+                $heightKey = $slot . '_footer_height_mm';
+                $empty[$idKey] = max(0, (int)($row[$idKey] ?? 0));
+                $empty[$heightKey] = isset($row[$heightKey]) ? self::normalizeFooterHeight($row[$heightKey]) : null;
+            }
+            return $empty;
         } catch (Throwable $error) {
             self::log('Cannot read letterhead configuration', $error);
             return $empty;
@@ -53,7 +60,7 @@ class InventoryPdfLetterheadSettings
     /**
      * Persist the singleton configuration. Callers must enforce administrator access.
      */
-    public static function save($firstDocumentId, $continuationDocumentId, $userId)
+    public static function save($firstDocumentId, $continuationDocumentId, $userId, $firstFooterHeight = null, $continuationFooterHeight = null)
     {
         if (!self::tableExists()) {
             throw new RuntimeException('The PDF letterhead configuration table is not installed.');
@@ -61,6 +68,8 @@ class InventoryPdfLetterheadSettings
 
         $firstDocumentId = self::normalizeId($firstDocumentId);
         $continuationDocumentId = self::normalizeId($continuationDocumentId);
+        $firstFooterHeight = self::normalizeFooterHeight($firstFooterHeight);
+        $continuationFooterHeight = self::normalizeFooterHeight($continuationFooterHeight);
         foreach ([$firstDocumentId, $continuationDocumentId] as $documentId) {
             if ($documentId > 0) {
                 $resolved = InventoryPdfLetterheadResolver::resolveDocument($documentId);
@@ -71,12 +80,30 @@ class InventoryPdfLetterheadSettings
         }
 
         global $adb;
-        $adb->pquery(
-            'INSERT INTO ' . self::TABLE . ' (id, first_document_id, continuation_document_id, updated_by, updated_at) '
-            . 'VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE first_document_id = VALUES(first_document_id), '
-            . 'continuation_document_id = VALUES(continuation_document_id), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)',
-            [self::SINGLETON_ID, $firstDocumentId ?: null, $continuationDocumentId ?: null, (int)$userId, date('Y-m-d H:i:s')]
+        $saved = $adb->pquery(
+            'INSERT INTO ' . self::TABLE . ' (id, first_document_id, continuation_document_id, first_footer_height_mm, '
+            . 'continuation_footer_height_mm, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE '
+            . 'first_document_id = VALUES(first_document_id), continuation_document_id = VALUES(continuation_document_id), '
+            . 'first_footer_height_mm = VALUES(first_footer_height_mm), continuation_footer_height_mm = VALUES(continuation_footer_height_mm), '
+            . 'updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)',
+            [self::SINGLETON_ID, $firstDocumentId ?: null, $continuationDocumentId ?: null,
+                $firstFooterHeight, $continuationFooterHeight, (int)$userId, date('Y-m-d H:i:s')]
         );
+        if (!$saved) {
+            throw new RuntimeException('Cannot save letterhead configuration.');
+        }
+    }
+
+    public static function normalizeFooterHeight($height): ?int
+    {
+        if ($height === null || (is_string($height) && trim($height) === '')) {
+            return null;
+        }
+        if ((!is_string($height) && !is_int($height)) || !preg_match('/\A[0-9]{1,3}\z/', trim((string)$height))
+            || (int)$height > 100) {
+            throw new InvalidArgumentException('LBL_LETTERHEAD_FOOTER_HEIGHT_INVALID');
+        }
+        return (int)$height;
     }
 
     public static function tableExists()
@@ -252,6 +279,10 @@ class InventoryPdfLetterheadResolver
  */
 class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
 {
+    private const LETTERHEAD_FOOTER_DEFAULT_MM = 30;
+    private const LETTERHEAD_FOOTER_CLEARANCE_MM = 5;
+
+    private $standardBreakMargin;
     /** @var array<string,array<string,mixed>> */
     private $letterheadTemplates = [];
     /** @var array<string,bool> */
@@ -259,6 +290,7 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
 
     public function configureLetterheads(array $letterheads)
     {
+        $this->standardBreakMargin = $this->getBreakMargin();
         foreach (['first', 'continuation'] as $slot) {
             if (empty($letterheads[$slot]['path'])) {
                 continue;
@@ -270,7 +302,10 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
                 }
                 $template = $this->importPage(1, 'MediaBox');
                 $size = $this->getTemplateSize($template);
-                $this->letterheadTemplates[$slot] = ['template' => $template, 'size' => $size];
+                $this->letterheadTemplates[$slot] = [
+                    'template' => $template, 'size' => $size,
+                    'footer_height_mm' => $letterheads[$slot]['footer_height_mm'] ?? null,
+                ];
             } catch (Throwable $error) {
                 $this->warnOnce($slot, 'Cannot import ' . $slot . ' page letterhead', $error);
             }
@@ -286,6 +321,9 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
     public function AddPage($orientation = '', $format = '', $keepmargins = false, $tocpage = false)
     {
         parent::AddPage($orientation, $format, $keepmargins, $tocpage);
+        if ($this->standardBreakMargin !== null && $this->getAutoPageBreak()) {
+            $this->setContentBreakMargin($this->standardBreakMargin);
+        }
         $slot = $this->PageNo() === 1 ? 'first' : 'continuation';
         if (empty($this->letterheadTemplates[$slot])) {
             return;
@@ -314,7 +352,55 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
         } catch (Throwable $error) {
             $this->warnOnce($slot, 'Cannot apply ' . $slot . ' page letterhead', $error);
             unset($this->letterheadTemplates[$slot]);
+            return;
         }
+
+        if ($this->getAutoPageBreak()) {
+            $height = $template['footer_height_mm']
+                ?? max(self::LETTERHEAD_FOOTER_DEFAULT_MM, $this->standardBreakMargin);
+            $this->setContentBreakMargin(max($this->standardBreakMargin, $height + self::LETTERHEAD_FOOTER_CLEARANCE_MM));
+        }
+    }
+
+    private function setContentBreakMargin($margin): void
+    {
+        $this->setAutoPageBreak(true, $margin);
+        // TCPDF restores this value when MultiCell revisits a page.
+        $this->pagedim[$this->getPage()]['bm'] = $margin;
+    }
+
+    public function writeClosingText(string $text, float $width, float $minimumHeight, float $startY): void
+    {
+        if (trim($text) === '') {
+            return;
+        }
+
+        $top = $this->getMargins()['top'];
+        $startY = max($top, $startY);
+        $left = $this->getMargins()['left'];
+        $page = $this->getPage();
+
+        if ($startY <= $top) {
+            $this->MultiCell($width, $minimumHeight, $text, 0, 'L', false, 1, $left, $top);
+            return;
+        }
+
+        if ($startY + $minimumHeight <= $this->PageBreakTrigger) {
+            $this->startTransaction();
+            try {
+                $this->MultiCell($width, $minimumHeight, $text, 0, 'L', false, 1, $left, $startY);
+                if ($this->getPage() === $page && $this->GetY() <= $this->PageBreakTrigger) {
+                    $this->commitTransaction();
+                    return;
+                }
+            } finally {
+                // A committed transaction has no snapshot left to roll back.
+                $this->rollbackTransaction(true);
+            }
+        }
+
+        $this->AddPage();
+        $this->MultiCell($width, $minimumHeight, $text, 0, 'L', false, 1, $left, $this->getMargins()['top']);
     }
 
     private function warnOnce($key, $message, ?Throwable $error = null)
@@ -484,6 +570,7 @@ class InventoryPdfGenerator
         if ($ids['first_document_id'] > 0) {
             $resolved = InventoryPdfLetterheadResolver::resolveDocument($ids['first_document_id']);
             if ($resolved['valid']) {
+                $resolved['footer_height_mm'] = $ids['first_footer_height_mm'];
                 $letterheads['first'] = $resolved;
             } else {
                 InventoryPdfLetterheadSettings::log($resolved['message']);
@@ -492,6 +579,7 @@ class InventoryPdfGenerator
         if ($ids['continuation_document_id'] > 0) {
             $resolved = InventoryPdfLetterheadResolver::resolveDocument($ids['continuation_document_id']);
             if ($resolved['valid']) {
+                $resolved['footer_height_mm'] = $ids['continuation_footer_height_mm'];
                 $letterheads['continuation'] = $resolved;
             } else {
                 InventoryPdfLetterheadSettings::log($resolved['message']);

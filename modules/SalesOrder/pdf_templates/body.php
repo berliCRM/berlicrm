@@ -369,6 +369,5 @@ $conditions = str_replace('$users-lastname$',decode_html($owner_lastname),$condi
 $conditions = str_replace('$users-title$',decode_html($owner_title),$conditions);
 //set distance to summary
 $current_y_location  = $line_y_location + 3*$line_distance;
-$pdf->SetXY(PDF_MARGIN_LEFT, $current_y_location);
-$pdf->MultiCell('180',$line_distance, $conditions,0,'L',0);
+$pdf->writeClosingText($conditions, 180, $line_distance, $current_y_location);
 ?>

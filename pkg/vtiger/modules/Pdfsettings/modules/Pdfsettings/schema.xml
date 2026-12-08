@@ -112,6 +112,8 @@
   `id` tinyint(1) NOT NULL DEFAULT '1',
   `first_document_id` int(11) DEFAULT NULL,
   `continuation_document_id` int(11) DEFAULT NULL,
+  `first_footer_height_mm` tinyint unsigned DEFAULT NULL,
+  `continuation_footer_height_mm` tinyint unsigned DEFAULT NULL,
   `updated_by` int(11) DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`)

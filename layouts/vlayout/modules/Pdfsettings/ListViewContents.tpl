@@ -26,7 +26,8 @@
         <div class="muted">
             {vtranslate('LBL_LETTERHEAD_HELP_SHORT_FILES',$MODULE)}<br>
             {vtranslate('LBL_LETTERHEAD_HELP_SHORT_PAGES',$MODULE)}<br>
-            {vtranslate('LBL_LETTERHEAD_HELP_SHORT_EMPTY',$MODULE)}
+            {vtranslate('LBL_LETTERHEAD_HELP_SHORT_EMPTY',$MODULE)}<br>
+            {vtranslate('LBL_LETTERHEAD_FOOTER_HELP',$MODULE)}
         </div>
         <p><a href="#pdfLetterheadHelp" data-toggle="collapse" aria-controls="pdfLetterheadHelp">{vtranslate('LBL_LETTERHEAD_MORE_HELP',$MODULE)} <i class="icon-chevron-down"></i></a></p>
         <div id="pdfLetterheadHelp" class="collapse">
@@ -44,6 +45,8 @@
                     <button type="button" class="btn selectPdfLetterhead" data-target="first_document_id" data-label-target="first_document_label">{vtranslate('LBL_SELECT_DOCUMENT',$MODULE)}</button>
                     <button type="button" class="btn clearPdfLetterhead" data-target="first_document_id" data-label-target="first_document_label">{vtranslate('LBL_REMOVE','Vtiger')}</button>
                 </div>
+                <label for="first_footer_height_mm">{vtranslate('LBL_LETTERHEAD_FOOTER_HEIGHT',$MODULE)}</label>
+                <input type="number" class="input-small" id="first_footer_height_mm" name="first_footer_height_mm" min="0" max="100" step="1" value="{$LETTERHEAD_IDS.first_footer_height_mm|escape}" placeholder="{vtranslate('LBL_LETTERHEAD_FOOTER_DEFAULT',$MODULE)}">
                 {if !$LETTERHEAD_FIRST_STATUS.valid}<div class="alert alert-error">{vtranslate('LBL_LETTERHEAD_INVALID',$MODULE)} {$LETTERHEAD_FIRST_STATUS.message|escape}</div>{/if}
             </div>
             <div class="span6">
@@ -54,6 +57,8 @@
                     <button type="button" class="btn selectPdfLetterhead" data-target="continuation_document_id" data-label-target="continuation_document_label">{vtranslate('LBL_SELECT_DOCUMENT',$MODULE)}</button>
                     <button type="button" class="btn clearPdfLetterhead" data-target="continuation_document_id" data-label-target="continuation_document_label">{vtranslate('LBL_REMOVE','Vtiger')}</button>
                 </div>
+                <label for="continuation_footer_height_mm">{vtranslate('LBL_LETTERHEAD_FOOTER_HEIGHT',$MODULE)}</label>
+                <input type="number" class="input-small" id="continuation_footer_height_mm" name="continuation_footer_height_mm" min="0" max="100" step="1" value="{$LETTERHEAD_IDS.continuation_footer_height_mm|escape}" placeholder="{vtranslate('LBL_LETTERHEAD_FOOTER_DEFAULT',$MODULE)}">
                 {if !$LETTERHEAD_CONTINUATION_STATUS.valid}<div class="alert alert-error">{vtranslate('LBL_LETTERHEAD_INVALID',$MODULE)} {$LETTERHEAD_CONTINUATION_STATUS.message|escape}</div>{/if}
             </div>
         </div>

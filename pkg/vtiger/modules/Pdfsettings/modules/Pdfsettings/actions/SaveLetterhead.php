@@ -23,11 +23,20 @@ class Pdfsettings_SaveLetterhead_Action extends Vtiger_Action_Controller
     public function process(Vtiger_Request $request)
     {
         $user = Users_Record_Model::getCurrentUserModel();
-        InventoryPdfLetterheadSettings::save(
-            $request->get('first_document_id'),
-            $request->get('continuation_document_id'),
-            $user->getId()
-        );
+        try {
+            InventoryPdfLetterheadSettings::save(
+                $request->get('first_document_id'),
+                $request->get('continuation_document_id'),
+                $user->getId(),
+                $request->getRaw('first_footer_height_mm'),
+                $request->getRaw('continuation_footer_height_mm')
+            );
+        } catch (InvalidArgumentException $error) {
+            if ($error->getMessage() === 'LBL_LETTERHEAD_FOOTER_HEIGHT_INVALID') {
+                throw new AppException(vtranslate($error->getMessage(), 'Pdfsettings'));
+            }
+            throw $error;
+        }
         InventoryPdfLetterheadResolver::resetCache();
 
         $response = new Vtiger_Response();
