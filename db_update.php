@@ -11,6 +11,7 @@
  * The existing berlicrm_mailtracker schema and records remain unchanged.
  * Module packages are discovered from the deployment and reconciled by manifest
  * version, including missing modules and installations with an already current CRM release.
+ * Standard related lists are repaired after all packages, even at current versions.
  *
  * @package berliCRM
  */
@@ -114,7 +115,7 @@ require_once('modules/Install/models/InitSchema.php');
 function berli_updateModulePackages(array &$updateStatuses, callable $renderUpdatePage): ?array {
     global $adb;
     $updateStatuses['modules']['state'] = 'running';
-    $updateStatuses['modules']['message'] = 'Comparing shipped module package versions with registered modules.';
+    $updateStatuses['modules']['message'] = 'Verifying shipped module package versions and standard related lists.';
     try {
         $report = (new BerliCRM_Module_Package_Update($adb, __DIR__))->run();
         $updateStatuses['modules']['state'] = 'success';
@@ -354,7 +355,7 @@ if ($installedtag == $current_release_tag) {
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'The installed release is already current.';
     $renderUpdatePage($moduleReport['changed']
-        ? 'Core module packages were updated; the CRM release is already current.'
+        ? 'Core module packages and standard related lists were reconciled; the CRM release is already current.'
         : 'This berliCRM installation is up to date.', $moduleReport['changed'] ? 'success' : 'skipped');
     return;
 }

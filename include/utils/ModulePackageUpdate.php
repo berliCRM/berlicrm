@@ -3,6 +3,7 @@
  * Installs and upgrades shipped CRM module packages independently of the CRM release tag.
  * @package berliCRM
  */
+require_once __DIR__ . '/RelatedListRepair.php';
 
 /** Reconciles module manifests in the deployment with persisted module versions. */
 class BerliCRM_Module_Package_Update
@@ -53,6 +54,12 @@ class BerliCRM_Module_Package_Update
                 $report['changed'] = $report['changed'] || $result['changed'];
                 $report['messages'][] = $result['message'];
             }
+            // Even current modules may have lost incoming lists in earlier updates.
+            // Repair only after every package and lifecycle hook has completed.
+            $packages = array_map(static function ($definition) { return $definition['package']; }, $modules);
+            $repair = (new BerliCRM_Related_List_Repair($this->adb))->run($packages);
+            $report['changed'] = $report['changed'] || $repair['changed'];
+            $report['messages'] = array_merge($report['messages'], $repair['messages']);
         } finally {
             foreach ($this->temporaryFiles as $path) {
                 if (is_file($path) && !unlink($path)) { error_log('Cannot remove temporary module bundle ZIP: ' . $path); }
