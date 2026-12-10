@@ -10,6 +10,10 @@
 
 class ProjectTask_Module_Model extends Vtiger_Module_Model {
 
+	/**
+	 * @param array $linkParams Current module navigation context.
+	 * @return array Existing project links plus the permitted Kanban entry.
+	 */
 	public function getSideBarLinks($linkParams) {
 		$linkTypes = array('SIDEBARLINK', 'SIDEBARWIDGET');
 		$links = parent::getSideBarLinks($linkParams);
@@ -38,6 +42,10 @@ class ProjectTask_Module_Model extends Vtiger_Module_Model {
 		foreach($quickLinks as $quickLink) {
 			$links['SIDEBARLINK'][] = Vtiger_Link_Model::getInstanceFromValues($quickLink);
 		}
+        if (Users_Privileges_Model::isPermitted('ProjectTask', 'DetailView')) {
+            $links['SIDEBARLINK'][] = Vtiger_Link_Model::getInstanceFromValues(array('linktype' => 'SIDEBARLINK',
+                'linklabel' => 'LBL_KANBAN_VIEW', 'linkurl' => 'index.php?module=ProjectTask&view=Kanban', 'linkicon' => ''));
+        }
 
 		return $links;
 	}

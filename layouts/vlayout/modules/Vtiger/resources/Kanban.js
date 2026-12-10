@@ -29,7 +29,8 @@
         var data = this.dragged.data('record');
         return $(target).is('[data-owner],[data-assign]') ? this.state.group === 'owner' && !!this.config.canAssignOwner && !!data.assignable : !!data.editable;
     };
-    Board.prototype.url = function (view, extra) { return 'index.php?module=' + encodeURIComponent(this.moduleName) + '&view=' + view + (extra || ''); };
+    Board.prototype.url = function (view, extra) { return 'index.php?module=' + encodeURIComponent(this.moduleName) + '&view=' + view +
+        (view === 'Edit' && this.config.editMode ? '&mode=' + encodeURIComponent(this.config.editMode) : '') + (extra || ''); };
     Board.prototype.icon = function (name) { return $('<i aria-hidden="true">').addClass('bi bi-' + name); };
     Board.prototype.button = function (label, icon, css) {
         return $('<button type="button">').addClass('kb-button ' + (css || '')).append(this.icon(icon), $('<span>').text(label));
@@ -127,7 +128,7 @@
         this.targets = $('<div class="kb-close-targets">').attr('aria-label', this.label('move'));
         $.each(c.closeTargets || {'Closed Won': 'won', 'Closed Lost': 'lost'}, function (value, key) {
             if (c.canMove && Object.prototype.hasOwnProperty.call(c.stages, value)) {
-                self.targets.append($('<div class="kb-close-target" tabindex="-1">').addClass('kb-' + key).attr('data-stage', value).append(self.icon(key === 'won' ? 'check-circle' : 'x-circle'), $('<span>').text(self.label(key))));
+                self.targets.append($('<div class="kb-close-target" tabindex="-1">').addClass('kb-' + key).attr('data-stage', value).append(self.icon(key === 'won' || key === 'completed' ? 'check-circle' : 'x-circle'), $('<span>').text(self.label(key))));
             }
         });
         this.assignmentTarget = $('<div class="kb-close-target kb-assign-target" data-assign="true">').append(this.icon('person'), $('<span>').text(this.label('assign') + ' …'));

@@ -1199,3 +1199,15 @@ $languageStrings += array(
     'LBL_KANBAN_INVALID_CONFIG' => 'Die Kanban-Konfiguration enthält ungültige oder nicht verfügbare Felder oder Optionen.',
     'LBL_KANBAN_MODULE_DEFAULT' => 'Bisheriger Modulstandard'
 );
+
+// Shared task Kanban labels.
+$languageStrings += array(
+    'LBL_KANBAN_COMPLETED' => 'Erledigt',
+    'LBL_KANBAN_CONFIRM_COMPLETED' => 'Diese Aufgabe als erledigt abschließen?',
+    'LBL_KANBAN_SORT_DUE' => 'Fälligkeitsdatum: nächste zuerst',
+    'LBL_KANBAN_SORT_CREATED' => 'Erstelldatum: älteste zuerst',
+    'LBL_KANBAN_SORT_CREATED_DESC' => 'Erstelldatum: neueste zuerst',
+    'LBL_KANBAN_ASSIGN' => 'Zuweisen',
+    'LBL_KANBAN_OWNER_SEARCH' => 'Benutzer oder Gruppe suchen',
+    'LBL_KANBAN_OWNER_LIMIT' => 'Die ersten 50 Treffer werden angezeigt. Bitte die Suche eingrenzen.'
+);

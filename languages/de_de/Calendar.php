@@ -193,4 +193,24 @@ $jsLanguageStrings = array(
 	'to' => 'bis',
     'Call' => 'Anruf',
 );
-?>
+
+// Shared task Kanban labels.
+$languageStrings += array(
+    'LBL_KANBAN_STAGE' => 'Status',
+    'LBL_KANBAN_SEARCH' => 'Betreff suchen',
+    'LBL_KANBAN_MOVE' => 'Status ändern',
+    'LBL_KANBAN_MOVE_HELP' => 'Karten in die nächste Statusspalte ziehen oder den Status im Kartenmenü auswählen.',
+    'LBL_KANBAN_OWNER_HELP' => 'Karten zwischen Zuständigen ziehen; der Status bleibt erhalten. Weitere Benutzer und Gruppen über „Zuweisen“ suchen. Auf „Erledigt“ ziehen, um abzuschließen.',
+    'LBL_KANBAN_LOADING' => 'Aufgaben werden geladen …',
+    'LBL_KANBAN_LOAD_ERROR' => 'Die Aufgaben konnten nicht geladen werden. Bitte erneut versuchen.',
+    'LBL_KANBAN_UNASSIGNED' => 'Ohne Status',
+    'LBL_KANBAN_CONFLICT' => 'Der Datensatz wurde inzwischen geändert. Bitte das Board aktualisieren und erneut versuchen.',
+    'LBL_KANBAN_TITLE' => 'Aufgabenboard',
+    'LBL_KANBAN_SUBTITLE' => 'Kalender-Aufgaben nach Status und Zuständigkeit bearbeiten.',
+    'LBL_KANBAN_OPEN' => 'Offene Aufgaben',
+    'LBL_KANBAN_ADD' => 'Aufgabe anlegen',
+    'LBL_KANBAN_COUNT' => 'Aufgaben',
+    'LBL_KANBAN_TOTAL' => 'Aufgabenanzahl',
+    'LBL_KANBAN_EMPTY' => 'Keine passenden Aufgaben',
+    'LBL_KANBAN_ACTIONS' => 'Aktionen für diese Aufgabe'
+);

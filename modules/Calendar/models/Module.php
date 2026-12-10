@@ -15,6 +15,17 @@ vimport('~~/vtlib/Vtiger/Module.php');
  */
 class Calendar_Module_Model extends Vtiger_Module_Model {
 
+    /**
+     * Enable task-only, field-only relation handling for authorized Kanban saves.
+     * @param Activity $focus Populated activity entity.
+     * @param Vtiger_Record_Model $recordModel Task carrying the internal board save marker.
+     * @return void
+     */
+    protected function prepareSaveEntity($focus, $recordModel) {
+        $field = $recordModel->get('kanban_field_update');
+        if (in_array($field, array('taskstatus', 'assigned_user_id'), true)) { $focus->prepareKanbanFieldUpdate($field); }
+    }
+
 	/**
 	 * Function returns the default view for the Calendar module
 	 * @return <String>
@@ -131,6 +142,10 @@ class Calendar_Module_Model extends Vtiger_Module_Model {
 		foreach($quickLinks as $quickLink) {
 			$links['SIDEBARLINK'][] = Vtiger_Link_Model::getInstanceFromValues($quickLink);
 		}
+        if (Users_Privileges_Model::isPermitted('Calendar', 'DetailView')) {
+            $links['SIDEBARLINK'][] = Vtiger_Link_Model::getInstanceFromValues(array('linktype' => 'SIDEBARLINK',
+                'linklabel' => 'LBL_KANBAN_VIEW', 'linkurl' => 'index.php?module=Calendar&view=Kanban', 'linkicon' => ''));
+        }
 
 		$quickWidgets = array();
 

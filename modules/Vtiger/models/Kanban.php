@@ -162,11 +162,12 @@ abstract class Vtiger_Kanban_Model {
     /**
      * Format selected fields using CRM types, checking access to reference records.
      * @param array $row Permitted database row including the record ID.
+     * @param array $names Ordered field names to display.
      * @return array Ordered plain-text field labels and values for the client.
      */
-    private function configuredAttributes($row) {
+    protected function formatCardAttributes($row, $names) {
         $attributes = array(); $available = $this->getConfigurableFields();
-        foreach (array_slice($this->getConfiguration()['fields'], 0, Vtiger_KanbanConfig_Model::MAX_FIELDS) as $name) {
+        foreach (array_slice($names, 0, Vtiger_KanbanConfig_Model::MAX_FIELDS) as $name) {
             if ($name === $this->titleField || $name === 'assigned_user_id' || !isset($available[$name]) || !array_key_exists($name, $row)) { continue; }
             $field = $available[$name]; $value = $row[$name];
             if ($value === null || $value === '') { continue; }
@@ -361,7 +362,7 @@ abstract class Vtiger_Kanban_Model {
             $card = $this->decorateCard($row, $card);
             if ($this->getConfiguration()) {
                 foreach (array('related','amount','closingdate','overdue','probability') as $key) { unset($card[$key]); }
-                $card['attributes'] = $this->configuredAttributes($row);
+                $card['attributes'] = $this->formatCardAttributes($row, $this->getConfiguration()['fields']);
             }
             $cards[] = $card;
         }
@@ -509,6 +510,7 @@ abstract class Vtiger_Kanban_Model {
             $lock = $db->pquery('SELECT crmid FROM vtiger_crmentity WHERE crmid=? AND setype=? AND deleted=0 FOR UPDATE', array((int)$id, $this->moduleName));
             if (!$lock || !$db->num_rows($lock)) { throw new AppException('LBL_PERMISSION_DENIED'); }
             $record = Vtiger_Record_Model::getInstanceById((int)$id, $this->moduleName);
+            $this->validateMoveRecord($record);
             if (self::text($record->get($fieldName)) !== $expected) { throw new AppException('LBL_KANBAN_CONFLICT'); }
             if ($target !== $expected) {
                 // Dependent picklists require the full edit form to keep related fields consistent.
@@ -518,7 +520,7 @@ abstract class Vtiger_Kanban_Model {
                 $record->convertToUserFormat();
                 $record->set('mode', 'edit');
                 $record->set($fieldName, $target);
-                $record->save();
+                $this->saveMoveRecord($record, $fieldName);
                 if ($db->hasFailedTransaction()) { throw new AppException('LBL_KANBAN_SAVE_ERROR'); }
                 $audit = $this->query('SELECT d.prevalue,d.postvalue FROM vtiger_modtracker_basic b INNER JOIN vtiger_modtracker_detail d ON d.id=b.id'
                     .' WHERE b.crmid=? AND b.module=? AND b.id>? AND b.whodid=? AND d.fieldname=?',
@@ -537,4 +539,19 @@ abstract class Vtiger_Kanban_Model {
         }
         return array('id' => (int)$id, 'field' => $fieldName, 'value' => $target);
     }
+
+    /**
+     * Allow adapters to enforce a record subtype after the shared record lock.
+     * @param Vtiger_Record_Model $record Locked record before changing any fields.
+     * @return void
+     */
+    protected function validateMoveRecord($record) {}
+
+    /**
+     * Save through the normal CRM path; adapters may supply required module context.
+     * @param Vtiger_Record_Model $record Converted record with the authorized target field set.
+     * @param string $fieldName Authorized field being changed.
+     * @return void
+     */
+    protected function saveMoveRecord($record, $fieldName) { $record->save(); }
 }
