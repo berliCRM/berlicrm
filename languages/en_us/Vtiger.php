@@ -9,6 +9,31 @@
  * Reviewed by crm-now GmbH
  * *********************************************************************************** */
 $languageStrings = array(
+    // Shared Kanban controls and validation.
+    'LBL_KANBAN_VIEW' => 'Kanban',
+    'LBL_KANBAN_FILTER' => 'Filters',
+    'LBL_KANBAN_ALL' => 'All',
+    'LBL_KANBAN_OWNER' => 'Assigned to',
+    'LBL_KANBAN_GROUP' => 'Group by',
+    'LBL_KANBAN_SORT' => 'Sort by',
+    'LBL_KANBAN_SORT_RECENT' => 'Recently modified',
+    'LBL_KANBAN_RESET' => 'Reset',
+    'LBL_KANBAN_REFRESH' => 'Refresh',
+    'LBL_KANBAN_LIST' => 'List view',
+    'LBL_KANBAN_MORE' => 'Load more',
+    'LBL_KANBAN_EDIT' => 'Edit',
+    'LBL_KANBAN_DETAIL' => 'Open record',
+    'LBL_KANBAN_TASK' => 'Add task',
+    'LBL_KANBAN_EVENT' => 'Add event',
+    'LBL_KANBAN_SAVED' => 'Change saved.',
+    'LBL_KANBAN_SAVE_ERROR' => 'The change could not be saved. The previous assignment has been retained.',
+    'LBL_KANBAN_RETRY' => 'Try again',
+    'LBL_KANBAN_INVALID_FILTER' => 'The selected filters are invalid or unavailable.',
+    'LBL_KANBAN_INVALID_MOVE' => 'This assignment is not allowed.',
+    'LBL_KANBAN_DEPENDENCY' => 'This picklist depends on other fields. Please change the record using Edit.',
+    'LBL_KANBAN_JAVASCRIPT' => 'Please enable JavaScript or use the list view.',
+    'LBL_KANBAN_TRACKING_REQUIRED' => 'Changes require active ModTracker auditing. A change is not committed without a confirmed history entry.',
+
     'LBL_GLOBAL_SEARCH_MODULES_UNAVAILABLE' => 'The following modules could not be searched. Results from the remaining modules are shown:',
     '--None--' => '--None--',
     'Account Name' => 'Organization Name',

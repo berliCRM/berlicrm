@@ -9,6 +9,31 @@
  * Reviewed by crm-now GmbH
  * *********************************************************************************** */
 $languageStrings = array(
+    // Shared Kanban controls and validation.
+    'LBL_KANBAN_VIEW' => 'Kanban',
+    'LBL_KANBAN_FILTER' => 'Filter',
+    'LBL_KANBAN_ALL' => 'Alle',
+    'LBL_KANBAN_OWNER' => 'Zuständig',
+    'LBL_KANBAN_GROUP' => 'Gruppieren nach',
+    'LBL_KANBAN_SORT' => 'Sortieren nach',
+    'LBL_KANBAN_SORT_RECENT' => 'Zuletzt geändert',
+    'LBL_KANBAN_RESET' => 'Zurücksetzen',
+    'LBL_KANBAN_REFRESH' => 'Aktualisieren',
+    'LBL_KANBAN_LIST' => 'Listenansicht',
+    'LBL_KANBAN_MORE' => 'Weitere laden',
+    'LBL_KANBAN_EDIT' => 'Bearbeiten',
+    'LBL_KANBAN_DETAIL' => 'Datensatz öffnen',
+    'LBL_KANBAN_TASK' => 'Aufgabe anlegen',
+    'LBL_KANBAN_EVENT' => 'Termin anlegen',
+    'LBL_KANBAN_SAVED' => 'Änderung gespeichert.',
+    'LBL_KANBAN_SAVE_ERROR' => 'Die Änderung konnte nicht gespeichert werden. Die bisherige Zuordnung bleibt bestehen.',
+    'LBL_KANBAN_RETRY' => 'Erneut versuchen',
+    'LBL_KANBAN_INVALID_FILTER' => 'Die Filterangaben sind ungültig oder nicht verfügbar.',
+    'LBL_KANBAN_INVALID_MOVE' => 'Diese Zuordnung ist nicht zulässig.',
+    'LBL_KANBAN_DEPENDENCY' => 'Dieses Auswahlfeld ist mit anderen Feldern verknüpft. Bitte den Datensatz über „Bearbeiten“ ändern.',
+    'LBL_KANBAN_JAVASCRIPT' => 'Bitte JavaScript aktivieren oder die Listenansicht verwenden.',
+    'LBL_KANBAN_TRACKING_REQUIRED' => 'Änderungen sind nur mit aktiver ModTracker-Protokollierung möglich. Ohne bestätigten Historieneintrag wird die Änderung nicht gespeichert.',
+
     'LBL_GLOBAL_SEARCH_MODULES_UNAVAILABLE' => 'Die Suche konnte folgende Module nicht durchsuchen. Die übrigen Ergebnisse werden angezeigt:',
     '--None--' => '--ohne--',
     'Account Name' => 'Organisation',
