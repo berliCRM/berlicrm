@@ -46,8 +46,8 @@ class HelpDesk_Kanban_Model extends Vtiger_Kanban_Model {
     /** @param Vtiger_Request $request Board request. @return array Validated ticket filters. */
     public function getState(Vtiger_Request $request) {
         $state = array();
-        foreach (array('viewname' => '0', 'owner' => '', 'scope' => 'open', 'group' => 'stage', 'q' => '',
-            'ticketpriorities' => '', 'ticketcategories' => '', 'sort' => 'recent') as $key => $default) {
+        foreach ($this->applyConfiguredDefaults(array('viewname' => '0', 'owner' => '', 'scope' => 'open', 'group' => 'stage', 'q' => '',
+            'ticketpriorities' => '', 'ticketcategories' => '', 'sort' => 'recent')) as $key => $default) {
             $state[$key] = $this->scalar($request, $key, $default);
         }
         if (!ctype_digit($state['viewname']) || ((int)$state['viewname'] !== 0 && !isset($this->getViews()[(int)$state['viewname']]))) {
@@ -55,7 +55,7 @@ class HelpDesk_Kanban_Model extends Vtiger_Kanban_Model {
         }
         foreach (array('scope' => array('open', 'all', 'closed'),
             'group' => array('stage', 'owner'), 'sort' => array('recent', 'created', 'created_desc')) as $key => $values) {
-            if (!in_array($state[$key], $values, true)) { throw new AppException('LBL_KANBAN_INVALID_FILTER'); }
+            if (!in_array($state[$key], $values, true) && !($key === 'sort' && $this->isConfiguredSort($state[$key]))) { throw new AppException('LBL_KANBAN_INVALID_FILTER'); }
         }
         if (($state['owner'] !== '' || $state['group'] === 'owner') && !$this->canView('assigned_user_id')) { throw new AppException('LBL_PERMISSION_DENIED'); }
         if ($state['owner'] !== '' && !preg_match('/^[1-9][0-9]{0,9}$/D', $state['owner'])) { throw new AppException('LBL_KANBAN_INVALID_FILTER'); }

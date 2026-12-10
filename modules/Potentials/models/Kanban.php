@@ -99,8 +99,8 @@ class Potentials_Kanban_Model extends Vtiger_Kanban_Model {
      */
     public function getState(Vtiger_Request $request) {
         $state = array();
-        foreach (array('viewname' => '0', 'owner' => '', 'scope' => 'open', 'group' => 'stage', 'q' => '',
-            'from' => '', 'to' => '', 'min' => '', 'max' => '', 'pipelineField' => '', 'pipeline' => '', 'sort' => 'closing') as $key => $default) {
+        foreach ($this->applyConfiguredDefaults(array('viewname' => '0', 'owner' => '', 'scope' => 'open', 'group' => 'stage', 'q' => '',
+            'from' => '', 'to' => '', 'min' => '', 'max' => '', 'pipelineField' => '', 'pipeline' => '', 'sort' => 'closing')) as $key => $default) {
             $state[$key] = $this->scalar($request, $key, $default);
         }
         if (!ctype_digit($state['viewname']) || ((int)$state['viewname'] !== 0 && !isset($this->getViews()[(int)$state['viewname']]))) {
@@ -108,7 +108,7 @@ class Potentials_Kanban_Model extends Vtiger_Kanban_Model {
         }
         foreach (array('scope' => array('open', 'all', 'won', 'lost'), 'group' => array('stage', 'owner'),
             'sort' => array('closing', 'amount', 'recent')) as $key => $values) {
-            if (!in_array($state[$key], $values, true)) { throw new AppException('LBL_KANBAN_INVALID_FILTER'); }
+            if (!in_array($state[$key], $values, true) && !($key === 'sort' && $this->isConfiguredSort($state[$key]))) { throw new AppException('LBL_KANBAN_INVALID_FILTER'); }
         }
         if (($state['owner'] !== '' || $state['group'] === 'owner') && !$this->canView('assigned_user_id')) { throw new AppException('LBL_PERMISSION_DENIED'); }
         if ($state['owner'] !== '' && !preg_match('/^[1-9][0-9]{0,9}$/D', $state['owner'])) { throw new AppException('LBL_KANBAN_INVALID_FILTER'); }

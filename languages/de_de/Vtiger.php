@@ -1171,4 +1171,31 @@ $jsLanguageStrings = array(
     'JS_LENGTHEXCEEDED' => 'der Feldname ist zu lang, bis zu 50 Zeichen sind erlaubt',
 
 );
-?>
+
+// Module-wide Kanban configuration.
+$languageStrings += array(
+    'LBL_KANBAN_SETTINGS' => 'Kanban',
+    'LBL_KANBAN_CONFIG_TITLE' => 'Kanban konfigurieren',
+    'LBL_KANBAN_FIELDS' => 'Kartenfelder',
+    'LBL_KANBAN_AVAILABLE_FIELDS' => 'Verfügbare Kartenfelder',
+    'LBL_KANBAN_ADD_FIELD' => 'Feld hinzufügen',
+    'LBL_KANBAN_REMOVE_FIELD' => 'Feld entfernen',
+    'LBL_KANBAN_MOVE_UP' => 'Nach oben',
+    'LBL_KANBAN_MOVE_DOWN' => 'Nach unten',
+    'LBL_KANBAN_PREVIEW' => 'Kartenvorschau',
+    'LBL_KANBAN_EXAMPLE' => 'Beispielwert',
+    'LBL_KANBAN_DEFAULT_GROUP' => 'Standardgruppierung',
+    'LBL_KANBAN_DEFAULT_SORT' => 'Standardsortierung',
+    'LBL_KANBAN_DEFAULT_DIRECTION' => 'Sortierrichtung',
+    'LBL_KANBAN_DEFAULT_SCOPE' => 'Standardumfang',
+    'LBL_KANBAN_ASC' => 'Aufsteigend',
+    'LBL_KANBAN_DESC' => 'Absteigend',
+    'LBL_KANBAN_RESET_DEFAULTS' => 'Auf Modulstandard zurücksetzen',
+    'LBL_KANBAN_REQUIRED_FIELDS' => 'Datensatzname und Zuständigkeit sind fest enthalten und werden als Titel beziehungsweise im Kartenfuß angezeigt.',
+    'LBL_KANBAN_FIELD_LIMIT' => 'Es sind höchstens sieben Felder einschließlich Datensatzname und Zuständigkeit erlaubt.',
+    'LBL_KANBAN_SAVED_CONFIG' => 'Kanban-Konfiguration für dieses Modul gespeichert.',
+    'LBL_KANBAN_SCHEMA_REQUIRED' => 'Die Kanban-Konfiguration benötigt ein Datenbankupdate. Bitte den Core-Updater db_update.php ausführen.',
+    'LBL_KANBAN_CONFIG_HELP' => 'Diese Vorgaben gelten für alle Benutzer dieses Moduls. Wählen Sie bis zu fünf zusätzliche Kartenfelder und ziehen Sie diese in die gewünschte Reihenfolge. Änderungen an Gruppierung und Sortierung im Board gelten für den aktuellen Aufruf; Filter zurücksetzen stellt diese Modulvorgaben wieder her.',
+    'LBL_KANBAN_INVALID_CONFIG' => 'Die Kanban-Konfiguration enthält ungültige oder nicht verfügbare Felder oder Optionen.',
+    'LBL_KANBAN_MODULE_DEFAULT' => 'Bisheriger Modulstandard'
+);

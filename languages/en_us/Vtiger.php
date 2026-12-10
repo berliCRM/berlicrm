@@ -1171,3 +1171,31 @@ $jsLanguageStrings = array(
     'JS_LENGTHEXCEEDED' => 'der Feldname ist zu lang, bis zu 50 Zeichen sind erlaubt',
 
 );
+
+// Module-wide Kanban configuration.
+$languageStrings += array(
+    'LBL_KANBAN_SETTINGS' => 'Kanban',
+    'LBL_KANBAN_CONFIG_TITLE' => 'Configure Kanban',
+    'LBL_KANBAN_FIELDS' => 'Card fields',
+    'LBL_KANBAN_AVAILABLE_FIELDS' => 'Available card fields',
+    'LBL_KANBAN_ADD_FIELD' => 'Add field',
+    'LBL_KANBAN_REMOVE_FIELD' => 'Remove field',
+    'LBL_KANBAN_MOVE_UP' => 'Move up',
+    'LBL_KANBAN_MOVE_DOWN' => 'Move down',
+    'LBL_KANBAN_PREVIEW' => 'Card preview',
+    'LBL_KANBAN_EXAMPLE' => 'Example value',
+    'LBL_KANBAN_DEFAULT_GROUP' => 'Default grouping',
+    'LBL_KANBAN_DEFAULT_SORT' => 'Default sorting',
+    'LBL_KANBAN_DEFAULT_DIRECTION' => 'Sort direction',
+    'LBL_KANBAN_DEFAULT_SCOPE' => 'Default scope',
+    'LBL_KANBAN_ASC' => 'Ascending',
+    'LBL_KANBAN_DESC' => 'Descending',
+    'LBL_KANBAN_RESET_DEFAULTS' => 'Reset to module defaults',
+    'LBL_KANBAN_REQUIRED_FIELDS' => 'Record name and Assigned To are always included, displayed as the title and in the card footer respectively.',
+    'LBL_KANBAN_FIELD_LIMIT' => 'At most seven fields are allowed, including record name and Assigned To.',
+    'LBL_KANBAN_SAVED_CONFIG' => 'Kanban configuration saved for this module.',
+    'LBL_KANBAN_SCHEMA_REQUIRED' => 'Kanban configuration requires a database update. Please run the core updater db_update.php.',
+    'LBL_KANBAN_CONFIG_HELP' => 'These defaults apply to all users of this module. Select up to five additional card fields and drag them into the desired order. Grouping and sorting changes in the board apply to the current visit; Reset restores these module defaults.',
+    'LBL_KANBAN_INVALID_CONFIG' => 'The Kanban configuration contains invalid or unavailable fields or options.',
+    'LBL_KANBAN_MODULE_DEFAULT' => 'Previous module default'
+);

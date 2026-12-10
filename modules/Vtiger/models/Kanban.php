@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/KanbanConfig.php';
 /** Shared permission checks, metadata, pagination and audited Kanban mutations. */
 abstract class Vtiger_Kanban_Model {
     const PAGE_SIZE = 25;
@@ -13,6 +14,177 @@ abstract class Vtiger_Kanban_Model {
     protected $ownerMovesEnabled = false;
     protected $ownerValues;
     protected $module, $fields, $views, $tracking;
+    /** @var bool Whether module configuration has been loaded for this request. */
+    private $configurationLoaded = false;
+    /** @var array|null Persisted module defaults and ordered field names. */
+    private $configuration;
+    /** @var array|null Trusted table names mapped to SQL aliases and join keys. */
+    private $cardSources;
+    /** @var array<string,Vtiger_Field_Model>|null Cached permitted card field models. */
+    private $configurableFields;
+
+    /**
+     * Load shared module configuration once; later operations intersect user rights.
+     * @return array|null Persisted settings, or null for a legacy installation.
+     * @throws AppException When stored settings cannot be read.
+     */
+    protected function getConfiguration() {
+        if (!$this->configurationLoaded) {
+            $this->configuration = (new Vtiger_KanbanConfig_Model())->load($this->moduleName);
+            $this->configurationLoaded = true;
+        }
+        return $this->configuration;
+    }
+
+    /**
+     * Allow only the entity's own single-record tables to supply card fields.
+     * @return array<string,array{alias:string,id:string}> Trusted SQL sources.
+     */
+    private function getCardSources() {
+        if ($this->cardSources === null) {
+            $this->cardSources = array($this->table => array('alias' => 'p', 'id' => $this->idColumn),
+                'vtiger_crmentity' => array('alias' => 'e', 'id' => 'crmid'));
+            $entity = CRMEntity::getInstance($this->moduleName);
+            $custom = $entity->customFieldTable ?? array();
+            if (count($custom) === 2 && !isset($this->cardSources[$custom[0]])
+                && preg_match('/\A[a-zA-Z0-9_]+\z/D', $custom[0]) && preg_match('/\A[a-zA-Z0-9_]+\z/D', $custom[1])) {
+                $this->cardSources[$custom[0]] = array('alias' => 'kbcf', 'id' => $custom[1]);
+            }
+        }
+        return $this->cardSources;
+    }
+
+    /** @return array<string,Vtiger_Field_Model> Visible, supported fields on trusted tables. */
+    private function getConfigurableFields() {
+        if ($this->configurableFields !== null) { return $this->configurableFields; }
+        $sources = $this->getCardSources(); $result = array();
+        $types = array('string','email','url','phone','integer','double','currency','percentage','date','datetime','time','picklist','multipicklist','boolean','reference','owner');
+        foreach ($this->fields as $name => $field) {
+            if ($field->isViewable() && isset($sources[$field->get('table')]) && in_array($field->getFieldDataType(), $types, true)
+                && preg_match('/\A[a-zA-Z0-9_]+\z/D', $name) && preg_match('/\A[a-zA-Z0-9_]+\z/D', $field->get('column'))
+                && !in_array($name, array('id','stage','pipeline_value'), true)
+                && (int)$field->get('uitype') !== 99) { $result[$name] = $field; }
+        }
+        return $this->configurableFields = $result;
+    }
+
+    /**
+     * Build editor options from permitted metadata without exposing SQL identifiers.
+     * @return array Fields, sortable fields, groups, scopes, required fields and limit.
+     */
+    public function getSettingsOptions() {
+        $fields = array(); $sortFields = array('@module' => vtranslate('LBL_KANBAN_MODULE_DEFAULT', 'Vtiger'));
+        foreach ($this->getConfigurableFields() as $name => $field) {
+            $label = self::text(vtranslate($field->get('label'), $this->moduleName));
+            $fields[$name] = array('label' => $label, 'type' => $field->getFieldDataType());
+            if (!in_array($field->getFieldDataType(), array('reference','owner','multipicklist'), true) && $name !== 'assigned_user_id') { $sortFields[$name] = $label; }
+        }
+        $scopes = array('open' => vtranslate('LBL_KANBAN_OPEN', $this->moduleName), 'all' => vtranslate('LBL_KANBAN_ALL', $this->moduleName));
+        foreach ($this->scopeStages as $scope => $value) { $scopes[$scope] = self::text(vtranslate($value, $this->moduleName)); }
+        $groups = array('stage' => self::text(vtranslate($this->fields[$this->statusField]->get('label'), $this->moduleName)));
+        if ($this->canView('assigned_user_id')) { $groups['owner'] = self::text(vtranslate('Assigned To', $this->moduleName)); }
+        return array('fields' => $fields, 'sortFields' => $sortFields, 'groups' => $groups, 'scopes' => $scopes,
+            'required' => array($this->titleField, 'assigned_user_id'), 'maxFields' => Vtiger_KanbanConfig_Model::MAX_FIELDS);
+    }
+
+    /**
+     * Remove deleted/inactive fields and replace unavailable default choices.
+     * @return array Configuration suitable for the current editor user.
+     */
+    public function getSettingsConfiguration() {
+        $options = $this->getSettingsOptions();
+        $config = $this->getConfiguration() ?: Vtiger_KanbanConfig_Model::factory($this->moduleName);
+        $config['fields'] = array_values(array_filter($config['fields'], function ($name) use ($options) { return isset($options['fields'][$name]); }));
+        foreach (array('group' => 'groups', 'scope' => 'scopes', 'sort_field' => 'sortFields') as $key => $list) {
+            if (!isset($options[$list][$config[$key]])) { $config[$key] = key($options[$list]); }
+        }
+        return $config;
+    }
+
+    /**
+     * Overlay valid module defaults without exposing fields hidden from this user.
+     * @param array $defaults Adapter defaults before parsing the current request.
+     * @return array Effective defaults; explicit request values are applied by the adapter.
+     */
+    protected function applyConfiguredDefaults($defaults) {
+        $config = $this->getConfiguration();
+        if (!$config) { return $defaults; }
+        $options = $this->getSettingsOptions();
+        foreach (array('group' => 'groups', 'scope' => 'scopes') as $key => $list) {
+            if (isset($options[$list][$config[$key]])) { $defaults[$key] = $config[$key]; }
+        }
+        if ($config['sort_field'] !== '@module' && isset($options['sortFields'][$config['sort_field']])
+            && in_array($config['sort_direction'], array('ASC','DESC'), true)) {
+            $defaults['sort'] = 'field:'.$config['sort_field'].':'.$config['sort_direction'];
+        }
+        return $defaults;
+    }
+
+    /**
+     * Whitelist complete sort tokens; identifiers never come directly from requests.
+     * @param mixed $value Requested sort token.
+     * @return bool Whether the field and direction are supported and visible.
+     */
+    protected function isConfiguredSort($value) {
+        if (!is_string($value) || !preg_match('/\Afield:([a-zA-Z0-9_]+):(ASC|DESC)\z/D', $value, $match)) { return false; }
+        return isset($this->getSettingsOptions()['sortFields'][$match[1]]);
+    }
+
+    /**
+     * Supply generic field sorting to the existing shared board client.
+     * @param array $metadata Adapter metadata and optional view extensions.
+     * @return array Metadata with configured-card flag and permitted sort choices.
+     */
+    public function addConfigurationMetadata($metadata) {
+        if (!$this->getConfiguration()) { return $metadata; }
+        $metadata['cardLayout'] = true;
+        $sorts = $metadata['sorts'] ?? array('closing' => vtranslate('LBL_KANBAN_SORT_CLOSING', $this->moduleName),
+            'recent' => vtranslate('LBL_KANBAN_SORT_RECENT', $this->moduleName));
+        if (!isset($metadata['sorts']) && $this->canView('amount')) { $sorts['amount'] = vtranslate('LBL_KANBAN_SORT_AMOUNT', $this->moduleName); }
+        foreach ($this->getSettingsOptions()['sortFields'] as $name => $label) {
+            if ($name === '@module') { continue; }
+            foreach (array('ASC','DESC') as $direction) { $sorts['field:'.$name.':'.$direction] = $label.' · '.vtranslate('LBL_KANBAN_'.$direction, 'Vtiger'); }
+        }
+        $metadata['sorts'] = $sorts;
+        return $metadata;
+    }
+
+    /**
+     * Resolve an already whitelisted field to a trusted SQL expression.
+     * @param string $name Name from getConfigurableFields().
+     * @return string Qualified column expression using a fixed SQL alias.
+     */
+    private function fieldExpression($name) {
+        $field = $this->fields[$name];
+        return $this->getCardSources()[$field->get('table')]['alias'].'.'.$field->get('column');
+    }
+
+    /**
+     * Format selected fields using CRM types, checking access to reference records.
+     * @param array $row Permitted database row including the record ID.
+     * @return array Ordered plain-text field labels and values for the client.
+     */
+    private function configuredAttributes($row) {
+        $attributes = array(); $available = $this->getConfigurableFields();
+        foreach (array_slice($this->getConfiguration()['fields'], 0, Vtiger_KanbanConfig_Model::MAX_FIELDS) as $name) {
+            if ($name === $this->titleField || $name === 'assigned_user_id' || !isset($available[$name]) || !array_key_exists($name, $row)) { continue; }
+            $field = $available[$name]; $value = $row[$name];
+            if ($value === null || $value === '') { continue; }
+            if ($field->getFieldDataType() === 'reference' && (int)$value) {
+                $target = getSalesEntityType((int)$value);
+                if (!$target || !in_array($target, $field->getReferenceList(), true)
+                    || !Users_Privileges_Model::isPermitted($target, 'DetailView', (int)$value)) { continue; }
+            }
+            $display = self::text($field->getDisplayValue($value, (int)$row['id']));
+            if ($field->getFieldDataType() === 'currency') {
+                if ($display === '' && (float)$value === 0.0) { $display = (string)CurrencyField::convertToUserFormat(0); }
+                $currency = getCurrencySymbolandCRate(Users_Record_Model::getCurrentUserModel()->get('currency_id'));
+                $display .= ' '.self::text($currency['symbol']);
+            }
+            $attributes[] = array('name' => $name, 'label' => self::text(vtranslate($field->get('label'), $this->moduleName)), 'value' => $display);
+        }
+        return $attributes;
+    }
 
     /** @return array Accessible user and group IDs mapped to assignment labels. */
     public function getOwners() {
@@ -72,7 +244,13 @@ abstract class Vtiger_Kanban_Model {
         if ((int)$state['viewname']) { $generator->initForCustomViewById((int)$state['viewname']); }
         $generator->setFields(array('id'));
         $idsQuery = $generator->getQuery();
-        return ' FROM '.$this->table.' p INNER JOIN vtiger_crmentity e ON e.crmid=p.'.$this->idColumn
+        $joins = '';
+        if ($this->getConfiguration() || strpos($state['sort'] ?? '', 'field:') === 0) {
+            foreach ($this->getCardSources() as $table => $source) {
+                if ($source['alias'] === 'kbcf') { $joins .= ' LEFT JOIN '.$table.' kbcf ON kbcf.'.$source['id'].'=p.'.$this->idColumn; }
+            }
+        }
+        return ' FROM '.$this->table.' p INNER JOIN vtiger_crmentity e ON e.crmid=p.'.$this->idColumn.$joins
             .' INNER JOIN (SELECT DISTINCT visible.'.$this->idColumn.' FROM ('.$idsQuery.') visible) allowed ON allowed.'.$this->idColumn.'=p.'.$this->idColumn;
     }
 
@@ -143,14 +321,27 @@ abstract class Vtiger_Kanban_Model {
         $sql .= ' AND '.($state['group'] === 'owner' ? 'e.smownerid' : 'COALESCE('.$statusColumn.", '')").'=?';
         $params[] = (string)$lane;
         $select = array('p.'.$this->idColumn.' AS id', 'p.'.$this->fields[$this->titleField]->get('column').' AS title', $statusColumn.' AS stage');
-        foreach ($this->cardFields as $name) {
+        $cardFields = $this->cardFields;
+        if ($this->getConfiguration()) {
+            $cardFields = array_values(array_intersect($this->getConfiguration()['fields'], array_keys($this->getConfigurableFields())));
+            // These have their own fixed locations; never return a second title value.
+            $cardFields = array_values(array_diff($cardFields, array($this->titleField)));
+        }
+        foreach ($cardFields as $name) {
             if ($this->canView($name)) {
                 $field = $this->fields[$name];
-                $select[] = ($field->get('table') === 'vtiger_crmentity' ? 'e.' : 'p.').$field->get('column').' AS '.$name;
+                $expression = $this->getConfiguration() ? $this->fieldExpression($name)
+                    : ($field->get('table') === 'vtiger_crmentity' ? 'e.' : 'p.').$field->get('column');
+                $select[] = $expression.' AS '.$name;
             }
         }
         $select = array_merge($select, $this->getExtraSelect($state));
-        $rows = $this->query('SELECT '.implode(',', $select).$sql.' ORDER BY '.$this->getSort($state).' LIMIT '.self::PAGE_SIZE.' OFFSET '.(int)$offset, $params);
+        if ($this->isConfiguredSort($state['sort'])) {
+            list(, $name, $direction) = explode(':', $state['sort']);
+            $expression = $this->fieldExpression($name);
+            $sort = 'CASE WHEN '.$expression.' IS NULL THEN 1 ELSE 0 END,'.$expression.' '.$direction.',p.'.$this->idColumn.' '.$direction;
+        } else { $sort = $this->getSort($state); }
+        $rows = $this->query('SELECT '.implode(',', $select).$sql.' ORDER BY '.$sort.' LIMIT '.self::PAGE_SIZE.' OFFSET '.(int)$offset, $params);
         $cards = array();
         $owners = array();
         foreach ($rows as $row) {
@@ -167,7 +358,12 @@ abstract class Vtiger_Kanban_Model {
                 $card['owner'] = $owners[$owner];
                 $card['ownerId'] = (string)$owner;
             }
-            $cards[] = $this->decorateCard($row, $card);
+            $card = $this->decorateCard($row, $card);
+            if ($this->getConfiguration()) {
+                foreach (array('related','amount','closingdate','overdue','probability') as $key) { unset($card[$key]); }
+                $card['attributes'] = $this->configuredAttributes($row);
+            }
+            $cards[] = $card;
         }
         return $cards;
     }

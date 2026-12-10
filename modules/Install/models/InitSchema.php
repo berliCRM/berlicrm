@@ -844,6 +844,9 @@ class Install_InitSchema_Model
 
         self::installInactiveUserData();
 
+        require_once 'include/utils/KanbanConfig.php';
+        BerliCRM_Kanban_Config_Installer::install($adb);
+
         // Office add-ins installation START
         // New installations need the same registrations as the CRM updater.
         require_once 'modules/Settings/WordAddin/models/Module.php';

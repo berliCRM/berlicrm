@@ -28,7 +28,7 @@ class Vtiger_Kanban_View extends Vtiger_Index_View {
         $class = $this->moduleName.'_Kanban_Model';
         $model = new $class();
         $viewer = $this->getViewer($request);
-        $metadata = array_merge($model->getMetadata(), $this->getExtraMetadata());
+        $metadata = $model->addConfigurationMetadata(array_merge($model->getMetadata(), $this->getExtraMetadata()));
         $metadata['module'] = $this->moduleName;
         $metadata['today'] = date('Y-m-d');
         $metadata['locale'] = str_replace('_', '-', Users_Record_Model::getCurrentUserModel()->get('language') ?: 'en_us');
