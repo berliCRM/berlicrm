@@ -52,30 +52,6 @@ abstract class Vtiger_Kanban_Model {
     protected function decorateCard($row, $card) { return $card; }
     /** @param array $state Filters. @return array Additional module-specific SQL select expressions. */
     protected function getExtraSelect($state) { return array(); }
-    /** @param string $fieldName Move field. @return array Allowed destination values. */
-    protected function getMoveValues($fieldName) {
-        return $this->ownerMovesEnabled && $fieldName === 'assigned_user_id' ? $this->getOwners() : (array)$this->fields[$fieldName]->getPicklistValues();
-    }
-    /** @param Vtiger_Request $request Move request. @return array Module-specific validated context. */
-    protected function getMoveContext(Vtiger_Request $request) { return array(); }
-    /** @param string $fieldName Changed field. @param mixed $value Stored value. @return string Canonical comparison value. */
-    protected function normalizeMoveValue($fieldName, $value) { return self::text($value); }
-    /** @param string $fieldName Changed field. @param mixed $value Canonical value. @return mixed CRM input value. */
-    protected function getMoveInput($fieldName, $value) { return $value; }
-    /** @param Vtiger_Record_Model $record Locked record. @param string $fieldName Move field. @param string $target Destination. @param array $context Extra context. @return array Canonical changes. */
-    protected function getMoveChanges($record, $fieldName, $target, $context) {
-        return $this->normalizeMoveValue($fieldName, $record->get($fieldName)) === $target ? array() : array($fieldName => $target);
-    }
-    /** @param int $id Saved record ID. @param array $changes Canonical changes. @return void */
-    protected function verifyMoveChanges($id, $changes) {}
-
-    /** @param Vtiger_Request $request Validated request. @return array Saved assignment. */
-    public function moveRequest(Vtiger_Request $request) {
-        $target = $request->get('target'); $expected = $request->get('expected');
-        return $this->move($request->get('record'), $request->get('field'),
-            is_scalar($target) && !is_bool($target) ? (string)$target : $target,
-            is_scalar($expected) && !is_bool($expected) ? (string)$expected : $expected, $this->getMoveContext($request));
-    }
     /** @param array $state Filters. @return string Stable SQL sort. */
     abstract protected function getSort($state);
     /** @param array $state Filters. @return array SQL scope and parameters. */
@@ -268,8 +244,7 @@ abstract class Vtiger_Kanban_Model {
     public function trackingEnabled() {
         if ($this->tracking === null) {
             $this->tracking = false;
-            if ((class_exists('ModTracker', false) || is_file('modules/ModTracker/ModTracker.php'))
-                && vtlib_isModuleActive('ModTracker') && $this->module->isTrackingEnabled()) {
+            if (vtlib_isModuleActive('ModTracker') && $this->module->isTrackingEnabled()) {
                 $rows = $this->query('SELECT eventhandler_id FROM vtiger_eventhandlers WHERE handler_class=? AND event_name=? AND is_active=?',
                     array('ModTrackerHandler', 'vtiger.entity.aftersave.final', 1));
                 $this->tracking = !empty($rows);
@@ -316,12 +291,11 @@ abstract class Vtiger_Kanban_Model {
      * @param string $fieldName Status, permitted picklist or enabled assignment field.
      * @param string $target Allowed destination picklist value or accessible owner ID.
      * @param string $expected Source value shown when the card was loaded.
-     * @param array $context Module-specific snapshot and additional field inputs.
      * @return array{id:int,field:string,value:string} Saved assignment.
      * @throws AppException On denied, stale, dependent or failed changes.
      * @throws Throwable On a CRM save failure after rollback.
      */
-    public function move($id, $fieldName, $target, $expected, $context = array()) {
+    public function move($id, $fieldName, $target, $expected) {
         if ((!is_string($id) && !is_int($id)) || !preg_match('/^[1-9][0-9]{0,9}$/D', (string)$id) || !is_string($fieldName)
             || !is_string($target) || !is_string($expected)) { throw new AppException('LBL_KANBAN_INVALID_MOVE'); }
         $isOwner = $this->ownerMovesEnabled && $fieldName === 'assigned_user_id';
@@ -330,7 +304,7 @@ abstract class Vtiger_Kanban_Model {
             throw new AppException('LBL_PERMISSION_DENIED');
         }
         if ($isOwner && !preg_match('/^[1-9][0-9]{0,9}$/D', $target)) { throw new AppException('LBL_KANBAN_INVALID_MOVE'); }
-        $values = $this->getMoveValues($fieldName);
+        $values = $isOwner ? $this->getOwners() : (array)$this->fields[$fieldName]->getPicklistValues();
         if (!array_key_exists($target, $values)) { throw new AppException('LBL_KANBAN_INVALID_MOVE'); }
         if (!$this->trackingEnabled()) { throw new AppException('LBL_KANBAN_TRACKING_REQUIRED'); }
         $db = PearDatabase::getInstance();
@@ -339,34 +313,25 @@ abstract class Vtiger_Kanban_Model {
             $lock = $db->pquery('SELECT crmid FROM vtiger_crmentity WHERE crmid=? AND setype=? AND deleted=0 FOR UPDATE', array((int)$id, $this->moduleName));
             if (!$lock || !$db->num_rows($lock)) { throw new AppException('LBL_PERMISSION_DENIED'); }
             $record = Vtiger_Record_Model::getInstanceById((int)$id, $this->moduleName);
-            if ($this->normalizeMoveValue($fieldName, $record->get($fieldName)) !== $expected) { throw new AppException('LBL_KANBAN_CONFLICT'); }
-            $changes = $this->getMoveChanges($record, $fieldName, $target, $context);
-            $before = array();
-            foreach ($changes as $name => $value) {
-                if (!$this->canView($name) || !$this->fields[$name]->isEditable()) { throw new AppException('LBL_PERMISSION_DENIED'); }
-                $dependency = $db->pquery('SELECT sourcefield,targetfield FROM vtiger_picklist_dependency WHERE tabid=? AND (sourcefield=? OR targetfield=?)', array($this->module->getId(), $name, $name));
+            if (self::text($record->get($fieldName)) !== $expected) { throw new AppException('LBL_KANBAN_CONFLICT'); }
+            if ($target !== $expected) {
+                // Dependent picklists require the full edit form to keep related fields consistent.
+                $dependency = $db->pquery('SELECT sourcefield,targetfield FROM vtiger_picklist_dependency WHERE tabid=? AND (sourcefield=? OR targetfield=?)', array($this->module->getId(), $fieldName, $fieldName));
                 if (!$dependency || $db->num_rows($dependency)) { throw new AppException('LBL_KANBAN_DEPENDENCY'); }
-                $before[$name] = $this->normalizeMoveValue($name, $record->get($name));
-            }
-            if ($changes) {
                 $checkpoint = $this->query('SELECT COALESCE(MAX(id),0) AS last_id FROM vtiger_modtracker_basic WHERE crmid=? AND module=?', array((int)$id, $this->moduleName));
                 $record->convertToUserFormat();
                 $record->set('mode', 'edit');
-                foreach ($changes as $name => $value) { $record->set($name, $this->getMoveInput($name, $value)); }
+                $record->set($fieldName, $target);
                 $record->save();
                 if ($db->hasFailedTransaction()) { throw new AppException('LBL_KANBAN_SAVE_ERROR'); }
-                $this->verifyMoveChanges((int)$id, $changes);
-                foreach ($changes as $name => $value) {
-                    $audit = $this->query('SELECT d.prevalue,d.postvalue FROM vtiger_modtracker_basic b INNER JOIN vtiger_modtracker_detail d ON d.id=b.id'
-                        .' WHERE b.crmid=? AND b.module=? AND b.id>? AND b.whodid=? AND d.fieldname=?',
-                        array((int)$id, $this->moduleName, (int)$checkpoint[0]['last_id'], Users_Record_Model::getCurrentUserModel()->getId(), $name));
-                    $captured = false;
-                    foreach ($audit as $change) {
-                        if ($this->normalizeMoveValue($name, $change['prevalue']) === $before[$name]
-                            && $this->normalizeMoveValue($name, $change['postvalue']) === $this->normalizeMoveValue($name, $value)) { $captured = true; break; }
-                    }
-                    if (!$captured) { throw new AppException('LBL_KANBAN_TRACKING_REQUIRED'); }
+                $audit = $this->query('SELECT d.prevalue,d.postvalue FROM vtiger_modtracker_basic b INNER JOIN vtiger_modtracker_detail d ON d.id=b.id'
+                    .' WHERE b.crmid=? AND b.module=? AND b.id>? AND b.whodid=? AND d.fieldname=?',
+                    array((int)$id, $this->moduleName, (int)$checkpoint[0]['last_id'], Users_Record_Model::getCurrentUserModel()->getId(), $fieldName));
+                $captured = false;
+                foreach ($audit as $change) {
+                    if (self::text($change['prevalue']) === $expected && self::text($change['postvalue']) === $target) { $captured = true; break; }
                 }
+                if (!$captured) { throw new AppException('LBL_KANBAN_TRACKING_REQUIRED'); }
             }
             $db->completeTransaction();
         } catch (Throwable $error) {

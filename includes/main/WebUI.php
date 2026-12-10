@@ -206,12 +206,16 @@ class Vtiger_WebUI extends Vtiger_EntryPoint {
 					$this->checkLogin ($request);
 				}
 
-				// System controllers bypass only the tab lookup, never their handler ACL.
-				$systemModules = array('Users', 'Home', 'CustomView', 'Import', 'Export', 'Inventory', 'Vtiger', 'Migration', 'Install');
-				if (in_array($module, $systemModules, true) || stripos($qualifiedModuleName, 'Settings') === 0) {
-					$handler->checkPermission($request);
-				} else {
+				//TODO : Need to review the design as there can potential security threat
+				$skipList = array('Users', 'Home', 'CustomView', 'Import', 'Export', 'Inventory', 'Vtiger','PriceBooks','Migration','Install');
+
+				if(!in_array($module, $skipList) && stripos($qualifiedModuleName, 'Settings') === false) {
 					$this->triggerCheckPermission($handler, $request);
+				}
+
+				// Every settings page handler should implement this method
+				if(stripos($qualifiedModuleName, 'Settings') === 0 || ($module=='Users')) {
+					$handler->checkPermission($request);
 				}
 
 				$notPermittedModules = array('ModComments','Integration' ,'DashBoard');

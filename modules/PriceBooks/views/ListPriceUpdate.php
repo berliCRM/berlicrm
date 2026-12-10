@@ -10,18 +10,12 @@
 
 class PriceBooks_ListPriceUpdate_View extends Vtiger_View_Controller {
 
-    /**
-     * @param Vtiger_Request $request Price editor request.
-     * @return void
-     * @throws AppException On denied record access.
-     */
-	function checkPermission(Vtiger_Request $request) {
+	function checkPermssion(Vtiger_Request $request) {
 		$moduleName = $request->getModule();
 		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
 
 		$currentUserPriviligesModel = Users_Privileges_Model::getCurrentUserPrivilegesModel();
-		if(!$currentUserPriviligesModel->hasModulePermission($moduleModel->getId())
-            || !Users_Privileges_Model::isPermitted($moduleName, 'EditView', $request->get('record'))) {
+		if(!$currentUserPriviligesModel->hasModulePermission($moduleModel->getId())) {
 			throw new AppException(vtranslate($moduleName).' '.vtranslate('LBL_NOT_ACCESSIBLE'));
 		}
 	}

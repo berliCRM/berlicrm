@@ -10,25 +10,11 @@
 
 class CustomView_Save_Action extends Vtiger_Action_Controller {
 
-    /**
-     * @param Vtiger_Request $request Save request.
-     * @return void
-     * @throws AppException On unauthorized changes.
-     */
-    public function checkPermission(Vtiger_Request $request) {
-        CustomView_Permission_Model::assertSave($request);
-    }
-
-    /**
-     * @param Vtiger_Request $request Filter mutation request, reauthorized before writes.
-     * @return void
-     */
 	public function process(Vtiger_Request $request) {
-        CustomView_Permission_Model::assertSave($request);
 		$moduleModel = Vtiger_Module_Model::getInstance($request->get('source_module'));
 		$customViewModel = $this->getCVModelFromRequest($request);
 		$response = new Vtiger_Response();
-
+		
 		if (!$customViewModel->checkDuplicate()) {
 			$customViewModel->save();
 			$cvId = $customViewModel->getId();
@@ -90,9 +76,9 @@ class CustomView_Save_Action extends Vtiger_Action_Controller {
 
 		return $customViewModel->setData($customViewData);
 	}
-
-	public function validateRequest(Vtiger_Request $request):bool {
-		return $request->validateWriteAccess();
+        
+	public function validateRequest(Vtiger_Request $request):bool { 
+		return $request->validateWriteAccess(); 
 	}
 }
 ?>

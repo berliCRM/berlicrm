@@ -10,18 +10,12 @@
 
 class PriceBooks_ProductListPrice_Action extends Vtiger_Action_Controller {
 
-    /**
-     * @param Vtiger_Request $request Price lookup request.
-     * @return void
-     * @throws AppException On denied record access.
-     */
 	function checkPermission(Vtiger_Request $request) {
 		$moduleName = $request->getModule();
 		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
 
 		$currentUserPriviligesModel = Users_Privileges_Model::getCurrentUserPrivilegesModel();
-		if(!$currentUserPriviligesModel->hasModulePermission($moduleModel->getId())
-            || !Users_Privileges_Model::isPermitted($moduleName, 'DetailView', $request->get('record'))) {
+		if(!$currentUserPriviligesModel->hasModulePermission($moduleModel->getId())) {
 			throw new AppException(vtranslate($moduleName, $moduleName).' '.vtranslate('LBL_NOT_ACCESSIBLE'));
 		}
 	}
@@ -33,7 +27,7 @@ class PriceBooks_ProductListPrice_Action extends Vtiger_Action_Controller {
 		$listPrice = $priceBookModel->getProductsListPrice($request->get('itemId'));
 		if (empty($listPrice)) {
 			// Selected product not in pricebook
-			$listPrice = 0;
+			$listPrice = 0; 
 		}
 
 		$response = new Vtiger_Response();
