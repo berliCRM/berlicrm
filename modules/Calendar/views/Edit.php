@@ -81,12 +81,13 @@ Class Calendar_Edit_View extends Vtiger_Edit_View {
                 }
             }
             
-			if($fieldModel->isEditable() || $specialField) { 
+			if($this->isFieldEditable($fieldModel, $request) || $specialField) {
 				$recordModel->set($fieldName, $fieldModel->getDBInsertValue($fieldValue));
 			}
 		}
 		$recordStructureInstance = Vtiger_RecordStructure_Model::getInstanceFromRecordModel($recordModel,
 									Vtiger_RecordStructure_Model::RECORD_STRUCTURE_MODE_EDIT);
+		$recordStructureInstance->set('isDuplicate', $request->get('isDuplicate') == true);
 
 		$viewMode = $request->get('view_mode');
 		if(!empty($viewMode)) {

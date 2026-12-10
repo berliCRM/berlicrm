@@ -91,6 +91,9 @@ class Vtiger_Save_Action extends Vtiger_Action_Controller {
 
 		$fieldModelList = $moduleModel->getFields();
 		foreach ($fieldModelList as $fieldName => $fieldModel) {
+			if (!empty($recordId) && (int)$fieldModel->getDisplayType() === 4) {
+				continue;
+			}
 			$fieldValue = $request->get($fieldName, null);
 			$fieldDataType = $fieldModel->getFieldDataType();
 			if($fieldDataType == 'time'){

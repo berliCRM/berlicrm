@@ -10,6 +10,12 @@
 
 Class Vtiger_Edit_View extends Vtiger_Index_View {
     protected $record = false;
+
+	/** A duplicate is a new record even though its source still has an ID. */
+	protected function isFieldEditable($fieldModel, Vtiger_Request $request) {
+		$recordId = $request->get('isDuplicate') == true ? null : $request->get('record');
+		return $fieldModel->isEditableForRecord($recordId);
+	}
 	function __construct() {
 		parent::__construct();
 	}
@@ -89,11 +95,12 @@ Class Vtiger_Edit_View extends Vtiger_Index_View {
                 list($startDate, $startTime) = explode(' ', $startDateTime);
                 $fieldValue = Vtiger_Date_UIType::getDisplayDateValue($startDate);
             }
-			if($fieldModel->isEditable() || $specialField) {
+			if($this->isFieldEditable($fieldModel, $request) || $specialField) {
 				$recordModel->set($fieldName, $fieldModel->getDBInsertValue($fieldValue));
 			}
 		}
 		$recordStructureInstance = Vtiger_RecordStructure_Model::getInstanceFromRecordModel($recordModel, Vtiger_RecordStructure_Model::RECORD_STRUCTURE_MODE_EDIT);
+		$recordStructureInstance->set('isDuplicate', $request->get('isDuplicate') == true);
 		$picklistDependencyDatasource = Vtiger_DependencyPicklist::getPicklistDependencyDatasource($moduleName);
 
 		$viewer->assign('PICKIST_DEPENDENCY_DATASOURCE',json_encode($picklistDependencyDatasource));

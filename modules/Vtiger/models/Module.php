@@ -446,7 +446,7 @@ class Vtiger_Module_Model extends Vtiger_Module {
         $fieldList = $this->getFields();
         $quickCreateFieldList = array();
         foreach($fieldList as $fieldName => $fieldModel) {
-            if($fieldModel->isQuickCreateEnabled() && $fieldModel->isEditable()) {
+            if($fieldModel->isQuickCreateEnabled() && $fieldModel->isEditableForRecord(null)) {
                 $quickCreateFieldList[$fieldName] = $fieldModel;
             }
         }

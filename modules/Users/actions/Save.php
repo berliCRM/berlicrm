@@ -88,7 +88,11 @@ class Users_Save_Action extends Vtiger_Save_Action {
 			$recordModel->set('mode', '');
 		}
 
+		$fieldModelList = $recordModel->getModule()->getFields();
 		foreach ($modelData as $fieldName => $value) {
+			if (!empty($recordId) && isset($fieldModelList[$fieldName]) && (int)$fieldModelList[$fieldName]->getDisplayType() === 4) {
+				continue;
+			}
 			$requestFieldExists = $request->has($fieldName);
 			if(!$requestFieldExists){
 				continue;

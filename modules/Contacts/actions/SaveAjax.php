@@ -20,6 +20,10 @@ class Contacts_SaveAjax_Action extends Vtiger_SaveAjax_Action {
             $recordModel->set('mode', 'edit');
 
             $fieldModelList = $recordModel->getModule()->getFields();
+            $editedField = $request->get('field');
+            if (is_string($editedField) && isset($fieldModelList[$editedField]) && (int)$fieldModelList[$editedField]->getDisplayType() === 4) {
+                throw new AppException('LBL_PERMISSION_DENIED');
+            }
             foreach ($fieldModelList as $fieldName => $fieldModel) {
                 //For not converting craetedtime and modified time to user format
                 $uiType = $fieldModel->get('uitype');

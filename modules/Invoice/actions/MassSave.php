@@ -46,6 +46,9 @@ class Invoice_MassSave_Action extends Inventory_MassSave_Action {
 			$recordModel->set('mode', 'edit');
 
 			foreach ($fieldModelList as $fieldName => $fieldModel) {
+				if ((int)$fieldModel->getDisplayType() === 4) {
+					continue;
+				}
 				$fieldValue = $request->get($fieldName, null);
 				$fieldDataType = $fieldModel->getFieldDataType();
 

@@ -33,7 +33,7 @@ class Calendar_EditRecordStructure_Model extends Vtiger_EditRecordStructure_Mode
 			if (!empty ($fieldModelList)) {
 				$values[$blockLabel] = array();
 				foreach($fieldModelList as $fieldName=>$fieldModel) {
-					if($fieldModel->isEditable()) {
+					if($this->isFieldEditable($fieldModel)) {
 						if($recordExists) {
 							$fieldValue = $recordModel->get($fieldName);
 							if($fieldName == 'date_start') {
