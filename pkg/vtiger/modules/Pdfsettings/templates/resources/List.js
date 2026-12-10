@@ -222,6 +222,9 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
         });
         jQuery('#savePdfLetterhead').off('click.pdfLetterhead').on('click.pdfLetterhead', function() {
             var form = jQuery('#pdfLetterheadSettings');
+            if (!form[0].reportValidity()) {
+                return;
+            }
             var data = form.serializeFormData();
             if (typeof csrfMagicName !== 'undefined' && typeof csrfMagicToken !== 'undefined') {
                 data[csrfMagicName] = csrfMagicToken;

@@ -338,11 +338,13 @@ $adb->pquery("CREATE TABLE IF NOT EXISTS `berli_pdfletterhead` (
     `continuation_document_id` int(11) DEFAULT NULL,
     `first_footer_height_mm` tinyint unsigned DEFAULT NULL,
     `continuation_footer_height_mm` tinyint unsigned DEFAULT NULL,
+    `first_top_margin_mm` tinyint unsigned DEFAULT NULL,
+    `continuation_top_margin_mm` tinyint unsigned DEFAULT NULL,
     `updated_by` int(11) DEFAULT NULL,
     `updated_at` datetime DEFAULT NULL,
     PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci", array());
-foreach (['first_footer_height_mm', 'continuation_footer_height_mm'] as $column) {
+foreach (['first_footer_height_mm', 'continuation_footer_height_mm', 'first_top_margin_mm', 'continuation_top_margin_mm'] as $column) {
     if (!columnExists_db($column, 'berli_pdfletterhead')) {
         $adb->pquery("ALTER TABLE `berli_pdfletterhead` ADD COLUMN `$column` tinyint unsigned DEFAULT NULL", []);
     }

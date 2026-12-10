@@ -186,6 +186,71 @@ final class InventoryPdfGeneratorTest extends TestCase
         }
     }
 
+    public function testTopMarginAllowsBlankZeroAndUpperLimit(): void
+    {
+        $this->assertNull(InventoryPdfLetterheadSettings::normalizeTopMargin(''));
+        $this->assertSame(0, InventoryPdfLetterheadSettings::normalizeTopMargin('0'));
+        $this->assertSame(100, InventoryPdfLetterheadSettings::normalizeTopMargin(100));
+        foreach ([-1, 101, '4.5', ['5']] as $invalid) {
+            try {
+                InventoryPdfLetterheadSettings::normalizeTopMargin($invalid);
+                $this->fail('Invalid top margin was accepted.');
+            } catch (InvalidArgumentException $error) {
+                $this->assertSame('LBL_LETTERHEAD_TOP_MARGIN_INVALID', $error->getMessage());
+            }
+        }
+    }
+
+    public function testContinuationMarginAppliesToAutomaticBreaksAndIsRestoredWhenRevisitingPages(): void
+    {
+        $pdf = $this->createClosingTextDocument([
+            'first' => [
+                'path' => $this->createLetterhead('first.pdf', 'FIRST'),
+                'top_margin_mm' => 80,
+            ],
+            'continuation' => [
+                'path' => $this->createLetterhead('next.pdf', 'NEXT'),
+                'top_margin_mm' => 65,
+                'footer_height_mm' => 55,
+            ],
+        ]);
+        $pdf->AddPage();
+        $this->assertSame(80.0, $pdf->getLetterheadContentStartY(45));
+        $this->assertEquals(27, $pdf->getMargins()['top']);
+
+        $pdf->SetY(265);
+        $pdf->MultiCell(180, 5, 'Text on the next page');
+        $this->assertSame(2, $pdf->getPage());
+        $this->assertSame(65.0, $pdf->getLetterheadContentStartY(5));
+        $this->assertGreaterThan(65, $pdf->GetY());
+        $this->assertLessThan(75, $pdf->GetY());
+        $this->assertSame(60, $pdf->getBreakMargin());
+
+        $pdf->setPage(1, true);
+        $this->assertEquals(27, $pdf->GetY());
+        $pdf->AddPage();
+        $this->assertEquals(65, $pdf->GetY());
+        $this->assertSame([1, 2], $pdf->templatePages);
+    }
+
+    public function testMismatchedContinuationDoesNotReserveATopMargin(): void
+    {
+        $pdf = $this->createClosingTextDocument([
+            'continuation' => [
+                'path' => $this->createLetterhead('next.pdf', 'NEXT'),
+                'top_margin_mm' => 65,
+            ],
+        ]);
+        $pdf->AddPage();
+        $this->assertSame(45.0, $pdf->getLetterheadContentStartY(45));
+        $pdf->AddPage();
+        $this->assertEquals(65, $pdf->GetY());
+        $pdf->AddPage('L', 'A4');
+        $this->assertEquals(27, $pdf->GetY());
+        $this->assertSame(5.0, $pdf->getLetterheadContentStartY(5));
+        $this->assertSame([2], $pdf->templatePages);
+    }
+
     private function createClosingTextDocument(array $letterheads = []): InventoryPdfGeneratorProbeDocument
     {
         $pdf = new InventoryPdfGeneratorProbeDocument('P', 'mm', 'A4', true, 'UTF-8');

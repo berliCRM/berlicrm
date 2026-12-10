@@ -29,10 +29,12 @@ class Pdfsettings_SaveLetterhead_Action extends Vtiger_Action_Controller
                 $request->get('continuation_document_id'),
                 $user->getId(),
                 $request->getRaw('first_footer_height_mm'),
-                $request->getRaw('continuation_footer_height_mm')
+                $request->getRaw('continuation_footer_height_mm'),
+                $request->getRaw('first_top_margin_mm'),
+                $request->getRaw('continuation_top_margin_mm')
             );
         } catch (InvalidArgumentException $error) {
-            if ($error->getMessage() === 'LBL_LETTERHEAD_FOOTER_HEIGHT_INVALID') {
+            if (in_array($error->getMessage(), ['LBL_LETTERHEAD_FOOTER_HEIGHT_INVALID', 'LBL_LETTERHEAD_TOP_MARGIN_INVALID'], true)) {
                 throw new AppException(vtranslate($error->getMessage(), 'Pdfsettings'));
             }
             throw $error;

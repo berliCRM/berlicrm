@@ -5,7 +5,7 @@
 <label>Pdfsettings</label>
 <parent>Tools</parent>
 <type>extension</type>
-<version>2.11</version>
+<version>2.12</version>
 <dependencies>
 <vtiger_version>6.0.0RC</vtiger_version>
 </dependencies>
@@ -123,6 +123,8 @@
   `continuation_document_id` int(11) DEFAULT NULL,
   `first_footer_height_mm` tinyint unsigned DEFAULT NULL,
   `continuation_footer_height_mm` tinyint unsigned DEFAULT NULL,
+  `first_top_margin_mm` tinyint unsigned DEFAULT NULL,
+  `continuation_top_margin_mm` tinyint unsigned DEFAULT NULL,
   `updated_by` int(11) DEFAULT NULL,
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`)

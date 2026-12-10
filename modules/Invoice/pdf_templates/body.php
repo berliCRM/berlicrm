@@ -150,7 +150,7 @@ for ($i = 0;$i < $num_products;$i++) {
             $newpage = $pdf->CheckPageBreakPDF($current_y_location, PDF_MARGIN_FOOTER);
             if ($newpage == true) {
                 // reset parameters for new page
-                $pdf->SetY(PDF_MARGIN_HEADER);
+                $pdf->SetY($pdf->getLetterheadContentStartY(PDF_MARGIN_HEADER));
                 $actual_y_position = $pdf->GetY();
                 //print line header on top of the new page
                 $new_x_value     = PDF_MARGIN_LEFT;
@@ -216,7 +216,7 @@ if ($summaryradio == 'true') {
     $newpage = $pdf->CheckPageBreakSummary($summaryHeight);
     //set y-margin if new page
     if ($newpage == true) {
-        $pdf->SetXY(PDF_MARGIN_LEFT, PDF_MARGIN_HEADER);
+        $pdf->SetXY(PDF_MARGIN_LEFT, $pdf->getLetterheadContentStartY(PDF_MARGIN_HEADER));
     } else {
         $pdf->SetXY(PDF_MARGIN_LEFT, $line_y_location + 5);
     }
