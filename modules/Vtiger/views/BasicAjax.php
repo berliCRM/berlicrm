@@ -16,7 +16,11 @@ class Vtiger_BasicAjax_View extends Vtiger_Basic_View {
 		$this->exposeMethod('showSearchResults');
 	}
 
-	function checkPermission() { }
+    /**
+     * @param Vtiger_Request $request Search request; result queries enforce module sharing.
+     * @return void
+     */
+	function checkPermission(Vtiger_Request $request) { }
 
 	function preProcess(Vtiger_Request $request, $display = false):void {
 		true;

@@ -202,20 +202,19 @@ class Vtiger_Request {
 		return true;
 	}
 
-	protected function validateReferer() {
-        $user=  vglobal('current_user');
-		// Referer check if present - to over come 
-		// crm-now: make sure it always works from crm-now Web pages (Link to Demo)
-		$site_CRMNOW_ALT_URL_1 = 'crm-now.de';
-		$site_CRMNOW_ALT_URL_2 = 'illuminetic.com';
-		if (isset($_SERVER['HTTP_REFERER']) && $user) {//Check for user post authentication.
-			global $site_URL;
-				if ((((stripos($_SERVER['HTTP_REFERER'], $site_URL) != 0) AND (stripos($_SERVER['HTTP_REFERER'], $site_CRMNOW_ALT_URL_1) != 0) AND (stripos($_SERVER['HTTP_REFERER'], $site_CRMNOW_ALT_URL_2) != 0) )) && ($this->get('module') != 'Install')) {
-				throw new Exception('Illegal request');
-			}
-		}
-		return true;
-	}
+    /**
+     * Reject foreign Origin/Referer headers for authenticated CRM requests.
+     * @return bool True when origin validation succeeds.
+     * @throws Exception On a foreign, malformed or untrusted origin.
+     */
+    protected function validateReferer() {
+        if (vglobal('current_user')) {
+            global $site_URL;
+            require_once 'vtlib/Vtiger/RequestOrigin.php';
+            if (!Vtiger_RequestOrigin::allows($site_URL, $_SERVER)) { throw new Exception('Illegal request'); }
+        }
+        return true;
+    }
 	
 	protected function validateCSRF() {
 		if (!csrf_check(false)) {

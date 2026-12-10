@@ -89,15 +89,20 @@
         var first = $('<div class="kb-filter-row">');
         first.append(this.input('q', this.label('search'), 'search').addClass('kb-search'));
         first.append(this.select('viewname', this.label('filter'), $.extend({'0': this.label('all')}, c.views)));
-        first.append(this.select('scope', this.label('stage'), c.scopes || {open: this.label('open'), all: this.label('all'), won: this.label('won'), lost: this.label('lost')}));
+        if (c.scopeFilter !== false) { first.append(this.select('scope', this.label('stage'), c.scopes || {open: this.label('open'), all: this.label('all'), won: this.label('won'), lost: this.label('lost')})); }
         $.each(c.picklistFilters || {}, function (field, filter) { first.append(self.select(field, filter.label, $.extend({'': self.label('all')}, filter.values))); });
         if (c.ownerVisible) {
             first.append(this.select('owner', this.label('owner'), $.extend({'': this.label('all')}, c.owners)));
-            first.append(this.select('group', this.label('group'), {stage: this.label('stage'), owner: this.label('owner')}));
+            if (c.groupingEnabled !== false) { first.append(this.select('group', this.label('group'), {stage: this.label('stage'), owner: this.label('owner')})); }
         }
         this.form.append(first);
         var second = $('<details class="kb-extra-filters">').append($('<summary>').append(this.icon('sliders'), $('<span>').text(this.label('filter'))));
         var row = $('<div class="kb-filter-row">');
+        $.each(c.filterInputs || [], function (_, field) {
+            var control = self.input(field.name, field.label, field.type), input = control.find('input');
+            $.each(['min','max','step','maxlength'], function (_, attribute) { if (typeof field[attribute] !== 'undefined') { input.attr(attribute, field[attribute]); } });
+            row.append(control);
+        });
         if (Object.keys(c.pipelineFields).length) {
             var pipelineOptions = {'': this.label('no_pipeline')};
             $.each(c.pipelineFields, function (key, field) { pipelineOptions[key] = field.label; });
@@ -192,19 +197,31 @@
         this.board.attr('aria-busy', 'false');
     };
     Board.prototype.render = function (data) {
-        var self = this, config = this.config, grouped = this.state.group === 'owner';
+        var self = this;
+        if (data.metadata) {
+            this.labels = $.extend({}, this.labels, data.metadata.labels || {});
+            this.config = $.extend({}, this.config, data.metadata, {labels: this.labels});
+            $.each(this.config.picklistFilters || {}, function (name, filter) {
+                var select = self.form.find('select').filter(function () { return this.name === name; });
+                select.empty().append($('<option>').val('').text(self.label('all')));
+                $.each(filter.values, function (value, label) { select.append($('<option>').val(value).text(label)); });
+                select.val(self.state[name]);
+            });
+        }
+        var config = this.config, grouped = this.state.group === 'owner';
         this.stats.empty();
-        $.each({count: 'count', amount: 'total', weighted: 'weighted', overdue: 'overdue'}, function (key, label) {
+        $.each(config.summaryMetrics || {count: 'count', amount: 'total', weighted: 'weighted', overdue: 'overdue'}, function (key, label) {
             var value = data.summary[key];
             if (value !== null && typeof value !== 'undefined') {
-                var metric = $('<div class="kb-stat">').append($('<span>').text(self.label(label)), $('<strong>').text(value));
+                var unit = (config.metricUnits || {})[key];
+                var metric = $('<div class="kb-stat">').append($('<span>').text(self.label(label)), $('<strong>').text(unit ? self.metric(value, unit) : value));
                 if (key === 'amount' || key === 'weighted') { metric.find('strong').append($('<small>').text(' ' + config.currency)); }
                 self.stats.append(metric);
             }
         });
         this.board.empty();
         this.help.text(this.label(grouped ? 'owner_help' : 'move_help'));
-        this.targets.toggle((!grouped || !!config.ownerMovesEnabled) && (!!config.canMove || (grouped && !!config.canAssignOwner)));
+        this.targets.toggle(this.targets.children().length > 0 && (!grouped || !!config.ownerMovesEnabled) && (!!config.canMove || (grouped && !!config.canAssignOwner)));
         this.assignmentTarget.toggle(grouped && !!config.canAssignOwner);
         if (!data.lanes.length) { this.board.append($('<div class="kb-empty-board">').append(this.icon('kanban'), $('<p>').text(this.label('empty')))); }
         $.each(data.lanes, function (index, lane) {
@@ -217,7 +234,9 @@
             if (!grouped && !configuredColor && lane.key === 'Closed Lost') { column.addClass('kb-column-lost'); }
             var header = $('<header class="kb-column-header">');
             header.append($('<div>').append($('<h2>').text(lane.label), $('<span class="kb-count">').text(lane.count)));
-            if (lane.amount !== null && typeof lane.amount !== 'undefined') { header.append($('<span class="kb-column-total">').text(lane.amount + ' ' + config.currency)); }
+            if (lane.readonly) { header.append($('<p class="kb-help">').text(self.label('readonly'))); }
+            var total = lane[config.laneMetric || 'amount'];
+            if (total !== null && typeof total !== 'undefined') { header.append($('<span class="kb-column-total">').text(self.metric(total, config.laneUnit || config.currency))); }
             column.append(header);
             var cards = $('<div class="kb-cards">');
             $.each(lane.cards, function (_, card) { cards.append(self.card(card)); });
@@ -232,6 +251,9 @@
             self.board.append(column);
         });
         this.updateScrollbars();
+    };
+    Board.prototype.metric = function (value, unit) {
+        return (typeof value === 'number' ? value.toLocaleString(this.config.locale || 'en-US', {maximumFractionDigits: 2}) : value) + (unit ? ' ' + unit : '');
     };
     Board.prototype.card = function (data) {
         var self = this, card = $('<article class="kb-card">').attr({'data-record-id': data.id, draggable: this.canDrag(data)}).data('record', data);
@@ -284,10 +306,12 @@
         card.append(footer);
         return card;
     };
-    Board.prototype.move = function (card, field, target) {
+    Board.prototype.move = function (card, field, target, details) {
         if (this.saving || this.board.attr('aria-busy') === 'true') { return; }
         var self = this, data = card.data('record'), expected = this.fieldValue(data, field);
         if (expected === target) { return; }
+        var form = (this.config.moveForms || {})[target];
+        if (!details && field === this.statusField && form) { this.chooseMoveDetails(card, field, target, form); return; }
         var confirmStages = this.config.confirmStages || {'Closed Won': 'confirm_won', 'Closed Lost': 'confirm_lost'};
         if (field === this.statusField && Object.prototype.hasOwnProperty.call(confirmStages, target)) {
             if (!window.confirm(this.label(confirmStages[target]))) { return; }
@@ -297,11 +321,37 @@
         this.root.find('button,input,select').prop('disabled', true);
         card.addClass('kb-card-saving');
         this.message(this.label('loading'));
-        this.request('move', {record: data.id, field: field, target: target, expected: expected}).then(function (response) {
+        this.request('move', $.extend({}, details || {}, data.version ? {version: data.version} : {}, {record: data.id, field: field, target: target, expected: expected})).then(function (response) {
             self.finishMove(card);
             if (!response || !response.success) { self.message(self.errorMessage(response, 'save_error'), true); return; }
             self.load();
         }, function () { self.finishMove(card); self.message(self.label('save_error'), true); });
+    };
+    Board.prototype.chooseMoveDetails = function (card, field, target, definition) {
+        if (definition.available === false) { this.message(definition.error || this.label('save_error'), true); return; }
+        var self = this, data = card.data('record'), dialog = $('<dialog class="kb-assign-dialog">').attr('aria-label', definition.title);
+        var form = $('<form>').append($('<h2>').text(definition.title), $('<p>').text(data.title));
+        $.each(definition.fields, function (_, spec) {
+            var control = self.input(spec.name, spec.label, spec.type), input = control.find('input');
+            var value = data[spec.dataField];
+            if ((value === null || typeof value === 'undefined' || value === '' || value === '0000-00-00') && spec.editable) {
+                value = spec.default === 'today' ? self.config.today : data[spec.fallbackField];
+            }
+            input.val(value === null || typeof value === 'undefined' ? '' : value).prop('required', !!spec.required).prop('readOnly', !spec.editable);
+            $.each(['min','max','step'], function (_, attribute) { if (typeof spec[attribute] !== 'undefined') { input.attr(attribute, spec[attribute]); } });
+            form.append(control);
+        });
+        var apply = this.button(this.label('move'), 'check-lg', 'kb-primary'), cancel = this.button(this.label('cancel'), 'x-lg');
+        apply[0].type = 'submit';
+        cancel.on('click', function () { dialog[0].close(); });
+        form.on('submit', function (event) {
+            event.preventDefault(); if (!this.reportValidity()) { return; }
+            var values = {}; form.find('input[name]').each(function () { values[this.name] = this.value; });
+            dialog[0].close(); self.move(card, field, target, values);
+        });
+        dialog.on('close', function () { dialog.remove(); });
+        form.append($('<div class="kb-heading-actions">').append(apply, cancel));
+        dialog.append(form); this.root.append(dialog); dialog[0].showModal(); form.find('input').first().focus();
     };
     Board.prototype.chooseOwner = function (card) {
         if (this.saving || this.board.attr('aria-busy') === 'true' || !card.data('record').assignable) { return; }

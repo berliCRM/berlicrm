@@ -13,6 +13,9 @@
  */
 class CustomView_Record_Model extends Vtiger_Base_Model {
 
+    /** @var Vtiger_Module_Model|null Module owning this custom view. */
+    protected $module;
+
 	// Constants to identify different status of the custom view
 	const CV_STATUS_DEFAULT = 0;
 	const CV_STATUS_PRIVATE = 1;
@@ -142,6 +145,11 @@ class CustomView_Record_Model extends Vtiger_Base_Model {
 		return ($this->get('status') == self::CV_STATUS_PUBLIC || $this->get('status') == self::CV_STATUS_PENDING);
 	}
 
+    /**
+     * Restrict custom-view changes to their owner or an administrator.
+     * Public visibility or a lower role in the hierarchy does not grant ownership.
+     * @return bool Whether the current user may modify this non-All view.
+     */
 	public function isEditable() {
 		if($this->get('viewname') == 'All') {
 			return false;
@@ -151,10 +159,7 @@ class CustomView_Record_Model extends Vtiger_Base_Model {
             return true;
         }
         
-		if($this->isMine() || $this->isOthers()) {
-			return true;
-		}
-		return false;
+		return (int)$this->getOwnerId() === (int)$currentUser->getId();
 	}
 
 	public function isDeletable() {

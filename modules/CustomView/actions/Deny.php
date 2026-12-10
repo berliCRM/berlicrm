@@ -10,7 +10,21 @@
 
 class CustomView_Deny_Action extends Vtiger_Action_Controller {
 
+    /**
+     * @param Vtiger_Request $request Denial request.
+     * @return void
+     * @throws AppException For non-admins.
+     */
+    public function checkPermission(Vtiger_Request $request) {
+        CustomView_Permission_Model::getWritableView($request, true);
+    }
+
+    /**
+     * @param Vtiger_Request $request Filter mutation request, reauthorized before writes.
+     * @return void
+     */
 	public function process(Vtiger_Request $request) {
+        CustomView_Permission_Model::getWritableView($request, true);
 		$currentUser = Users_Record_Model::getCurrentUserModel();
 		$customViewModel = CustomView_Record_Model::getInstanceById($request->get('record'));
 		$moduleModel = $customViewModel->getModule();
@@ -21,9 +35,9 @@ class CustomView_Deny_Action extends Vtiger_Action_Controller {
 		$listViewUrl = $moduleModel->getListViewUrl();
 		header("Location: $listViewUrl");
 	}
-        
-	public function validateRequest(Vtiger_Request $request):bool { 
-		return $request->validateWriteAccess(); 
-	} 
+
+	public function validateRequest(Vtiger_Request $request):bool {
+		return $request->validateWriteAccess();
+	}
 }
 ?>

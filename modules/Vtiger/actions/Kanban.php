@@ -46,11 +46,7 @@ class Vtiger_Kanban_Action extends Vtiger_Action_Controller {
                     $result = $model->getCards($model->getState($request), $request->get('lane'), $request->get('offset'));
                     break;
                 case 'move':
-                    $target = $request->get('target');
-                    $expected = $request->get('expected');
-                    $result = $model->move($request->get('record'), $request->get('field'),
-                        is_scalar($target) && !is_bool($target) ? (string)$target : $target,
-                        is_scalar($expected) && !is_bool($expected) ? (string)$expected : $expected);
+                    $result = $model->moveRequest($request);
                     break;
                 default: $result = $this->processExtra($request);
             }
@@ -58,6 +54,9 @@ class Vtiger_Kanban_Action extends Vtiger_Action_Controller {
         } catch (AppException $error) {
             $key = $error->getMessage();
             $response->setError($key, vtranslate($key, $this->moduleName));
+        } catch (Throwable $error) {
+            error_log('Kanban '.$this->moduleName.': '.$error->getMessage());
+            $response->setError('LBL_KANBAN_SAVE_ERROR', vtranslate('LBL_KANBAN_SAVE_ERROR', $this->moduleName));
         }
         $response->emit();
     }

@@ -10,7 +10,13 @@
 
 class Settings_Vtiger_MassDeletePdfTemplates_Action extends Vtiger_Mass_Action {
 
-	function checkPermission(){
+    /**
+     * @param Vtiger_Request $request Settings mutation request.
+     * @return bool
+     * @throws AppException For non-admins.
+     */
+	function checkPermission(Vtiger_Request $request){
+		if (!Users_Record_Model::getCurrentUserModel()->isAdminUser()) { throw new AppException('LBL_PERMISSION_DENIED'); }
 		return true;
 	}
 
@@ -39,16 +45,16 @@ class Settings_Vtiger_MassDeletePdfTemplates_Action extends Vtiger_Mass_Action {
 				$recordModel->delete();
 			}
 		}
-		
+
 		$response = new Vtiger_Response();
 		$response->setResult(array('module'=>$moduleName));
 		$response->emit();
 	}
-	
+
 	public function getRecordsListForRecordModel(Vtiger_Request $request, $recordModel) {
 		$selectedIds = $request->get('selected_ids');
 		$excludedIds = $request->get('excluded_ids');
-		
+
 		if(!empty($selectedIds) && $selectedIds != 'all') {
 			if(!empty($selectedIds) && count($selectedIds) > 0) {
 				return $selectedIds;

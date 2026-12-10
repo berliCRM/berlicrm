@@ -21,6 +21,22 @@ abstract class Vtiger_Controller {
         return true;
     }
 
+    /**
+     * Apply authentication and the settings-admin baseline without a specialized ACL.
+     * Record-modifying handlers must implement their own module/record permission checks.
+     * @param Vtiger_Request $request Incoming request.
+     * @return void
+     * @throws AppException On unauthenticated access or settings access by a non-admin.
+     */
+    public function checkPermission(Vtiger_Request $request) {
+        if ($this->loginRequired() && !vglobal('current_user')) {
+            throw new AppException('LBL_PERMISSION_DENIED');
+        }
+        if ($request->get('parent') === 'Settings' && !Users_Record_Model::getCurrentUserModel()->isAdminUser()) {
+            throw new AppException('LBL_PERMISSION_DENIED');
+        }
+    }
+
     abstract public function process(Vtiger_Request $request);
 
     abstract public function validateRequest(Vtiger_Request $request): bool;
