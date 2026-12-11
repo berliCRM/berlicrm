@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "351d957584fe053f9b4a3a7830f862d9",
+    "content-hash": "b8940adad6f984969ced9d53a4c457ce",
     "packages": [
         {
             "name": "adodb/adodb-php",
@@ -2071,6 +2071,19 @@
                 }
             ],
             "time": "2026-08-08T11:40:35+00:00"
+        },
+        {
+            "name": "npm-asset/dhtmlx-gantt",
+            "version": "10.1.1",
+            "dist": {
+                "type": "tar",
+                "url": "https://registry.npmjs.org/dhtmlx-gantt/-/dhtmlx-gantt-10.1.1.tgz",
+                "shasum": "b782ad36b03b567d699bd125e932b29b6c06170f"
+            },
+            "type": "npm-asset",
+            "license": [
+                "MIT"
+            ]
         },
         {
             "name": "phar-io/manifest",
@@ -5932,5 +5945,5 @@
     "platform-overrides": {
         "php": "8.2.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

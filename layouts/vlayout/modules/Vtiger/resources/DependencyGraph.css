@@ -1,0 +1,25 @@
+.crm-dependency-graph { min-width:0; color:#263650; }
+.crm-dependency-graph [hidden] { display:none !important; }
+.crm-dependency-graph .depgraph-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.crm-dependency-graph .depgraph-zoom { min-width:55px; text-align:center; }
+.crm-dependency-graph .depgraph-viewport { width:100%; height:520px; max-height:70vh; min-height:240px; overflow:auto; border:1px solid #c8dcd4; border-radius:6px; background:#f3faf6; }
+.crm-dependency-graph .depgraph-bounds { position:relative; }
+.crm-dependency-graph .depgraph-stage { position:absolute; top:0; left:0; transform-origin:top left; }
+.crm-dependency-graph .depgraph-node { box-sizing:border-box; position:absolute; z-index:1; min-height:100px; padding:0; text-align:left; font:13px/1.45 Arial,sans-serif; background:#fff; color:#263650; border:1px solid #8babc0; border-radius:5px; box-shadow:0 2px 6px #18344c12; overflow-wrap:anywhere; cursor:pointer; }
+.crm-dependency-graph .depgraph-node:hover,.crm-dependency-graph .depgraph-node:focus-visible { outline:2px solid #176a9b; outline-offset:2px; }
+.crm-dependency-graph .depgraph-node-title { display:block; padding:9px 11px; background:#5278ee; color:#fff; border-radius:4px 4px 0 0; font-weight:600; white-space:normal; }
+.crm-dependency-graph .depgraph-milestone .depgraph-node-title { background:#8062c7; }
+.crm-dependency-graph .depgraph-emphasis { border:2px solid #bd303b; }
+.crm-dependency-graph .depgraph-emphasis .depgraph-node-title { background:#bd303b; }
+.crm-dependency-graph .depgraph-edge-emphasis .depgraph-edge-line { stroke:#bd303b; stroke-width:2.8; }
+.crm-dependency-graph .depgraph-node-body { padding:9px 11px; }
+.crm-dependency-graph .depgraph-node-line { display:flex; justify-content:space-between; gap:12px; margin:3px 0; }
+.crm-dependency-graph .depgraph-node-line>span:first-child { color:#65778d; }
+.crm-dependency-graph .depgraph-node-line>span:last-child { text-align:right; }
+.crm-dependency-graph .depgraph-edges { position:absolute; top:0; left:0; overflow:visible; }
+.crm-dependency-graph .depgraph-edge-line { fill:none; stroke:#61778d; stroke-width:1.6; }
+.crm-dependency-graph .depgraph-edge-hit { fill:none; stroke:transparent; stroke-width:14; }
+.crm-dependency-graph .depgraph-edge[role=button] { cursor:pointer; }
+.crm-dependency-graph .depgraph-edge:focus .depgraph-edge-line,.crm-dependency-graph .depgraph-edge:hover .depgraph-edge-line { stroke:#176a9b; stroke-width:2.5; }
+.crm-dependency-graph .depgraph-edge-label { font:11px Arial,sans-serif; fill:#526680; paint-order:stroke; stroke:#f3faf6; stroke-width:4px; stroke-linejoin:round; }
+@media print { .crm-dependency-graph .depgraph-controls { display:none; } .crm-dependency-graph .depgraph-viewport { max-height:none; height:600px; } }

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/KanbanConfig.php';
+require_once __DIR__.'/../../../include/utils/RecordAudit.php';
 /** Shared permission checks, metadata, pagination and audited Kanban mutations. */
 abstract class Vtiger_Kanban_Model {
     const PAGE_SIZE = 25;
@@ -440,12 +441,7 @@ abstract class Vtiger_Kanban_Model {
      */
     public function trackingEnabled() {
         if ($this->tracking === null) {
-            $this->tracking = false;
-            if (vtlib_isModuleActive('ModTracker') && $this->module->isTrackingEnabled()) {
-                $rows = $this->query('SELECT eventhandler_id FROM vtiger_eventhandlers WHERE handler_class=? AND event_name=? AND is_active=?',
-                    array('ModTrackerHandler', 'vtiger.entity.aftersave.final', 1));
-                $this->tracking = !empty($rows);
-            }
+            $this->tracking = BerliCRM_Record_Audit::ready($this->module);
         }
         return $this->tracking;
     }

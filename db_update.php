@@ -333,6 +333,19 @@ try {
     return;
 }
 
+// Repeatable Gantt schema installation also runs for an already-current release.
+try {
+    require_once __DIR__.'/include/utils/ProjectGantt.php';
+    BerliCRM_Project_Gantt_Installer::install($adb);
+    echo "\nProject Gantt planning configuration installed.\n";
+} catch (Throwable $exception) {
+    $updateStatuses['crm']['state'] = 'error';
+    $updateStatuses['crm']['message'] = 'Project Gantt planning installation failed.';
+    echo PHP_EOL.$exception->getMessage().PHP_EOL;
+    $renderUpdatePage('Project Gantt planning could not be installed.', 'error');
+    return;
+}
+
 try {
     $templateId = BerliCRM_HelpDesk_Email_Template::ensure($adb, __DIR__);
     echo "\nTicket email template configured: " . $templateId . "\n";

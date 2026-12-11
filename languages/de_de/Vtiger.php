@@ -36,6 +36,7 @@ $languageStrings = array(
 
     'LBL_GLOBAL_SEARCH_MODULES_UNAVAILABLE' => 'Die Suche konnte folgende Module nicht durchsuchen. Die übrigen Ergebnisse werden angezeigt:',
     '--None--' => '--ohne--',
+    '--none--' => '--ohne--',
     'Account Name' => 'Organisation',
     'Accounts' => 'Organisationen',
     'Acquired' => 'erworben',

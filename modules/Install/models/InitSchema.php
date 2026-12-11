@@ -846,6 +846,8 @@ class Install_InitSchema_Model
 
         require_once 'include/utils/KanbanConfig.php';
         BerliCRM_Kanban_Config_Installer::install($adb);
+        require_once 'include/utils/ProjectGantt.php';
+        BerliCRM_Project_Gantt_Installer::install($adb);
 
         // Office add-ins installation START
         // New installations need the same registrations as the CRM updater.
