@@ -75,9 +75,9 @@ register_shutdown_function(function () use (&$updatePageRendered, &$updateStatus
     }
 });
 
-// Install locked dependencies before loading any CRM code or its autoloader.
+// Install locked dependencies and prepare TCPDF fonts before loading CRM code.
 $updateStatuses['composer']['state'] = 'running';
-$updateStatuses['composer']['message'] = 'Installing the versions recorded in composer.lock.';
+$updateStatuses['composer']['message'] = 'Installing the versions recorded in composer.lock and preparing PDF fonts.';
 try {
     $composerResult = (new BerliCRM_Composer_Update())->installLockedDependencies(__DIR__);
     $updateStatuses['composer']['state'] = 'success';
@@ -87,11 +87,11 @@ try {
     echo implode(PHP_EOL, $composerResult['output']) . PHP_EOL;
 } catch (Throwable $exception) {
     $updateStatuses['composer']['state'] = 'error';
-    $updateStatuses['composer']['message'] = 'Dependency installation failed before database changes were made.';
+    $updateStatuses['composer']['message'] = 'Dependency or PDF font preparation failed before database changes were made.';
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'CRM changes were not started.';
     echo PHP_EOL . 'Composer error: ' . $exception->getMessage() . PHP_EOL;
-    $renderUpdatePage('Composer dependencies could not be installed.', 'error');
+    $renderUpdatePage('Composer dependencies or PDF fonts could not be prepared.', 'error');
     return;
 }
 
