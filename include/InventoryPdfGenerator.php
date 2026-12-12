@@ -246,7 +246,7 @@ class InventoryPdfLetterheadResolver
                 return self::$cache[$documentId] = self::invalid($documentId, $label, 'The selected file is not a valid PDF.');
             }
 
-            $probe = new \setasign\Fpdi\Tcpdf\Fpdi('P', 'mm', 'A4', true, 'UTF-8');
+            $probe = new InventoryPdfDocument('P', 'mm', 'A4', true, 'UTF-8');
             $pageCount = $probe->setSourceFile($path);
             if ($pageCount !== 1) {
                 return self::$cache[$documentId] = self::invalid($documentId, $label, 'A letterhead PDF must contain exactly one page.');
@@ -298,21 +298,61 @@ class InventoryPdfLetterheadResolver
     }
 }
 
+// TCPDF 7 uses the native tc-lib-pdf importer. TCPDF 6 uses the FPDI adapter.
+if (method_exists(\TCPDF::class, 'engine')) {
+    class InventoryPdfDocumentBase extends \TCPDF
+    {
+        private string $letterheadSource;
+
+        public function setSourceFile($path)
+        {
+            $engine = $this->engine();
+            $this->letterheadSource = $engine->setImportSourceFile($path, ['strict_limits' => true]);
+            return $engine->getSourcePageCount($this->letterheadSource);
+        }
+
+        public function importPage($page, $box = 'MediaBox')
+        {
+            return $this->engine()->importPage($this->letterheadSource, $page, ['box' => $box]);
+        }
+
+        public function getTemplateSize($template)
+        {
+            $engine = $this->engine();
+            return [
+                'width' => $engine->toUnit($template->getWidth()),
+                'height' => $engine->toUnit($template->getHeight()),
+            ];
+        }
+
+        public function useTemplate($template, $x = 0, $y = 0, $width = null, $height = null, $adjustPageSize = false)
+        {
+            return $this->engine()->useImportedPage($template, $x, $y, $width, $height, ['keepAspectRatio' => false]);
+        }
+    }
+} else {
+    class InventoryPdfDocumentBase extends \setasign\Fpdi\Tcpdf\Fpdi
+    {
+    }
+}
+
 /**
- * Shared TCPDF/FPDI base. Module-specific MYPDF classes retain their footers.
+ * Shared PDF base for the inventory modules.
  */
-class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
+class InventoryPdfDocument extends InventoryPdfDocumentBase
 {
     private const LETTERHEAD_FOOTER_DEFAULT_MM = 30;
     private const LETTERHEAD_FOOTER_CLEARANCE_MM = 5;
 
     private $standardBreakMargin;
     private $standardTopMargin;
-    private array $letterheadTopMargins = [];
+    protected array $letterheadTopMargins = [];
     /** @var array<string,array<string,mixed>> */
-    private $letterheadTemplates = [];
+    protected $letterheadTemplates = [];
     /** @var array<string,bool> */
-    private $letterheadWarnings = [];
+    protected $letterheadWarnings = [];
+    private bool $addingPage = false;
+    protected array $preparedLetterheadPages = [];
 
     public function configureLetterheads(array $letterheads)
     {
@@ -349,7 +389,16 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
     public function AddPage($orientation = '', $format = '', $keepmargins = false, $tocpage = false)
     {
         $existingPages = $this->getNumPages();
-        parent::AddPage($orientation, $format, $keepmargins, $tocpage);
+        if (method_exists(\TCPDF::class, 'engine') && $this->getPage() < $existingPages) {
+            $this->setPage($this->getPage() + 1, true);
+            return;
+        }
+        $this->addingPage = true;
+        try {
+            parent::AddPage($orientation, $format, $keepmargins, $tocpage);
+        } finally {
+            $this->addingPage = false;
+        }
         if ($this->getPage() <= $existingPages) {
             return;
         }
@@ -359,9 +408,85 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
         if ($this->standardBreakMargin !== null && $this->getAutoPageBreak()) {
             $this->setContentBreakMargin($this->standardBreakMargin);
         }
-        $slot = $this->PageNo() === 1 ? 'first' : 'continuation';
-        if (empty($this->letterheadTemplates[$slot])) {
+        $template = $this->placeLetterhead();
+        if ($template === null) {
             return;
+        }
+        if ($this->getAutoPageBreak()) {
+            $this->setContentBreakMargin($this->letterheadBreakMargin($template));
+        }
+        if ($this->PageNo() > 1 && $template['top_margin_mm'] > $this->standardTopMargin) {
+            $this->setContentTopMargin($template['top_margin_mm']);
+        }
+    }
+
+    public function setPage($page, $resetmargins = false)
+    {
+        parent::setPage($page, $resetmargins);
+        if (method_exists(\TCPDF::class, 'engine')) {
+            $dimensions = $this->getPageDimensions();
+            $y = $this->GetY();
+            $this->setTopMargin($dimensions['tm']);
+            $this->setAutoPageBreak($dimensions['pb'], $dimensions['bm']);
+            $this->setY($resetmargins ? $dimensions['tm'] : $y, false);
+        }
+    }
+
+    protected function ambientPageContent(): string
+    {
+        // Flowing TCPDF 7 cells can create continuation pages directly in the engine.
+        $page = $this->getPage();
+        if (!$this->addingPage && $page > 1 && !isset($this->preparedLetterheadPages[$page])) {
+            $template = $this->placeLetterhead();
+            if ($this->standardTopMargin !== null && $this->standardBreakMargin !== null) {
+                $this->setFlowPageMargins($page - 1, $template);
+            }
+        }
+        return parent::ambientPageContent();
+    }
+
+    /**
+     * The engine clones the preceding page when a cell flows across pages.
+     * Its public API cannot replace the cloned margins on an existing page.
+     */
+    private function setFlowPageMargins(int $pageId, ?array $template): void
+    {
+        $pageManager = $this->engine()->page;
+        $page = $pageManager->getPage($pageId);
+        $top = max($this->standardTopMargin, $template['top_margin_mm'] ?? 0);
+        $bottom = $template !== null && $page['autobreak']
+            ? $this->letterheadBreakMargin($template)
+            : $this->standardBreakMargin;
+        if ($top == $page['margin']['CT'] && $bottom == $page['margin']['CB']) {
+            return;
+        }
+
+        $page['margin']['CT'] = $top;
+        $page['margin']['CB'] = $bottom;
+        $pageManager->sanitizeMargins($page);
+        foreach ($page['region'] as &$region) {
+            $region['RY'] = $region['y'] = $page['margin']['CT'];
+            $region['RH'] = $page['height'] - $region['RY'] - $page['margin']['CB'];
+        }
+        unset($region);
+
+        // The facade uses the same page storage to move deferred headers behind the body.
+        $storage = new \ReflectionProperty(\Com\Tecnick\Pdf\Page\Page::class, 'page');
+        $pages = $storage->getValue($pageManager);
+        $pages[$pageId] = $page;
+        $storage->setValue($pageManager, $pages);
+    }
+
+    private function placeLetterhead(): ?array
+    {
+        $page = $this->getPage();
+        if (isset($this->preparedLetterheadPages[$page])) {
+            return null;
+        }
+        $this->preparedLetterheadPages[$page] = true;
+        $slot = $page === 1 ? 'first' : 'continuation';
+        if (empty($this->letterheadTemplates[$slot])) {
+            return null;
         }
 
         $template = $this->letterheadTemplates[$slot];
@@ -369,7 +494,7 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
         $height = $this->getPageHeight();
         $sourceWidth = isset($template['size']['width']) ? (float)$template['size']['width'] : 0.0;
         $sourceHeight = isset($template['size']['height']) ? (float)$template['size']['height'] : 0.0;
-        if (abs($sourceWidth - $width) > 2.0 || abs($sourceHeight - $height) > 2.0) {
+        if (!$this->letterheadMatchesPage($template, $width, $height)) {
             $this->warnOnce($slot, sprintf(
                 '%s letterhead size %.1fx%.1f mm does not match output page %.1fx%.1f mm',
                 ucfirst($slot),
@@ -379,7 +504,7 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
                 $height
             ));
             unset($this->letterheadTemplates[$slot]);
-            return;
+            return null;
         }
 
         try {
@@ -387,22 +512,58 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
         } catch (Throwable $error) {
             $this->warnOnce($slot, 'Cannot apply ' . $slot . ' page letterhead', $error);
             unset($this->letterheadTemplates[$slot]);
-            return;
+            return null;
         }
-
-        if ($this->getAutoPageBreak()) {
-            $height = $template['footer_height_mm']
-                ?? max(self::LETTERHEAD_FOOTER_DEFAULT_MM, $this->standardBreakMargin);
-            $this->setContentBreakMargin(max($this->standardBreakMargin, $height + self::LETTERHEAD_FOOTER_CLEARANCE_MM));
-        }
-
         if ($template['top_margin_mm'] !== null) {
-            $this->letterheadTopMargins[$this->getPage()] = $template['top_margin_mm'];
-            // The first page has a fixed address window and positions its right-hand block explicitly.
-            if ($slot === 'continuation' && $template['top_margin_mm'] > $this->standardTopMargin) {
-                $this->setContentTopMargin($template['top_margin_mm']);
+            $this->letterheadTopMargins[$page] = $template['top_margin_mm'];
+        }
+        return $template;
+    }
+
+    /**
+     * TCPDF 7 records margins when the engine creates the page.
+     */
+    protected function buildPageData(mixed $orientation, mixed $format): array
+    {
+        $data = parent::buildPageData($orientation, $format);
+        $data['margin']['CT'] = $this->standardTopMargin ?? $data['margin']['CT'];
+        $data['margin']['CB'] = $this->standardBreakMargin ?? $data['margin']['CB'];
+        $slot = $this->getNumPages() === 0 ? 'first' : 'continuation';
+        $template = $this->letterheadTemplates[$slot] ?? null;
+        if ($template === null) {
+            return $data;
+        }
+
+        $page = $this->engine()->page;
+        if (isset($data['width'], $data['height'])) {
+            [$width, $height] = $page->getPageOrientedSize($data['width'], $data['height'], $data['orientation']);
+        } else {
+            [$width, $height] = $page->getPageFormatSize($data['format'], $data['orientation']);
+            $width /= $this->getScaleFactor();
+            $height /= $this->getScaleFactor();
+        }
+        if ($this->letterheadMatchesPage($template, $width, $height)) {
+            if ($data['autobreak']) {
+                $data['margin']['CB'] = $this->letterheadBreakMargin($template);
+            }
+            if ($slot === 'continuation' && $template['top_margin_mm'] !== null) {
+                $data['margin']['CT'] = max($data['margin']['CT'], $template['top_margin_mm']);
             }
         }
+        return $data;
+    }
+
+    private function letterheadMatchesPage(array $template, float $width, float $height): bool
+    {
+        return abs(($template['size']['width'] ?? 0.0) - $width) <= 2.0
+            && abs(($template['size']['height'] ?? 0.0) - $height) <= 2.0;
+    }
+
+    private function letterheadBreakMargin(array $template)
+    {
+        $height = $template['footer_height_mm']
+            ?? max(self::LETTERHEAD_FOOTER_DEFAULT_MM, $this->standardBreakMargin);
+        return max($this->standardBreakMargin, $height + self::LETTERHEAD_FOOTER_CLEARANCE_MM);
     }
 
     public function getLetterheadContentStartY(float $defaultY): float
@@ -415,14 +576,18 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
         $this->setTopMargin($margin);
         $this->setY($margin);
         // TCPDF restores this value when MultiCell revisits a page.
-        $this->pagedim[$this->getPage()]['tm'] = $margin;
+        if (property_exists($this, 'pagedim')) {
+            $this->pagedim[$this->getPage()]['tm'] = $margin;
+        }
     }
 
     private function setContentBreakMargin($margin): void
     {
         $this->setAutoPageBreak(true, $margin);
         // TCPDF restores this value when MultiCell revisits a page.
-        $this->pagedim[$this->getPage()]['bm'] = $margin;
+        if (property_exists($this, 'pagedim')) {
+            $this->pagedim[$this->getPage()]['bm'] = $margin;
+        }
     }
 
     public function writeClosingText(string $text, float $width, float $minimumHeight, float $startY): void
@@ -441,11 +606,11 @@ class InventoryPdfDocument extends \setasign\Fpdi\Tcpdf\Fpdi
             return;
         }
 
-        if ($startY + $minimumHeight <= $this->PageBreakTrigger) {
+        if ($startY + $minimumHeight <= $this->getPageHeight() - $this->getBreakMargin()) {
             $this->startTransaction();
             try {
                 $this->MultiCell($width, $minimumHeight, $text, 0, 'L', false, 1, $left, $startY);
-                if ($this->getPage() === $page && $this->GetY() <= $this->PageBreakTrigger) {
+                if ($this->getPage() === $page && $this->GetY() <= $this->getPageHeight() - $this->getBreakMargin() + 0.0001) {
                     $this->commitTransaction();
                     return;
                 }

@@ -21,7 +21,7 @@
         "webklex/php-imap": "*",
         "adodb/adodb-php": "^5.22",
         "smarty/smarty": "^5.8",
-        "tecnickcom/tcpdf": "^6.8",
+        "tecnickcom/tcpdf": "^7.0.29",
         "phpoffice/phpspreadsheet": "^5.10",
         "npm-asset/dhtmlx-gantt": "^10.1"
     },

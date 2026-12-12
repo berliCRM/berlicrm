@@ -60,7 +60,10 @@ foreach (array(
 ) as $supportedPhp) {
     $runner = function ($arguments) use ($supportedPhp) {
         return updateTestIsPhpProbe($arguments)
-            ? array('code' => 0, 'output' => array('cli|' . $supportedPhp[0] . '|' . $supportedPhp[1]))
+            ? array('code' => 0, 'output' => array(
+                'Xdebug: [Step Debug] Could not connect to debugging client.',
+                'cli|' . $supportedPhp[0] . '|' . $supportedPhp[1],
+            ))
             : array('code' => 127, 'output' => array('not found'));
     };
     $php = (new BerliCRM_Composer_Update($runner))->findPhpCli(__DIR__);
@@ -462,6 +465,50 @@ try {
     updateTestExpectFailure(function () use ($project, $runner) {
         (new BerliCRM_Composer_Update($runner))->installLockedDependencies($project);
     }, 'exit code 7');
+} finally {
+    updateTestRemove($project);
+}
+
+$project = updateTestProject();
+try {
+    $fontPackage = realpath($project) . '/vendor/tecnickcom/tc-lib-pdf-font';
+    mkdir($fontPackage, 0700, true);
+    $fontCommandCount = 0;
+    $failFontBuild = true;
+    $runner = function ($arguments) use ($project, $fontPackage, &$fontCommandCount, &$failFontBuild) {
+        if (updateTestIsPhpProbe($arguments)) {
+            return array('code' => 0, 'output' => array('cli|80200|8.2.0'));
+        }
+        if (in_array('--version', $arguments, true)) {
+            return array('code' => 0, 'output' => array('Composer version 2.test PHP version 8.2.0 (/usr/bin/php8.2)'));
+        }
+        if (in_array('install', $arguments, true)) {
+            file_put_contents($project . '/vendor/autoload.php', '<?php');
+            return array('code' => 0, 'output' => array('Installed from lock file'));
+        }
+        if (in_array($fontPackage . '/util/build_fonts.php', $arguments, true)) {
+            ++$fontCommandCount;
+            if ($failFontBuild) {
+                return array('code' => 8, 'output' => array('Font sources could not be downloaded'));
+            }
+            mkdir($fontPackage . '/target/fonts/core', 0700, true);
+            mkdir($fontPackage . '/target/fonts/dejavu', 0700, true);
+            foreach (array('core/helvetica.json', 'core/helveticab.json', 'dejavu/dejavusans.json') as $file) {
+                file_put_contents($fontPackage . '/target/fonts/' . $file, '{}');
+            }
+            return array('code' => 0, 'output' => array('PDF fonts generated'));
+        }
+        return array('code' => 1, 'output' => array('Unexpected command'));
+    };
+    $composer = new BerliCRM_Composer_Update($runner);
+    updateTestExpectFailure(function () use ($composer, $project) {
+        $composer->installLockedDependencies($project);
+    }, 'Font sources could not be downloaded');
+    $failFontBuild = false;
+    $result = $composer->installLockedDependencies($project);
+    updateTestCheck(in_array('PDF fonts generated', $result['output'], true), 'TCPDF fonts were not generated');
+    $composer->installLockedDependencies($project);
+    updateTestCheck($fontCommandCount === 2, 'TCPDF font generation did not skip the completed build');
 } finally {
     updateTestRemove($project);
 }

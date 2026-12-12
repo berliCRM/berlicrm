@@ -16,11 +16,11 @@ class MYPDF extends InventoryPdfDocument
     public function Footer()
     {
         //To make the function Footer() work properly
-        if (!isset($this->original_lMargin)) {
-            $this->original_lMargin = $this->lMargin;
+        if (property_exists($this, 'original_lMargin') && !isset($this->original_lMargin)) {
+            $this->original_lMargin = $this->getMargins()['left'];
         }
-        if (!isset($this->original_rMargin)) {
-            $this->original_rMargin = $this->rMargin;
+        if (property_exists($this, 'original_rMargin') && !isset($this->original_rMargin)) {
+            $this->original_rMargin = $this->getMargins()['right'];
         }
         global $footerradio, $pageradio;
         global $FOOTER_PAGE, $default_font, $font_size_footer, $quote_no, $NUM_FACTURE_NAME, $pdf_strings, $footer_margin, $logoradio, $userslocation;
@@ -54,7 +54,7 @@ class MYPDF extends InventoryPdfDocument
             //draw line
             $x = PDF_MARGIN_LEFT + 43;
             $this->SetDrawColor(120, 120, 120);
-            $this->Line($x, $this->h - PDF_MARGIN_FOOTER + 9, $x, $this->h - PDF_MARGIN_FOOTER + 23);
+            $this->Line($x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 9, $x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 23);
             //*** second column
             $this->SetXY(PDF_MARGIN_LEFT + 45, -PDF_MARGIN_FOOTER + 8);
             $this->Cell($this->GetStringWidth($pdf_strings['VAR_PHONE']." ".$org_phone), $this->getFontSize(), $pdf_strings['VAR_PHONE']." ".$org_phone, 0, 0, 'L');
@@ -66,7 +66,7 @@ class MYPDF extends InventoryPdfDocument
             $this->Cell($this->GetStringWidth($pdf_strings['VAR_VATID'].' '.$org_vatid), $this->getFontSize(), $pdf_strings['VAR_VATID'].' '.$org_vatid, 0, 0, 'L');
             //draw line
             $x = PDF_MARGIN_LEFT + 83;
-            $this->Line($x, $this->h - PDF_MARGIN_FOOTER + 9, $x, $this->h - PDF_MARGIN_FOOTER + 23);
+            $this->Line($x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 9, $x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 23);
 
             //third column
             $this->SetXY(PDF_MARGIN_LEFT + 85, -PDF_MARGIN_FOOTER + 8);
@@ -77,7 +77,7 @@ class MYPDF extends InventoryPdfDocument
             $this->Cell($this->GetStringWidth($pdf_strings['ROUTING_NUMBER']." ".$bank_routing), $this->getFontSize(), $pdf_strings['ROUTING_NUMBER']." ".$bank_routing, 0, 0, 'L');
             //draw line
             $x = PDF_MARGIN_LEFT + 130;
-            $this->Line($x, $this->h - PDF_MARGIN_FOOTER + 9, $x, $this->h - PDF_MARGIN_FOOTER + 23);
+            $this->Line($x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 9, $x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 23);
 
             //fourth column
             $this->SetXY(PDF_MARGIN_LEFT + 132, -PDF_MARGIN_FOOTER + 8);
@@ -150,8 +150,8 @@ class MYPDF extends InventoryPdfDocument
     public function CheckPageBreakPDF($y_location)
     {
         //If the next line would cause an overflow, add a new page immediately
-        if ($y_location > $this->PageBreakTrigger) {
-            $this->AddPage($this->CurOrientation);
+        if ($y_location > ($this->getPageHeight() - $this->getBreakMargin())) {
+            $this->AddPage($this->getPageDimensions()['or']);
             return (true);
         } else {
             return (false);
@@ -166,8 +166,8 @@ class MYPDF extends InventoryPdfDocument
     public function CheckPageBreakSummary($h)
     {
         //If the height h would cause an overflow, add a new page immediately
-        if ($this->GetY() + $h > ($this->PageBreakTrigger)) {
-            $this->AddPage($this->CurOrientation);
+        if ($this->GetY() + $h > ($this->getPageHeight() - $this->getBreakMargin())) {
+            $this->AddPage($this->getPageDimensions()['or']);
             return (true);
         } else {
             return (false);

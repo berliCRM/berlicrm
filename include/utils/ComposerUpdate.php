@@ -63,6 +63,9 @@ class BerliCRM_Composer_Update
                 '--prefer-dist',
             ));
             $result = call_user_func($this->runner, $installCommand, $projectRoot);
+            if ($result['code'] === 0) {
+                $result['output'] = array_merge($result['output'], $this->prepareTcpdfFonts($projectRoot, $php, $composer));
+            }
         } finally {
             if ($previousComposerHome === false) {
                 putenv('COMPOSER_HOME');
@@ -93,6 +96,63 @@ class BerliCRM_Composer_Update
             'php_version' => $composer['php_version'],
             'output' => $result['output'],
         );
+    }
+
+    /**
+     * TCPDF 7 ships its font converter but requires the application to generate the font assets.
+     */
+    private function prepareTcpdfFonts($projectRoot, array $php, array $composer): array
+    {
+        $fontPackage = $projectRoot . '/vendor/tecnickcom/tc-lib-pdf-font';
+        if (!is_dir($fontPackage)) {
+            return array();
+        }
+
+        $lock = fopen($projectRoot . '/vendor/.berlicrm-tcpdf-fonts.lock', 'c');
+        if ($lock === false) {
+            throw new RuntimeException('Unable to open the TCPDF font generation lock.');
+        }
+
+        $previousComposerBinary = getenv('COMPOSER_BINARY');
+        try {
+            if (!flock($lock, LOCK_EX)) {
+                throw new RuntimeException('Unable to lock TCPDF font generation.');
+            }
+            if ($this->tcpdfFontsAreReady($fontPackage)) {
+                return array('TCPDF fonts are already available.');
+            }
+
+            if (count($composer['argv']) > 1) {
+                putenv('COMPOSER_BINARY=' . end($composer['argv']));
+            }
+            $command = array_merge($php['argv'], array($fontPackage . '/util/build_fonts.php'));
+            $result = call_user_func($this->runner, $command, $projectRoot);
+            if ($result['code'] !== 0 || !$this->tcpdfFontsAreReady($fontPackage)) {
+                throw new RuntimeException(
+                    'TCPDF font generation failed with exit code ' . $result['code'] . ': ' . implode(PHP_EOL, $result['output'])
+                );
+            }
+            return $result['output'];
+        } finally {
+            if ($previousComposerBinary === false) {
+                putenv('COMPOSER_BINARY');
+            } else {
+                putenv('COMPOSER_BINARY=' . $previousComposerBinary);
+            }
+            fclose($lock);
+        }
+    }
+
+    private function tcpdfFontsAreReady(string $fontPackage): bool
+    {
+        foreach (array('core/helvetica.json', 'core/helveticab.json', 'dejavu/dejavusans.json') as $font) {
+            $path = $fontPackage . '/target/fonts/' . $font;
+            clearstatcache(true, $path);
+            if (!is_readable($path) || filesize($path) === 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -185,24 +245,23 @@ class BerliCRM_Composer_Update
                 continue;
             }
 
-            $identity = trim(implode('', $result['output']));
-            $parts = explode('|', $identity, 3);
-            if (count($parts) !== 3 || strtolower($parts[0]) !== 'cli') {
+            // CLI startup diagnostics (for example Xdebug) may precede the identity line.
+            if (!preg_match('/^cli\|([0-9]+)\|([0-9]+\.[0-9]+\.[0-9]+[^\s|]*)\r?$/mi', implode("\n", $result['output']), $identity)) {
                 $rejections[] = $candidate . ': not a PHP CLI binary';
                 continue;
             }
 
-            $versionId = (int) $parts[1];
+            $versionId = (int) $identity[1];
             if ($this->isSupportedPhpVersion($versionId)) {
                 return array(
                     'argv' => array($candidate),
                     'display' => $candidate,
-                    'version' => $parts[2],
+                    'version' => $identity[2],
                     'version_id' => $versionId,
-                    'sapi' => $parts[0],
+                    'sapi' => 'cli',
                 );
             }
-            $rejections[] = $candidate . ': unsupported PHP ' . $parts[2];
+            $rejections[] = $candidate . ': unsupported PHP ' . $identity[2];
         }
 
         throw new RuntimeException(
