@@ -40,7 +40,7 @@ class EmailTemplate {
         $description = preg_replace("/\\$\\$/","$ $",$description);
 		$this->rawDescription = $description;
 		$this->processedDescription = $description;
-        $result = preg_match_all("/\\$(?:[a-zA-Z0-9]+)-(?:[a-zA-Z0-9]+)(?:_[a-zA-Z0-9]+)?(?::[a-zA-Z0-9]+)?(?:_[a-zA-Z0-9]+)?\\$/", $this->rawDescription, $matches);
+        $result = preg_match_all("/\\$(?:[a-zA-Z0-9]+)-[a-zA-Z0-9_]+(?::[a-zA-Z0-9_]+)?\\$/", $this->rawDescription, $matches);
         if($result != 0){
             $templateVariablePair = $matches[0];
             $this->templateFields = Array();
