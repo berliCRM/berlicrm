@@ -12,6 +12,9 @@
 
 class Settings_ListViewColors_Field_Model extends Vtiger_Field_Model {
 
+    /** @var array Colour metadata exposed to the settings template. */
+    public $coloredlistfields = array();
+
     /**
 	 * Function to get instance
 	 * @param <String> $value - fieldname or fieldid

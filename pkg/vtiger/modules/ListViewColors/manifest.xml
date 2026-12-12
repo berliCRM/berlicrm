@@ -1,11 +1,11 @@
 <?xml version='1.0'?>
 <module>
-	<exporttime>2026-08-27 00:00:00</exporttime>
+	<exporttime>2026-12-12 00:00:00</exporttime>
 	<name>ListViewColors</name>
 	<label>ListViewColors</label>
 	<parent></parent>
 	<type>extension</type>
-	<version>1.6</version>
+	<version>1.7</version>
 	<dependencies>
 		<vtiger_version>6.4.0</vtiger_version>
 		<vtiger_max_version>6.*</vtiger_max_version>
