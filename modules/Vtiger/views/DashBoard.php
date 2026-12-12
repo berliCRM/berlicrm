@@ -94,7 +94,8 @@ class Vtiger_Dashboard_View extends Vtiger_Index_View {
 			'~/libraries/jquery/jqplot/plugins/jqplot.logAxisRenderer.min.js',
 			'modules.Vtiger.resources.DashBoard',
 			'modules.'.$moduleName.'.resources.DashBoard',
-			'modules.Vtiger.resources.dashboards.Widget'
+			'modules.Vtiger.resources.dashboards.Widget',
+			'modules.Vtiger.resources.dashboards.DashReports'
 		);
 
 		$jsScriptInstances = $this->checkAndConvertJsScripts($jsFileNames);

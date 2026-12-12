@@ -320,6 +320,10 @@ echo "<br>\n Install or upgrade workflow email tracking END ";
 echo "<br>\n Register inactive-user data settings START ";
 Install_InitSchema_Model::installInactiveUserData();
 echo "<br>\n Register inactive-user data settings END ";
+echo "<br>\n Register graphical home widget START ";
+require_once __DIR__.'/include/utils/DashboardReport.php';
+BerliCRM_Dashboard_Report_Installer::install($adb);
+echo "<br>\n Register graphical home widget END ";
 // Install Kanban configuration even when the CRM release tag is already current.
 try {
     require_once __DIR__.'/include/utils/KanbanConfig.php';

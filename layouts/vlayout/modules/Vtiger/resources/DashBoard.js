@@ -17,6 +17,7 @@ jQuery.Class("Vtiger_DashBoard_Js", {
 		var element = jQuery(element);
 		var linkId = element.data('linkid');
 		var name = element.data('name');
+		if (name === 'DashReports') { Vtiger_DashBoard_Js.addReportWidget(element); return; }
 		jQuery(element).parent().hide();
 		var widgetContainer = jQuery('<li class="new dashboardWidget" id="'+ linkId +'" data-name="'+name+'" data-mode="open"></li>');
 		widgetContainer.data('url', url);
@@ -24,6 +25,21 @@ jQuery.Class("Vtiger_DashBoard_Js", {
 		var height = element.data('height');
 		Vtiger_DashBoard_Js.gridster.add_widget(widgetContainer, width, height);
 		Vtiger_DashBoard_Js.currentInstance.loadWidget(widgetContainer);
+	},
+
+	addReportWidget: function(element) {
+		if (element.data('reportAdding')) { return; }
+		element.data('reportAdding', true);
+		AppConnector.request({module: 'Reports', action: 'DashboardReport', mode: 'create', linkid: element.data('linkid')}).then(function(response) {
+			element.data('reportAdding', false);
+			if (!response || !response.success) {
+				Vtiger_Helper_Js.showMessage({type: 'error', text: response && response.error ? response.error.message : app.vtranslate('JS_ERROR')}); return;
+			}
+			var state = response.result;
+			var container = jQuery('<li class="new dashboardWidget">').attr({id: element.data('linkid') + '-' + state.widgetid, 'data-name': 'DashReports', 'data-mode': 'open'}).data('url', state.url);
+			Vtiger_DashBoard_Js.gridster.add_widget(container, element.data('width'), element.data('height'));
+			Vtiger_DashBoard_Js.currentInstance.loadWidget(container);
+		}, function() { element.data('reportAdding', false); Vtiger_Helper_Js.showMessage({type: 'error', text: app.vtranslate('JS_ERROR')}); });
 	},
 
 	addMiniListWidget: function(element, url) {
@@ -262,7 +278,8 @@ jQuery.Class("Vtiger_DashBoard_Js", {
 			AppConnector.request(urlParams).then(
 				function(data){
 					widgetContainer.html(data);
-					var adjustedHeight = widgetContainer.height()-50;
+					var headerHeight = widgetContainer.data('name') === 'DashReports' ? widgetContainer.find('.dashboardWidgetHeader').outerHeight(true) : 50;
+					var adjustedHeight = Math.max(80, widgetContainer.height()-headerHeight);
 					app.showScrollBar(widgetContainer.find('.dashboardWidgetContent'),{'height' : adjustedHeight});
 					var widgetInstance = thisInstance.getWidgetInstance(widgetContainer);
 					widgetContainer.trigger(Vtiger_Widget_Js.widgetPostLoadEvent);
@@ -306,6 +323,7 @@ jQuery.Class("Vtiger_DashBoard_Js", {
 	},
 
 	removeWidget : function() {
+		var thisInstance = this;
 		this.getContainer().on('click', 'li a[name="dclose"]', function(e) {
 			var element = $(e.currentTarget);
             var listItem = jQuery(element).parents('li');
@@ -313,7 +331,7 @@ jQuery.Class("Vtiger_DashBoard_Js", {
             var height = listItem.attr('data-sizey');
             
 			var url = element.data('url');
-			var parent = element.closest('.dashboardWidgetHeader').parent();
+			var parent = element.closest('.dashboardWidget');
 			var widgetName = parent.data('name');
 			var widgetTitle = parent.find('.dashboardTitle').attr('title');
 
@@ -323,11 +341,16 @@ jQuery.Class("Vtiger_DashBoard_Js", {
 						AppConnector.request(url).then(
 							function(response) {
 								if (response.success) {
-									var nonReversableWidgets = ['MiniList','Notebook']
+									var nonReversableWidgets = ['MiniList','Notebook','DashReports']
 
-									parent.fadeOut('slow', function() {
-										parent.remove();
-									});
+									if (widgetName === 'DashReports') {
+										delete thisInstance.instancesCache[parent.attr('id')];
+										Vtiger_DashBoard_Js.gridster.remove_widget(parent);
+									} else {
+										parent.fadeOut('slow', function() {
+											parent.remove();
+										});
+									}
 									if (jQuery.inArray(widgetName, nonReversableWidgets) == -1) {
 										var data = '<li><a onclick="Vtiger_DashBoard_Js.addWidget(this, \''+response.result.url+'\')" href="javascript:void(0);"';
 										data += 'data-width='+width+' data-height='+height+ ' data-linkid='+response.result.linkid+' data-name='+response.result.name+'>'+response.result.title+'</a></li>';

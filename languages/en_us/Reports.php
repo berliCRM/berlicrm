@@ -158,6 +158,7 @@ $languageStrings = array(
     'LBL_REPORT_MODULE_UNAVAILABLE'=>'Locked (module %s not available)',
 
 	//charts labels
+	'LBL_GRAPHICAL_REPORT' => 'Graphical report',
 	'LBL_SELECT_CHART_TYPE' => 'Select chart type',
 	'LBL_CLICK_THROUGH_NOT_AVAILABLE' => 'Click through not available as you have selected more than one module',
 	'LBL_TOTAL_SUM_OF' => 'Total Sum of %s',

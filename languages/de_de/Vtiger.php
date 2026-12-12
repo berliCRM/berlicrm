@@ -9,6 +9,15 @@
  * Reviewed by crm-now GmbH
  * *********************************************************************************** */
 $languageStrings = array(
+    'LBL_REPORT_GRAPH' => 'Grafische Berichte',
+    'LBL_REPORT_WIDGET_SELECT' => 'Grafischen Bericht auswählen',
+    'LBL_REPORT_WIDGET_EMPTY' => 'Wählen Sie einen grafischen Bericht aus.',
+    'LBL_REPORT_WIDGET_NONE' => 'Es sind keine grafischen Berichte für Sie verfügbar. Erstellen Sie einen grafischen Bericht im Modul Berichte oder prüfen Sie die Freigabe.',
+    'LBL_REPORT_WIDGET_NO_DATA' => 'Für diesen Bericht sind keine Diagrammdaten vorhanden.',
+    'LBL_REPORT_WIDGET_UNAVAILABLE' => 'Der ausgewählte grafische Bericht ist nicht mehr verfügbar oder nicht freigegeben.',
+    'LBL_REPORT_WIDGET_OPEN' => 'Bericht öffnen',
+    'LBL_REPORT_WIDGET_ERROR' => 'Der grafische Bericht konnte nicht geladen oder gespeichert werden.',
+    'LBL_REPORT_WIDGET_INVALID' => 'Bitte wählen Sie einen gültigen grafischen Bericht aus.',
     // Shared Kanban controls and validation.
     'LBL_KANBAN_VIEW' => 'Kanban',
     'LBL_KANBAN_FILTER' => 'Filter',

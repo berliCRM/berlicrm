@@ -9,6 +9,15 @@
  * Reviewed by crm-now GmbH
  * *********************************************************************************** */
 $languageStrings = array(
+    'LBL_REPORT_GRAPH' => 'Graphical reports',
+    'LBL_REPORT_WIDGET_SELECT' => 'Select a graphical report',
+    'LBL_REPORT_WIDGET_EMPTY' => 'Select a graphical report to display.',
+    'LBL_REPORT_WIDGET_NONE' => 'No graphical reports are available to you. Create a graphical report in Reports or check its sharing settings.',
+    'LBL_REPORT_WIDGET_NO_DATA' => 'This report has no chart data.',
+    'LBL_REPORT_WIDGET_UNAVAILABLE' => 'The selected graphical report is no longer available or accessible.',
+    'LBL_REPORT_WIDGET_OPEN' => 'Open report',
+    'LBL_REPORT_WIDGET_ERROR' => 'The graphical report could not be loaded or saved.',
+    'LBL_REPORT_WIDGET_INVALID' => 'Please select a valid graphical report.',
     // Shared Kanban controls and validation.
     'LBL_KANBAN_VIEW' => 'Kanban',
     'LBL_KANBAN_FILTER' => 'Filters',

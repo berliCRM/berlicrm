@@ -843,6 +843,8 @@ class Install_InitSchema_Model
         self::installWorkflowMailTracking();
 
         self::installInactiveUserData();
+        require_once 'include/utils/DashboardReport.php';
+        BerliCRM_Dashboard_Report_Installer::install($adb);
 
         require_once 'include/utils/KanbanConfig.php';
         BerliCRM_Kanban_Config_Installer::install($adb);
