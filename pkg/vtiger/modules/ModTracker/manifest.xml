@@ -1,11 +1,11 @@
 <?xml version='1.0'?>
 <module>
-<exporttime>2026-08-26 16:10:43</exporttime>
+<exporttime>2026-12-12 16:00:00</exporttime>
 	<name>ModTracker</name>
 	<label>ModTracker</label>
 	<parent></parent>
 	<type>extension</type>
-	<version>1.6</version>
+	<version>1.7</version>
 	<dependencies>
 		<vtiger_version>6.0.0rc</vtiger_version>
 	</dependencies>
@@ -21,6 +21,9 @@
   `status` int(1) default '0',
   PRIMARY KEY  (`id`),
   KEY `modtracker_module_id_idx` (`module`,`id`),
+  KEY `home_history_time_idx` (`changedon`,`id`),
+  KEY `home_history_module_idx` (`module`,`changedon`,`id`),
+  KEY `home_history_actor_idx` (`whodid`,`changedon`,`id`),
   KEY `modtracker_crmid_id_idx` (`crmid`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci]]></sql>
 </table>

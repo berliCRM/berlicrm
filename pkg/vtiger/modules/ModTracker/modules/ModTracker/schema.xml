@@ -12,6 +12,9 @@
   `status` int(1) default '0',
   PRIMARY KEY  (`id`),
   KEY `modtracker_module_id_idx` (`module`,`id`),
+  KEY `home_history_time_idx` (`changedon`,`id`),
+  KEY `home_history_module_idx` (`module`,`changedon`,`id`),
+  KEY `home_history_actor_idx` (`whodid`,`changedon`,`id`),
   KEY `modtracker_crmid_id_idx` (`crmid`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci]]></sql>
 		</table>

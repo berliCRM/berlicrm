@@ -1601,6 +1601,8 @@ CREATE TABLE IF NOT EXISTS `vtiger_crmentity` (
   KEY `crmentity_modifiedby_idx` (`modifiedby`),
   KEY `crmentity_deleted_idx` (`deleted`),
   KEY `crm_ownerid_del_setype_idx` (`smownerid`,`deleted`,`setype`),
+  KEY `home_history_comments_idx` (`setype`,`createdtime`,`crmid`),
+  KEY `home_history_commentactor_idx` (`setype`,`smownerid`,`createdtime`,`crmid`),
   KEY `vtiger_crmentity_labelidx` (`label`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
