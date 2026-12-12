@@ -11,6 +11,7 @@ class BerliCRM_Composer_Update
     const MINIMUM_PHP_VERSION_ID = 80200;
     const MAXIMUM_PHP_VERSION_ID = 80600;
     const ROOT_PACKAGE_VERSION = 'dev-master';
+    private const TCPDF_FONT_BUILD_LOCK = '/vendor/.berlicrm-tcpdf-fonts.lock';
 
     private $runner;
     private $downloader;
@@ -99,16 +100,35 @@ class BerliCRM_Composer_Update
     }
 
     /**
-     * TCPDF 7 ships its font converter but requires the application to generate the font assets.
+     * The TCPDF 7 dependency is ready once its generated font assets are available.
      */
-    private function prepareTcpdfFonts($projectRoot, array $php, array $composer): array
+    public static function hasRequiredPdfFonts(string $projectRoot): bool
     {
         $fontPackage = $projectRoot . '/vendor/tecnickcom/tc-lib-pdf-font';
         if (!is_dir($fontPackage)) {
+            return true;
+        }
+
+        $lockPath = $projectRoot . self::TCPDF_FONT_BUILD_LOCK;
+        $lock = is_file($lockPath) ? @fopen($lockPath, 'r') : false;
+        if ($lock === false) {
+            return self::tcpdfFontsAreReady($fontPackage);
+        }
+        try {
+            return flock($lock, LOCK_SH | LOCK_NB) && self::tcpdfFontsAreReady($fontPackage);
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    private function prepareTcpdfFonts($projectRoot, array $php, array $composer): array
+    {
+        $fontPackage = $projectRoot . '/vendor/tecnickcom/tc-lib-pdf-font';
+        if (self::hasRequiredPdfFonts($projectRoot)) {
             return array();
         }
 
-        $lock = fopen($projectRoot . '/vendor/.berlicrm-tcpdf-fonts.lock', 'c');
+        $lock = fopen($projectRoot . self::TCPDF_FONT_BUILD_LOCK, 'c');
         if ($lock === false) {
             throw new RuntimeException('Unable to open the TCPDF font generation lock.');
         }
@@ -118,7 +138,7 @@ class BerliCRM_Composer_Update
             if (!flock($lock, LOCK_EX)) {
                 throw new RuntimeException('Unable to lock TCPDF font generation.');
             }
-            if ($this->tcpdfFontsAreReady($fontPackage)) {
+            if (self::tcpdfFontsAreReady($fontPackage)) {
                 return array('TCPDF fonts are already available.');
             }
 
@@ -127,7 +147,7 @@ class BerliCRM_Composer_Update
             }
             $command = array_merge($php['argv'], array($fontPackage . '/util/build_fonts.php'));
             $result = call_user_func($this->runner, $command, $projectRoot);
-            if ($result['code'] !== 0 || !$this->tcpdfFontsAreReady($fontPackage)) {
+            if ($result['code'] !== 0 || !self::tcpdfFontsAreReady($fontPackage)) {
                 throw new RuntimeException(
                     'TCPDF font generation failed with exit code ' . $result['code'] . ': ' . implode(PHP_EOL, $result['output'])
                 );
@@ -143,7 +163,7 @@ class BerliCRM_Composer_Update
         }
     }
 
-    private function tcpdfFontsAreReady(string $fontPackage): bool
+    private static function tcpdfFontsAreReady(string $fontPackage): bool
     {
         foreach (array('core/helvetica.json', 'core/helveticab.json', 'dejavu/dejavusans.json') as $font) {
             $path = $fontPackage . '/target/fonts/' . $font;
