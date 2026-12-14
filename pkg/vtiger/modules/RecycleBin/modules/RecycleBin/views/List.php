@@ -192,7 +192,7 @@ class RecycleBin_List_View extends Vtiger_Index_View {
      * @return Vtiger_CssScript_Model[] Styles keyed by their native resource names.
      */
     public function getHeaderCss(Vtiger_Request $request): array {
-        return array_merge(parent::getHeaderCss($request),$this->checkAndConvertCssStyles(array('~/layouts/vlayout/modules/RecycleBin/resources/List.css')));
+        return array_merge(parent::getHeaderCss($request),$this->checkAndConvertCssStyles(array('~/layouts/vlayout/skins/components.css')));
     }
 
     /**

@@ -52,6 +52,6 @@ class Project_Gantt_View extends Vtiger_Index_View {
      * @return array Scoped styles plus the local library stylesheet.
      */
     public function getHeaderCss(Vtiger_Request $request): array {
-        return array_merge(parent::getHeaderCss($request),$this->checkAndConvertCssStyles(array('~/libraries/dhtmlx-gantt/dhtmlxgantt.css','~/layouts/vlayout/modules/Vtiger/resources/DependencyGraph.css','~/layouts/vlayout/modules/Project/resources/Gantt.css')));
+        return array_merge(parent::getHeaderCss($request),$this->checkAndConvertCssStyles(array('~/libraries/dhtmlx-gantt/dhtmlxgantt.css','~/layouts/vlayout/skins/components.css')));
     }
 }

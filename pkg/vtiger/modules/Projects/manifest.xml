@@ -4,7 +4,7 @@
     <name>Project</name>
     <label>Project</label>
     <parent>Support</parent>
-    <version>4.7</version>
+    <version>4.8</version>
     <dependencies>
         <vtiger_version>6.5.0</vtiger_version>
     </dependencies>

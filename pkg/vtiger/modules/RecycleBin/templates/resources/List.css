@@ -1,5 +1,0 @@
-.rb-search{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:12px 0 16px;padding:14px;background:#fff;border:1px solid #ddd;border-radius:4px}
-.rb-search label{flex:1 1 155px;min-width:0;margin:0}.rb-search .rb-search-term{flex:2 1 260px}
-.rb-search label>span{display:block;margin-bottom:5px}.rb-search input,.rb-search select{box-sizing:border-box;width:100%;height:30px;margin:0;min-width:0}
-.rb-search-buttons{display:flex;gap:8px;flex-wrap:wrap}.rb-search-note,.rb-search-error{flex-basis:100%;margin:0;font-size:12px;line-height:1.5}.rb-search-note{color:#666}.rb-search-error{color:#a12622}.rb-search [hidden]{display:none!important}
-@media(max-width:600px){.rb-search{padding:10px;gap:10px}.rb-search .rb-search-term{flex-basis:100%}.rb-search label{flex-basis:130px}}

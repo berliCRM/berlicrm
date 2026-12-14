@@ -30,14 +30,14 @@
         var self=this;
         if (reset) { this.cursors=['']; this.position=0; }
         if (this.busy) { this.pending={filters:$.extend({},this.filters),cursor:cursor,reset:reset}; return; }
-        this.busy=true; this.controls(); this.status.removeClass('ah-error').text(this.label('loading'));
+        this.busy=true; this.controls(); this.status.removeClass('alert alert-error').text(this.label('loading'));
         var params={module:'Home',action:'ActivityHistory',filters:$.extend({},this.filters),cursor:cursor || ''};
         if (this.mini) { params.widgetid=this.state.widgetid; }
         function finish(response,transportError) {
             self.busy=false;
             if (self.pending) { var pending=self.pending; self.pending=null; self.filters=pending.filters; self.load(pending.cursor,pending.reset); return; }
             if (!transportError && response && response.success) { self.state=$.extend({},self.state,response.result); self.render(); }
-            else { self.status.addClass('ah-error').text(response && response.error ? response.error.message : self.label('error')); self.feed.empty(); self.state.next=''; }
+            else { self.status.addClass('alert alert-error').text(response && response.error ? response.error.message : self.label('error')); self.feed.empty(); self.state.next=''; }
             self.controls();
         }
         AppConnector.request(params).then(function (response) { finish(response,false); },function () { finish(null,true); });
@@ -48,7 +48,7 @@
         var self=this; $(body).empty();
         if (event.comment) { body.appendChild(element('p','',event.comment)); }
         if (event.changes.length) {
-            var wrap=element('div','ah-diff-wrap'),table=element('table'),head=element('thead'),headers=element('tr');
+            var wrap=element('div','ah-diff-wrap'),table=element('table','table table-condensed'),head=element('thead'),headers=element('tr');
             $.each(['field','old','new'],function (_,key) { var th=element('th','',self.label(key)); th.scope='col'; headers.appendChild(th); }); head.appendChild(headers); table.appendChild(head);
             var tbody=element('tbody'); $.each(event.changes,function (_,change) { var tr=element('tr'); tr.appendChild(element('td','',change.field)); tr.appendChild(element('td','ah-old',change.old || '—')); tr.appendChild(element('td','ah-new',change.value || '—')); tbody.appendChild(tr); });
             table.appendChild(tbody); wrap.appendChild(table); body.appendChild(wrap);
@@ -65,8 +65,8 @@
             AppConnector.request({module:'Home',action:'ActivityHistory',mode:'detail',key:event.key}).then(function (response) {
                 loading=false; if (!document.documentElement.contains(row)) { return; }
                 if (response && response.success) { event.detailsLoaded=true; self.details(body,response.result); }
-                else { $(body).empty().append(element('p','ah-error',response && response.error ? response.error.message : self.label('error'))); }
-            },function () { loading=false; $(body).empty().append(element('p','ah-error',self.label('error'))); });
+                else { $(body).empty().append(element('p','alert alert-error',response && response.error ? response.error.message : self.label('error'))); }
+            },function () { loading=false; $(body).empty().append(element('p','alert alert-error',self.label('error'))); });
         });
     };
     Reader.prototype.render=function () {

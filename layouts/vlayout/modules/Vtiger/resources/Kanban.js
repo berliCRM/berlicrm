@@ -33,21 +33,21 @@
         (view === 'Edit' && this.config.editMode ? '&mode=' + encodeURIComponent(this.config.editMode) : '') + (extra || ''); };
     Board.prototype.icon = function (name) { return $('<i aria-hidden="true">').addClass('bi bi-' + name); };
     Board.prototype.button = function (label, icon, css) {
-        return $('<button type="button">').addClass('kb-button ' + (css || '')).append(this.icon(icon), $('<span>').text(label));
+        return $('<button type="button">').addClass('btn kb-button ' + (css || '')).append(this.icon(icon), $('<span>').text(label));
     };
     Board.prototype.select = function (name, label, options) {
         var select = $('<select>').attr('name', name);
         $.each(options, function (value, caption) { select.append($('<option>').val(value).text(caption)); });
-        return $('<label class="kb-filter">').append($('<span>').text(label), select);
+        return $('<label class="kb-filter crm-filter-field">').append($('<span>').text(label), select);
     };
     Board.prototype.input = function (name, label, type) {
         var input = $('<input>').attr({name: name, type: type || 'text'});
         if (type === 'number') { input.attr({min: 0, step: 'any'}); }
-        return $('<label class="kb-filter">').append($('<span>').text(label), input);
+        return $('<label class="kb-filter crm-filter-field">').append($('<span>').text(label), input);
     };
     Board.prototype.addTopScrollbar = function (board) {
-        var top = $('<div class="kb-top-scroll" tabindex="0" hidden>').attr({'aria-label': board.attr('aria-label'), role: 'region'});
-        var space = $('<div class="kb-top-scroll-space">');
+        var top = $('<div class="kb-top-scroll crm-horizontal-scroll" tabindex="0" hidden>').attr({'aria-label': board.attr('aria-label'), role: 'region'});
+        var space = $('<div class="crm-scroll-spacer">');
         top.append(space); board.before(top);
         function synchronize(source, target) {
             if (Math.abs(source.scrollLeft() - target.scrollLeft()) > 1) { target.scrollLeft(source.scrollLeft()); }
@@ -78,16 +78,16 @@
         var self = this, c = this.config;
         this.root.empty();
         var heading = $('<div class="kb-heading">').append($('<div>').append($('<h1>').text(this.label('title')), $('<p>').text(this.label('subtitle'))));
-        var actions = $('<div class="kb-heading-actions">');
-        this.listLink = $('<a class="kb-button">').append(this.icon('list-ul'), $('<span>').text(this.label('list')));
+        var actions = $('<div class="kb-heading-actions crm-action-row">');
+        this.listLink = $('<a class="btn kb-button">').append(this.icon('list-ul'), $('<span>').text(this.label('list')));
         actions.append(this.listLink);
         this.refresh = this.button(this.label('refresh'), 'arrow-clockwise', 'kb-refresh');
         actions.append(this.refresh);
-        if (c.canCreate) { actions.append($('<a class="kb-button kb-primary">').attr('href', this.url('Edit')).append(this.icon('plus-lg'), $('<span>').text(this.label('add')))); }
+        if (c.canCreate) { actions.append($('<a class="btn btn-success kb-button">').attr('href', this.url('Edit')).append(this.icon('plus-lg'), $('<span>').text(this.label('add')))); }
         heading.append(actions);
         this.root.append(heading);
-        this.form = $('<form class="kb-filters">').attr('aria-label', this.label('filter'));
-        var first = $('<div class="kb-filter-row">');
+        this.form = $('<form class="kb-filters well">').attr('aria-label', this.label('filter'));
+        var first = $('<div class="kb-filter-row crm-filter-row">');
         first.append(this.input('q', this.label('search'), 'search').addClass('kb-search'));
         first.append(this.select('viewname', this.label('filter'), $.extend({'0': this.label('all')}, c.views)));
         first.append(this.select('scope', this.label('stage'), c.scopes || {open: this.label('open'), all: this.label('all'), won: this.label('won'), lost: this.label('lost')}));
@@ -98,7 +98,7 @@
         }
         this.form.append(first);
         var second = $('<details class="kb-extra-filters">').append($('<summary>').append(this.icon('sliders'), $('<span>').text(this.label('filter'))));
-        var row = $('<div class="kb-filter-row">');
+        var row = $('<div class="kb-filter-row crm-filter-row">');
         if (Object.keys(c.pipelineFields).length) {
             var pipelineOptions = {'': this.label('no_pipeline')};
             $.each(c.pipelineFields, function (key, field) { pipelineOptions[key] = field.label; });
@@ -156,7 +156,7 @@
         return window.AppConnector.request({type: 'POST', dataType: 'json', data: $.extend({}, this.state, {module: this.moduleName, action: 'Kanban', mode: mode}, extra || {})});
     };
     Board.prototype.message = function (text, error) {
-        this.notice.empty().text(text || '').toggleClass('kb-error', !!error);
+        this.notice.empty().text(text || '').toggleClass('kb-error alert alert-error', !!error);
     };
     Board.prototype.errorMessage = function (response, fallback) {
         return response && response.error && response.error.message ? response.error.message : this.label(fallback);
@@ -310,7 +310,7 @@
         var form = $('<form>'), search = this.input('owner-search', this.label('owner_search'), 'search');
         var list = this.select('owner-choice', this.label('owner'), {}).addClass('kb-owner-choice');
         var select = list.find('select').attr('size', 8), notice = $('<p class="kb-owner-limit" role="status">');
-        var apply = this.button(this.label('assign'), 'person-check', 'kb-primary').prop('disabled', true);
+        var apply = this.button(this.label('assign'), 'person-check', 'btn-success').prop('disabled', true);
         apply[0].type = 'submit';
         var cancel = this.button(this.label('cancel'), 'x-lg'), owners = [];
         $.each(this.config.owners, function (id, label) { owners.push({id: String(id), label: String(label)}); });
@@ -333,7 +333,7 @@
             dialog[0].close(); self.move(card, 'assigned_user_id', target);
         });
         dialog.on('close', function () { dialog.remove(); });
-        form.append($('<h2>').text(this.label('assign')), search, list, notice, $('<div class="kb-heading-actions">').append(apply, cancel));
+        form.append($('<h2>').text(this.label('assign')), search, list, notice, $('<div class="kb-heading-actions crm-action-row">').append(apply, cancel));
         dialog.append(form); this.root.append(dialog); filter();
         dialog[0].showModal(); search.find('input').focus();
     };
@@ -428,8 +428,8 @@
         heading.after(tabs);
         this.dealsPanel.attr({id: 'kbDeals', role: 'tabpanel'});
         this.revenuePanel = $('<div id="kbRecurring" class="kb-revenue-panel" role="tabpanel" hidden>');
-        this.revenueForm = $('<form class="kb-filters">');
-        var controls = $('<div class="kb-filter-row">');
+        this.revenueForm = $('<form class="kb-filters well">');
+        var controls = $('<div class="kb-filter-row crm-filter-row">');
         controls.append(this.input('revenueFrom', this.label('revenue_from'), 'month'));
         controls.append(this.select('revenueMonths', this.label('revenue_months'), {'3': '3', '6': '6', '12': '12', '24': '24'}));
         controls.append(this.button(this.label('refresh'), 'arrow-clockwise', 'kb-revenue-refresh'));
@@ -465,14 +465,14 @@
     };
     Board.prototype.loadRecurring = function () {
         var self = this, version = this.revenueVersion = (this.revenueVersion || 0) + 1;
-        this.revenueNotice.text(this.label('loading')).removeClass('kb-error');
+        this.revenueNotice.text(this.label('loading')).removeClass('kb-error alert alert-error');
         this.revenueBoard.attr('aria-busy', 'true');
         this.request('recurring', {revenueFrom: this.revenueForm.find('[name=revenueFrom]').val(), revenueMonths: this.revenueForm.find('[name=revenueMonths]').val()}).then(function (response) {
             if (version !== self.revenueVersion) { return; }
             self.revenueBoard.attr('aria-busy', 'false');
-            if (!response || !response.success) { self.revenueNotice.text(self.errorMessage(response, 'load_error')).addClass('kb-error'); return; }
+            if (!response || !response.success) { self.revenueNotice.text(self.errorMessage(response, 'load_error')).addClass('kb-error alert alert-error'); return; }
             self.revenueNotice.empty(); self.revenueLoaded = true; self.renderRecurring(response.result);
-        }, function () { if (version === self.revenueVersion) { self.revenueBoard.attr('aria-busy', 'false'); self.revenueNotice.text(self.label('load_error')).addClass('kb-error'); } });
+        }, function () { if (version === self.revenueVersion) { self.revenueBoard.attr('aria-busy', 'false'); self.revenueNotice.text(self.label('load_error')).addClass('kb-error alert alert-error'); } });
     };
     Board.prototype.monthLabel = function (key) {
         var date = new Date(Number(key.substring(0, 4)), Number(key.substring(5, 7)) - 1, 1);

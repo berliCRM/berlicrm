@@ -22,6 +22,6 @@ class Home_ActivityHistory_View extends Vtiger_Index_View {
         return array_merge(parent::getHeaderScripts($request),$this->checkAndConvertJsScripts(array('modules.Home.resources.ActivityHistory')));
     }
     public function getHeaderCss(Vtiger_Request $request): array {
-        return array_merge(parent::getHeaderCss($request),$this->checkAndConvertCssStyles(array('~/layouts/vlayout/modules/Home/resources/ActivityHistory.css')));
+        return array_merge(parent::getHeaderCss($request),$this->checkAndConvertCssStyles(array('~/layouts/vlayout/skins/components.css')));
     }
 }

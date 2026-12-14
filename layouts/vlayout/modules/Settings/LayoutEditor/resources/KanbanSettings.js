@@ -31,14 +31,14 @@
         $.each(config.fields, function (_, name) { if (fixed.indexOf(name) < 0 && options.fields[name]) { self.addRow(name); } });
         edit.append($('<p class="muted">').text(this.label('required_fields')));
         this.available = $('<select class="kb-settings-available">').attr('aria-label', this.label('available_fields'));
-        edit.append($('<div class="kb-settings-add">').append(this.available, this.button(this.label('add_field'), 'add')));
+        edit.append($('<div class="kb-settings-add crm-action-row">').append(this.available, this.button(this.label('add_field'), 'add')));
         this.counter = $('<p>').appendTo(edit);
         this.preview = $('<aside class="kb-settings-preview">').appendTo(columns);
         this.root.append(this.select('group', this.label('default_group'), options.groups, config.group),
             this.select('scope', this.label('default_scope'), options.scopes, config.scope),
             this.select('sort_field', this.label('default_sort'), options.sortFields, config.sort_field),
             this.select('sort_direction', this.label('default_direction'), {ASC: this.label('asc'), DESC: this.label('desc')}, config.sort_direction));
-        this.root.append($('<div class="kb-settings-actions">').append(this.button(this.label('save'), 'save').addClass('btn-success'),
+        this.root.append($('<div class="kb-settings-actions crm-action-row">').append(this.button(this.label('save'), 'save').addClass('btn-success'),
             this.button(this.label('reset_defaults'), 'reset')));
         this.root.off('.kanbanSettings').on('click.kanbanSettings', '[data-action]', function () {
             if (self.saving) { return; }
@@ -80,7 +80,7 @@
         this.root.find('[data-action=add]').prop('disabled', selected.length >= options.maxFields || !this.available.children().length);
         this.counter.text(selected.length + ' / ' + options.maxFields + ' · ' + this.label('fields'));
         this.preview.empty().append($('<h4>').text(this.label('preview')));
-        var card = $('<div class="kb-settings-preview-card">').appendTo(this.preview);
+        var card = $('<div class="kb-settings-preview-card well">').appendTo(this.preview);
         card.append($('<strong>').text((options.fields[options.required[0]] || {}).label));
         $.each(selected, function (_, name) {
             if (options.required.indexOf(name) >= 0) { return; }

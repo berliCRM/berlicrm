@@ -67,6 +67,6 @@ class Vtiger_Kanban_View extends Vtiger_Index_View {
      * @return array Header stylesheet models.
      */
     public function getHeaderCss(Vtiger_Request $request): array {
-        return array_merge(parent::getHeaderCss($request), $this->checkAndConvertCssStyles(array('~/layouts/vlayout/modules/Vtiger/resources/Kanban.css')));
+        return array_merge(parent::getHeaderCss($request), $this->checkAndConvertCssStyles(array('~/layouts/vlayout/skins/components.css')));
     }
 }

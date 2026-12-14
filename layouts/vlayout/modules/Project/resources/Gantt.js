@@ -54,10 +54,10 @@
         var result = {classes: classes.join(' '), title: lines.join('\n')}; this.calendarCache[cacheKey] = result; return result;
     };
     Planner.prototype.button = function (label, action) { var button = $('<button type="button" class="btn">').text(label); if (action) { button.attr('data-action', action); } return button; };
-    Planner.prototype.input = function (name, label, type, value) { return $('<label class="pg-field">').append($('<span>').text(label), $('<input>').attr({name: name, type: type || 'text'}).val(value == null ? '' : value)); };
+    Planner.prototype.input = function (name, label, type, value) { return $('<label class="crm-filter-field pg-field">').append($('<span>').text(label), $('<input>').attr({name: name, type: type || 'text'}).val(value == null ? '' : value)); };
     Planner.prototype.select = function (name, label, values, value) {
         var select = $('<select>').attr('name', name); $.each(values, function (key, text) { select.append($('<option>').val(key).text(text)); });
-        if (value != null) { select.val(String(value)); } return $('<label class="pg-field">').append($('<span>').text(label), select);
+        if (value != null) { select.val(String(value)); } return $('<label class="crm-filter-field pg-field">').append($('<span>').text(label), select);
     };
     /**
      * Move an editable end date with its start, retaining the current calendar-day span.
@@ -92,10 +92,10 @@
     Planner.prototype.build = function () {
         var self = this, heading = $('<div class="pg-heading">'), copy = $('<div>');
         copy.append($('<h2>').text(this.label('title')), $('<p>').text(this.label('subtitle'))); heading.append(copy);
-        this.actions = $('<div class="pg-actions">').append(this.button(this.label('add_task'), 'task'), this.button(this.label('add_milestone'), 'milestone'),
+        this.actions = $('<div class="pg-actions crm-filter-row">').append(this.button(this.label('add_task'), 'task'), this.button(this.label('add_milestone'), 'milestone'),
             this.button(this.label('add_link'), 'link'), this.button(this.label('schedule'), 'schedule'), this.button(this.label('project_calendar'), 'calendar'), this.button(this.label('capacity_edit'), 'capacity'));
         heading.append(this.actions); this.root.append(heading);
-        var controls = $('<form class="pg-controls">'); this.search = this.input('project-search', this.label('project_search'), 'search');
+        var controls = $('<form class="pg-controls well crm-filter-row">'); this.search = this.input('project-search', this.label('project_search'), 'search');
         var projects = {}; $.each(this.config.projects, function (_, project) { projects[project.id] = project.label; });
         if (this.project && !Object.prototype.hasOwnProperty.call(projects, this.project)) { projects[this.project] = this.label('project') + ' #' + this.project; }
         if (!this.project && this.config.projects.length) { this.project = this.config.projects[0].id; }
@@ -106,11 +106,11 @@
         this.notice = $('<p class="alert pg-notice" role="status" aria-live="polite" hidden>'); this.root.append(controls, this.notice);
         this.projectLink = $('<a class="pg-detail-link">').text(this.label('detail')); this.projectDates = $('<span class="pg-project-dates">'); this.summary = $('<p class="pg-record-summary" aria-live="polite">'); this.root.append(this.projectLink, this.projectDates, this.summary);
         this.timelineScroll = $('<div class="pg-timeline-navigation" hidden>');
-        this.topScroll = $('<div class="pg-timeline-scroll" tabindex="0" role="region">').attr('aria-label', this.label('scroll_timeline'));
-        this.scrollSpace = $('<div class="pg-timeline-scroll-space">').appendTo(this.topScroll);
+        this.topScroll = $('<div class="pg-timeline-scroll crm-horizontal-scroll" tabindex="0" role="region">').attr('aria-label', this.label('scroll_timeline'));
+        this.scrollSpace = $('<div class="crm-scroll-spacer">').appendTo(this.topScroll);
         this.timelineScroll.append(this.topScroll);
         this.canvas = $('<div class="pg-chart">').attr('aria-label', this.label('title')); this.root.append(this.timelineScroll, this.canvas);
-        this.networkPanel = $('<section class="pg-network">').append($('<h3>').text(this.label('network')), $('<p>').text(this.label('network_hint')));
+        this.networkPanel = $('<section class="pg-network well">').append($('<h3>').text(this.label('network')), $('<p>').text(this.label('network_hint')));
         this.printNetworkButton = this.button(this.label('print_network'), 'print-network').prop('disabled', true).appendTo(this.networkPanel);
         this.networkNoLinks = $('<p class="pg-help">').text(this.label('network_no_links')); this.networkError = $('<p class="alert alert-error" role="alert" hidden>').text(this.label('network_error')); this.networkRoot = $('<div>'); this.networkPanel.append(this.networkNoLinks, this.networkError, this.networkRoot); this.root.append(this.networkPanel);
         if (window.BerliCRM_DependencyGraph) {
@@ -118,23 +118,23 @@
                 onNodeSelect: function (id) { if (self.nodes[id]) { self.editNode(self.nodes[id]); } }, onEdgeSelect: function (id) { var link = self.data.links.filter(function (edge) { return edge.id === id; })[0]; if (link) { self.editLink(link); } }});
             this.networkEdgeSelect = this.network.options.onEdgeSelect;
         } else { this.networkError.prop('hidden', false); }
-        this.warningPanel = $('<details class="pg-panel">').append($('<summary>').text(this.label('warnings'))); this.warningBody = $('<div>').appendTo(this.warningPanel);
-        this.unscheduled = $('<details class="pg-panel">').append($('<summary>').text(this.label('unscheduled')), $('<p>').text(this.label('unscheduled_hint'))); this.unscheduledBody = $('<div>').appendTo(this.unscheduled);
-        this.linkPanel = $('<details class="pg-panel">').append($('<summary>').text(this.label('dependencies'))); this.linkBody = $('<div>').appendTo(this.linkPanel);
+        this.warningPanel = $('<details class="well pg-panel">').append($('<summary>').text(this.label('warnings'))); this.warningBody = $('<div>').appendTo(this.warningPanel);
+        this.unscheduled = $('<details class="well pg-panel">').append($('<summary>').text(this.label('unscheduled')), $('<p>').text(this.label('unscheduled_hint'))); this.unscheduledBody = $('<div>').appendTo(this.unscheduled);
+        this.linkPanel = $('<details class="well pg-panel">').append($('<summary>').text(this.label('dependencies'))); this.linkBody = $('<div>').appendTo(this.linkPanel);
         this.linkPanel.append(this.button(this.label('add_link'), 'link'));
         var resourcePanel = $('<section class="pg-resources">').append($('<h3>').text(this.label('resources')), $('<p>').text(this.label('resource_scope')));
         this.printResourcesButton = this.button(this.label('print_resources'), 'print-resources').prop('disabled', true).appendTo(resourcePanel);
         this.resourceRange = $('<p class="pg-help">').appendTo(resourcePanel);
         this.resourceNavigation = $('<div class="pg-timeline-navigation" hidden>');
-        this.resourceScroll = $('<div class="pg-timeline-scroll" tabindex="0" role="region">').attr('aria-label', this.label('resource_scroll'));
-        this.resourceScrollSpace = $('<div class="pg-timeline-scroll-space">').appendTo(this.resourceScroll);
+        this.resourceScroll = $('<div class="pg-timeline-scroll crm-horizontal-scroll" tabindex="0" role="region">').attr('aria-label', this.label('resource_scroll'));
+        this.resourceScrollSpace = $('<div class="crm-scroll-spacer">').appendTo(this.resourceScroll);
         this.resourceNavigation.append(this.resourceScroll).appendTo(resourcePanel);
-        var resourceControls = $('<form class="pg-controls">'), today = iso(new Date());
+        var resourceControls = $('<form class="pg-controls well crm-filter-row">'), today = iso(new Date());
         this.from = this.input('from', this.label('from'), 'date', today); this.to = this.input('to', this.label('to'), 'date', offset(today, 13));
         this.from.find('input').prop('required', true); this.to.find('input').prop('required', true);
         this.bindDateRange(this.from.find('input'), this.to.find('input'));
         resourceControls.append(this.from, this.to, this.button(this.label('refresh'), 'refresh')); resourcePanel.append(resourceControls);
-        this.calendarPanel = $('<section class="pg-calendar-panel">');
+        this.calendarPanel = $('<section class="pg-calendar-panel well">');
         this.calendarToggle = $('<input type="checkbox" checked>'); this.calendarSummary = $('<span>'); this.calendarRange = $('<p class="pg-help">');
         var legend = $('<div class="pg-calendar-legend">');
         $.each({nonwork: 'calendar_project_free', holiday: 'calendar_project_holiday', unavailable: 'calendar_resource_unavailable', overloaded: 'calendar_resource_overloaded'}, function (css, label) {
@@ -146,10 +146,10 @@
         this.analysisToggle = $('<input type="checkbox" checked>'); this.analysisSummary = $('<p role="status" aria-live="polite">');
         this.analysisControls = $('<div class="pg-analysis-controls">').append($('<label class="pg-calendar-toggle">').append(this.analysisToggle, document.createTextNode(this.label('analysis_highlight'))), this.analysisSummary);
         this.timelineScroll.before(this.analysisControls);
-        this.analysisPanel = $('<details class="pg-panel pg-analysis">').append($('<summary>').text(this.label('analysis_title')), $('<p class="pg-help">').text(this.label('analysis_hint')));
+        this.analysisPanel = $('<details class="well pg-panel pg-analysis">').append($('<summary>').text(this.label('analysis_title')), $('<p class="pg-help">').text(this.label('analysis_hint')));
         this.analysisBody = $('<div>').appendTo(this.analysisPanel); this.networkPanel.before(this.analysisPanel);
         this.resourceBody = $('<div>').appendTo(resourcePanel);
-        this.history = $('<details class="pg-panel">').append($('<summary>').text(this.label('history'))); this.historyBody = $('<div>').appendTo(this.history);
+        this.history = $('<details class="well pg-panel">').append($('<summary>').text(this.label('history'))); this.historyBody = $('<div>').appendTo(this.history);
         this.root.append(this.warningPanel, this.unscheduled, this.linkPanel, resourcePanel, this.history,
             $('<p class="pg-help">').text(this.label('help')), $('<p class="pg-license">').text(this.label('license')));
         this.calendarPanel.before(this.unscheduled);
@@ -625,7 +625,7 @@
     };
     Planner.prototype.dialog = function (title) {
         var self = this, dialog = $('<dialog class="pg-dialog">'), form = $('<form>'), body = $('<div class="pg-dialog-fields">'), message = $('<p class="pg-dialog-message" role="alert">');
-        form.append($('<h3>').text(title), message, body); var controls = $('<div class="pg-actions">').append($('<button type="submit" class="btn btn-primary">').text(this.label('save')), this.button(this.label('cancel')).on('click', function () { if (!self.busy) { dialog[0].close(); } }));
+        form.append($('<h3>').text(title), message, body); var controls = $('<div class="pg-actions crm-filter-row">').append($('<button type="submit" class="btn btn-primary">').text(this.label('save')), this.button(this.label('cancel')).on('click', function () { if (!self.busy) { dialog[0].close(); } }));
         form.append(controls); dialog.append(form).on('close', function () { dialog.remove(); }); this.root.append(dialog); dialog[0].showModal(); return {dialog: dialog, form: form, body: body, controls: controls};
     };
     Planner.prototype.editNode = function (node, kind) {
@@ -674,7 +674,7 @@
     };
     Planner.prototype.editCalendar = function () {
         if (!this.data.metadata.canEdit) { return; } var self = this, editor = this.dialog(this.label('project_calendar')), settings = this.data.settings;
-        var weekdays = this.weekdayControls(editor.body, settings.weekdays), holidays = $('<label class="pg-field pg-wide">').append($('<span>').text(this.label('holidays')), $('<textarea rows="5">').val(settings.holidays.join('\n')));
+        var weekdays = this.weekdayControls(editor.body, settings.weekdays), holidays = $('<label class="crm-filter-field pg-field pg-wide">').append($('<span>').text(this.label('holidays')), $('<textarea rows="5">').val(settings.holidays.join('\n')));
         var automatic = $('<label class="pg-wide">').append($('<input type="checkbox">').prop('checked', settings.auto_schedule), $('<span>').text(this.label('auto_schedule')));
         editor.body.append(holidays, $('<p class="pg-wide">').text(this.label('holidays_hint')), automatic);
         editor.form.on('submit', function (event) { event.preventDefault(); var days = []; weekdays.find('input:checked').each(function () { days.push(Number(this.value)); }); self.save('saveSettings', {weekdays: days, holidays: holidays.find('textarea').val().split(/\s+/).filter(Boolean), auto_schedule: automatic.find('input').prop('checked')}, editor.dialog); });
@@ -707,7 +707,7 @@
         function load() { var key = resource.find('select').val(); current = null; editor.controls.find('[type=submit]').prop('disabled', true); self.request('capacity', {resource: key}).then(function (response) {
             if (!response || !response.success || key !== resource.find('select').val()) { editor.dialog.find('.pg-dialog-message').text(response && response.error ? response.error.message : self.label('save_error')); return; }
             current = response.result; area.empty(); daily = self.input('daily_hours', self.label('daily_hours'), 'number', current.daily_hours); daily.find('input').attr({min: 0, max: key.indexOf('user:') === 0 ? 24 : 10000, step: 0.01}); area.append(daily); weekdays = self.weekdayControls(area, current.weekdays);
-            var lines = []; $.each(current.exceptions, function (date, hours) { lines.push(date + '=' + hours); }); exceptions = $('<label class="pg-field pg-wide">').append($('<span>').text(self.label('exceptions')), $('<textarea rows="7">').val(lines.join('\n'))); area.append(exceptions, $('<p>').text(self.label('exceptions_hint'))); editor.controls.find('[type=submit]').prop('disabled', false);
+            var lines = []; $.each(current.exceptions, function (date, hours) { lines.push(date + '=' + hours); }); exceptions = $('<label class="crm-filter-field pg-field pg-wide">').append($('<span>').text(self.label('exceptions')), $('<textarea rows="7">').val(lines.join('\n'))); area.append(exceptions, $('<p>').text(self.label('exceptions_hint'))); editor.controls.find('[type=submit]').prop('disabled', false);
         }, function () { editor.dialog.find('.pg-dialog-message').text(self.label('save_error')); }); }
         resource.find('select').on('change', load); load();
         editor.form.on('submit', function (event) { event.preventDefault(); if (!current || !this.reportValidity()) { return; } var days = [], overrides = {}, valid = true;
