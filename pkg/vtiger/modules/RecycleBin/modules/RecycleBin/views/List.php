@@ -12,7 +12,12 @@
  * All Rights Reserved.
  ************************************************************************************/
 
-/** Renders the recycle-bin list with signatures compatible with the Core view hierarchy. */
+require_once __DIR__.'/../models/ListView.php';
+/**
+ * Render native recycle-bin pages and filtered count responses.
+ *
+ * @package RecycleBin
+ */
 class RecycleBin_List_View extends Vtiger_Index_View {
 
 	/** @var array|false Cached list headers. */
@@ -22,27 +27,26 @@ class RecycleBin_List_View extends Vtiger_Index_View {
 	/** @var int|false Cached deleted-record count. */
 	protected $listViewCount = false;
 
-	/**
-	 * Apply the native recycle-bin module/action permission checks.
-	 * @param Vtiger_Request $request Authenticated CRM request.
-	 * @return bool|void
-	 */
-	function checkPermission(Vtiger_Request $request) {
-		$moduleName = $request->getModule();
-		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
+    /**
+     * Require current-user access to the active RecycleBin module.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return bool True when authorized.
+     * @throws AppException If the current user or selection is not permitted.
+     */
+    function checkPermission(Vtiger_Request $request) {
+        RecycleBin_Search_Model::assertAccess(); return true;
+    }
 
-		$currentUserPriviligesModel = Users_Privileges_Model::getCurrentUserPrivilegesModel();
-		if(!$currentUserPriviligesModel->hasModulePermission($moduleModel->getId())) {
-			throw new AppException('LBL_PERMISSION_DENIED');
-		}
-	}
-
-	/**
-	 * Prepare the view or action using the Core lifecycle contract.
-	 * @param Vtiger_Request $request Authenticated CRM request.
-	 * @param bool $display Whether preprocessing output is displayed.
-	 * @return void
-	 */
+    /**
+     * Prepare the native list shell and its initial filtered contents.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @param bool $display Whether to render the preprocessing template.
+     * @return void
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If list query construction or reading fails.
+     */
 	public function preProcess(Vtiger_Request $request, bool $display = true): void {
 		parent::preProcess($request, false);
 		$viewer = $this->getViewer ($request);
@@ -62,20 +66,24 @@ class RecycleBin_List_View extends Vtiger_Index_View {
 		}
 	}
 
-	/**
-	 * Return the native list preprocessing template.
-	 * @param Vtiger_Request $request Authenticated CRM request.
-	 * @return string
-	 */
+    /**
+     * Select the native list shell template.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return string Native Smarty template name.
+     */
 	protected function preProcessTplName(Vtiger_Request $request): string {
 		return 'ListViewPreProcess.tpl';
 	}
 
-	/**
-	 * Dispatch the authenticated recycle-bin request.
-	 * @param Vtiger_Request $request Authenticated CRM request.
-	 * @return void
-	 */
+    /**
+     * Render the filtered recycle-bin list and search form.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return void
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If list query construction or reading fails.
+     */
 	function process (Vtiger_Request $request) {
 		$viewer = $this->getViewer ($request);
 		$moduleName = $request->getModule();
@@ -90,8 +98,9 @@ class RecycleBin_List_View extends Vtiger_Index_View {
 	}
 
     /**
-     * Complete the view or action using the Core lifecycle contract.
-     * @param Vtiger_Request $request Authenticated CRM request.
+     * Close the native list shell and run parent footer processing.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
      * @return void
      */
     public function postProcess(Vtiger_Request $request): void {
@@ -102,101 +111,96 @@ class RecycleBin_List_View extends Vtiger_Index_View {
 		parent::postProcess($request);
     }
 
-	/**
-	 * Function to initialize the required data in smarty to display the List View Contents
-	 */
-	public function initializeListViewContents(Vtiger_Request $request, Vtiger_Viewer $viewer) {
-		$moduleName = $request->getModule();
-		$sourceModule = $request->get('sourceModule');
+    /**
+     * Assign filtered rows, paging, readable filter controls and permitted actions.
+     *
+     * Page and sorting inputs are normalized. Actor choices use the native
+     * accessible-user list; an unavailable retained actor name is represented by ID.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @param Vtiger_Viewer $viewer Viewer receiving the list and search variables.
+     * @return void
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If list query construction or reading fails.
+     */
+    public function initializeListViewContents(Vtiger_Request $request, Vtiger_Viewer $viewer) {
+        $this->checkPermission($request);
+        $moduleModel=RecycleBin_Module_Model::getInstance('RecycleBin');
+        $modules=$moduleModel->getAllModuleList();
+        $model=$modules ? $this->searchModel($request) : null;
+        $source=$model ? $model->getModule()->getName() : '';
+        $page=$request->get('page','1');
+        if ((!is_string($page) && !is_int($page)) || !preg_match('/\A[1-9][0-9]{0,6}\z/D',(string)$page)) { $page=1; }
+        $paging=new Vtiger_Paging_Model(); $paging->set('page',(int)$page);
+        $order=$request->get('orderby',''); $sort=$request->get('sortorder')==='ASC'?'ASC':'DESC';
+        if (!is_string($order) || !preg_match('/\A[A-Za-z_][A-Za-z0-9_]*\z/D',$order)) { $order=''; }
+        if ($model) { $model->set('orderby',$order)->set('sortorder',$sort); }
+        if ($this->listViewHeaders===false) { $this->listViewHeaders=$model ? $model->getListViewHeaders() : array(); }
+        if ($this->listViewEntries===false) { $this->listViewEntries=$model ? $model->getListViewEntries($paging) : array(); }
+        $filters=RecycleBin_Search_Model::filters($request); $actors=array();
+        $dateAllowed=$model && RecycleBin_Search_Model::readable($model->getModule(),'modifiedtime');
+        $actorAllowed=$model && RecycleBin_Search_Model::readable($model->getModule(),'modifiedby');
+        $canRestore=$model && $model->getModule()->isPermitted('Delete');
+        if ($actorAllowed) { $actors=Users_Record_Model::getCurrentUserModel()->getAccessibleUsersForModule($source); }
+        if ($filters['rb_actor']!=='' && !isset($actors[$filters['rb_actor']])) { $actors[$filters['rb_actor']]='#'.$filters['rb_actor']; }
+        $values=array(
+            'MODULE'=>'RecycleBin','MODULE_NAME'=>'RecycleBin','MODULE_MODEL'=>$moduleModel,
+            'CURRENT_USER_MODEL'=>Users_Record_Model::getCurrentUserModel(),
+            'LISTVIEW_LINKS'=>$moduleModel->getListViewLinks(),
+            'LISTVIEW_MASSACTIONS'=>$canRestore?$moduleModel->getListViewMassActions():array(),
+            'PAGING_MODEL'=>$paging,'PAGE_NUMBER'=>(int)$page,'ORDER_BY'=>$order,'SORT_ORDER'=>$sort,
+            'NEXT_SORT_ORDER'=>$sort==='ASC'?'DESC':'ASC','SORT_IMAGE'=>$sort==='ASC'?'icon-chevron-down':'icon-chevron-up',
+            'COLUMN_NAME'=>$order,'LISTVIEW_ENTRIES_COUNT'=>count($this->listViewEntries),
+            'LISTVIEW_HEADERS'=>$this->listViewHeaders,'LISTVIEW_ENTRIES'=>$this->listViewEntries,
+            'MODULE_LIST'=>$modules,'SOURCE_MODULE'=>$source,
+            'DELETED_RECORDS_TOTAL_COUNT'=>$moduleModel->hasDeletedRecords()?1:0,
+            'IS_MODULE_DELETABLE'=>$canRestore,
+            'LISTVIEW_COUNT'=>'','RB_FILTERS'=>$filters,
+            'RB_FILTERS_JSON'=>json_encode($filters,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE),
+            'RB_ACTORS'=>$actors,'RB_DATE_ALLOWED'=>$dateAllowed,'RB_ACTOR_ALLOWED'=>$actorAllowed
+        );
+        foreach ($values as $key=>$value) { $viewer->assign($key,$value); }
+        if (PerformancePrefs::getBoolean('LISTVIEW_COMPUTE_PAGE_COUNT',false)) {
+            if ($this->listViewCount===false) { $this->listViewCount=$model ? $model->getListViewCount() : 0; }
+            $viewer->assign('LISTVIEW_COUNT',$this->listViewCount);
+            $viewer->assign('PAGE_COUNT',max(1,ceil($this->listViewCount/max(1,$paging->getPageLimit()))));
+        }
+    }
+    /**
+     * Resolve an authorized source module and apply the request's validated filters.
+     *
+     * An omitted source selects the first available module; an explicit
+     * unsupported or inaccessible source is rejected.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return RecycleBin_ListView_Model Configured source list model.
+     * @throws AppException If the current user or selection is not permitted.
+     */
+    protected function searchModel(Vtiger_Request $request) {
+        $source=$request->get('sourceModule','');
+        if ($source==='') {
+            $modules=(new RecycleBin_Module_Model())->getAllModuleList();
+            if (!$modules) { RecycleBin_Search_Model::denied(); }
+            $first=reset($modules); $source=$first->getName();
+        }
+        return RecycleBin_ListView_Model::getInstance('RecycleBin',$source)->withSearch($request);
+    }
+    /**
+     * Include the scoped search-form stylesheet alongside inherited styles.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return Vtiger_CssScript_Model[] Styles keyed by their native resource names.
+     */
+    public function getHeaderCss(Vtiger_Request $request): array {
+        return array_merge(parent::getHeaderCss($request),$this->checkAndConvertCssStyles(array('~/layouts/vlayout/modules/RecycleBin/resources/List.css')));
+    }
 
-		$pageNumber = $request->get('page');
-		$orderBy = $request->get('orderby');
-		$sortOrder = $request->get('sortorder');
-		if($sortOrder == "ASC"){
-			$nextSortOrder = "DESC";
-			$sortImage = "icon-chevron-down";
-		}else{
-			$nextSortOrder = "ASC";
-			$sortImage = "icon-chevron-up";
-		}
-
-		if(empty ($pageNumber)){
-			$pageNumber = '1';
-		}
-
-		$moduleModel = RecycleBin_Module_Model::getInstance($moduleName);
-		//If sourceModule is empty, pick the first module name from the list
-		if(empty($sourceModule)) {
-			foreach($moduleModel->getAllModuleList() as $model) {
-				$sourceModule = $model->get('name');
-				break;
-			}
-		}
-		$listViewModel = RecycleBin_ListView_Model::getInstance($moduleName, $sourceModule);
-		
-		$linkParams = array('MODULE'=>$moduleName, 'ACTION'=>$request->get('view'));
-		$linkModels = $moduleModel->getListViewMassActions($linkParams);
-
-		$pagingModel = new Vtiger_Paging_Model();
-		$pagingModel->set('page', $pageNumber);
-
-		if(!empty($orderBy)) {
-			$listViewModel->set('orderby', $orderBy);
-			$listViewModel->set('sortorder',$sortOrder);
-		}
-
-		if(!$this->listViewHeaders){
-			$this->listViewHeaders = $listViewModel->getListViewHeaders();
-		}
-		if(!$this->listViewEntries){
-			$this->listViewEntries = $listViewModel->getListViewEntries($pagingModel);
-		}
-		$noOfEntries = count($this->listViewEntries);
-
-		$viewer->assign('MODULE', $moduleName);
-		
-		$viewer->assign('LISTVIEW_LINKS', $moduleModel->getListViewLinks());
-		$viewer->assign('LISTVIEW_MASSACTIONS', $linkModels);
-
-		$viewer->assign('PAGING_MODEL', $pagingModel);
-		$viewer->assign('PAGE_NUMBER',$pageNumber);
-
-		$viewer->assign('ORDER_BY',$orderBy);
-		$viewer->assign('SORT_ORDER',$sortOrder);
-		$viewer->assign('NEXT_SORT_ORDER',$nextSortOrder);
-		$viewer->assign('SORT_IMAGE',$sortImage);
-		$viewer->assign('COLUMN_NAME',$orderBy);
-
-		$viewer->assign('LISTVIEW_ENTRIES_COUNT',$noOfEntries);
-		$viewer->assign('LISTVIEW_HEADERS', $this->listViewHeaders);
-		$viewer->assign('LISTVIEW_ENTRIES', $this->listViewEntries);
-		$viewer->assign('MODULE_LIST', $moduleModel->getAllModuleList());
-		$viewer->assign('SOURCE_MODULE',$sourceModule);
-                $viewer->assign('DELETED_RECORDS_TOTAL_COUNT', $moduleModel->getDeletedRecordsTotalCount()); 
-		
-		if (PerformancePrefs::getBoolean('LISTVIEW_COMPUTE_PAGE_COUNT', false)) {
-			if(!$this->listViewCount){
-				$this->listViewCount = $listViewModel->getListViewCount();
-			}
-			$totalCount = $this->listViewCount;
-			$pageLimit = $pagingModel->getPageLimit();
-			$pageCount = ceil((int) $totalCount / (int) $pageLimit);
-
-			if($pageCount == 0){
-				$pageCount = 1;
-			}
-			$viewer->assign('PAGE_COUNT', $pageCount);
-			$viewer->assign('LISTVIEW_COUNT', $totalCount);
-		}
-		$viewer->assign('IS_MODULE_DELETABLE', $listViewModel->getModule()->isPermitted('Delete'));
-		
-	}
-	
-	/**
-	 * Function to get the list of Script models to be included
-	 * @param Vtiger_Request $request
-	 * @return <Array> - List of Vtiger_JsScript_Model instances
-	 */
+    /**
+     * Include the native list controller and RecycleBin search/action script.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return Vtiger_JsScript_Model[] Scripts keyed by their native resource names.
+     */
 	function getHeaderScripts(Vtiger_Request $request): array {
 		$headerScriptInstances = parent::getHeaderScripts($request);
 		$moduleName = $request->getModule();
@@ -215,49 +219,33 @@ class RecycleBin_List_View extends Vtiger_Index_View {
 		return $headerScriptInstances;
 	}
 	
-	/**
-	 * Function to get the page count for list
-	 * @return total number of pages
-	 */
-	function getPageCount(Vtiger_Request $request){
-		$moduleName = $request->getModule();
-		$sourceModule = $request->get('sourceModule');
-		$listViewModel = RecycleBin_ListView_Model::getInstance($moduleName, $sourceModule);
-		
-		$listViewCount = $listViewModel->getListViewCount($request);
-		$pagingModel = new Vtiger_Paging_Model();
-		$pageLimit = $pagingModel->getPageLimit();
-		$pageCount = ceil((int) $listViewCount / (int) $pageLimit);
+    /**
+     * Emit the page count and record count for the current permitted search.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return void
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If the filtered count query fails.
+     */
+    function getPageCount(Vtiger_Request $request) {
+        $this->checkPermission($request);
+        $count=$this->searchModel($request)->getListViewCount(); $paging=new Vtiger_Paging_Model();
+        $response=new Vtiger_Response();
+        $response->setResult(array('page'=>max(1,ceil($count/max(1,$paging->getPageLimit()))),'numberOfRecords'=>$count)); $response->emit();
+    }
 
-		if($pageCount == 0){
-			$pageCount = 1;
-		}
-		$result = array();
-		$result['page'] = $pageCount;
-		$result['numberOfRecords'] = $listViewCount;
-		$response = new Vtiger_Response();
-		$response->setResult($result);
-		$response->emit();
-	}
-	
-	/**
-	 * Function returns the number of records for the current filter
-	 * @param Vtiger_Request $request
-	 */
-	function getRecordsCount(Vtiger_Request $request) {
-		$moduleName = $request->getModule();
-		$sourceModule = $request->get('sourceModule');
-		$listViewModel = RecycleBin_ListView_Model::getInstance($moduleName, $sourceModule);
-		
-		$count = $listViewModel->getListViewCount();
-
-		$result = array();
-		$result['module'] = $moduleName;
-		$result['count'] = $count;
-
-		$response = new Vtiger_Response();
-		$response->setEmitType(Vtiger_Response::$EMIT_JSON);
-		$response->setResult($result);
-		$response->emit();
-	}
+    /**
+     * Emit the filtered readable-record count used by all-page selection.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return void
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If the filtered count query fails.
+     */
+    function getRecordsCount(Vtiger_Request $request) {
+        $this->checkPermission($request);
+        $count=$this->searchModel($request)->getListViewCount();
+        $response=new Vtiger_Response(); $response->setEmitType(Vtiger_Response::$EMIT_JSON);
+        $response->setResult(array('module'=>'RecycleBin','count'=>$count)); $response->emit();
+    }
 }

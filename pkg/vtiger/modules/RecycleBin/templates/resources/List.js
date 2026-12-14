@@ -7,343 +7,90 @@
  * All Rights Reserved.
  *************************************************************************************/
 
-Vtiger_List_Js("RecycleBin_List_Js", {
-    emptyRecycleBin: function(url) {
-        var message = app.vtranslate('JS_MSG_EMPTY_RB_CONFIRMATION');
-        Vtiger_Helper_Js.showConfirmationBox({'message': message}).then(
-                function(e) {
-                    var deleteURL = url + '&mode=emptyRecycleBin';
-                    var instance = new RecycleBin_List_Js();
-                    AppConnector.request(deleteURL).then(
-                            function(data) {
-                                if (data) {
-                                    //fix for EmptyRecycle bin 
-                                    jQuery(".clearRecycleBin").attr('disabled','disabled'); 
-                                    instance.recycleBinActionPostOperations(data);
-                                }
-                            }
-                    );
-                },
-                function(error, err) {
-                })
+Vtiger_List_Js('RecycleBin_List_Js', {
+    runAction:function(mode,selected,confirmation,useExclusions) {
+        var list=Vtiger_List_Js.getInstance();
+        Vtiger_Helper_Js.showConfirmationBox({message:app.vtranslate(confirmation)}).then(function() {
+            var params=jQuery.extend({},list.getDefaultParams(),{module:'RecycleBin',action:'RecycleBinAjax',mode:mode});
+            delete params.view;
+            if (selected!==undefined) { params.selected_ids=selected; params.excluded_ids=useExclusions?list.readExcludedIds(true):'[]'; }
+            var progress=jQuery.progressIndicator({position:'html',blockInfo:{enabled:true}});
+            AppConnector.request(params).then(function(data) {
+                progress.progressIndicator({mode:'hide'}); list.recycleBinActionPostOperations(data);
+            },function() { progress.progressIndicator({mode:'hide'}); list.searchError(app.vtranslate('JS_RB_REQUEST_FAILED')); });
+        });
     },
-    deleteRecords: function(url) {
-        var listInstance = Vtiger_List_Js.getInstance();
-        var validationResult = listInstance.checkListRecordSelected();
-        if (validationResult != true) {
-            var selectedIds = listInstance.readSelectedIds(true);
-            var cvId = listInstance.getCurrentCvId();
-            var message = app.vtranslate('LBL_MASS_DELETE_CONFIRMATION');
-            Vtiger_Helper_Js.showConfirmationBox({'message': message}).then(
-                    function(e) {
-                        var sourceModule = jQuery('#customFilter').val();
-                        var deleteURL = url + '&viewname=' + cvId + '&selected_ids=' + selectedIds + '&mode=deleteRecords&sourceModule=' + sourceModule;
-                        var deleteMessage = app.vtranslate('JS_RECORDS_ARE_GETTING_DELETED');
-                        var progressIndicatorElement = jQuery.progressIndicator({
-                            'message': deleteMessage,
-                            'position': 'html',
-                            'blockInfo': {
-                                'enabled': true
-                            }
-                        });
-                        AppConnector.request(deleteURL).then(
-                                function(data) {
-                                    if (data) {
-                                        progressIndicatorElement.progressIndicator({
-                                            'mode': 'hide'
-                                        })
-                                        var instance = new RecycleBin_List_Js();
-                                        instance.recycleBinActionPostOperations(data);
-                                    }
-                                }
-                        );
-                    },
-                    function(error, err) {
-                    })
-        } else {
-            listInstance.noRecordSelectedAlert();
-        }
-
+    emptyRecycleBin:function(url) { this.runAction('emptyRecycleBin',undefined,'JS_MSG_EMPTY_RB_CONFIRMATION'); },
+    deleteRecords:function(url) {
+        var list=Vtiger_List_Js.getInstance();
+        if (list.checkListRecordSelected()===true) { list.noRecordSelectedAlert(); return; }
+        this.runAction('deleteRecords',list.readSelectedIds(true),'LBL_MASS_DELETE_CONFIRMATION',true);
     },
-    restoreRecords: function(url) {
-        var listInstance = Vtiger_List_Js.getInstance();
-        var validationResult = listInstance.checkListRecordSelected();
-        if (validationResult != true) {
-            var selectedIds = listInstance.readSelectedIds(true);
-            var excludedIds = listInstance.readExcludedIds(true);
-            var cvId = listInstance.getCurrentCvId();
-            var message = app.vtranslate('JS_LBL_RESTORE_RECORDS_CONFIRMATION');
-            Vtiger_Helper_Js.showConfirmationBox({'message': message}).then(
-                    function(e) {
-                        var sourceModule = jQuery('#customFilter').val();
-                        var deleteURL = url + '&viewname=' + cvId + '&selected_ids=' + selectedIds + '&excluded_ids=' + excludedIds + '&mode=restoreRecords&sourceModule=' + sourceModule;
-                        var restoreMessage = app.vtranslate('JS_RESTORING_RECORDS');
-                        var progressIndicatorElement = jQuery.progressIndicator({
-                            'message': restoreMessage,
-                            'position': 'html',
-                            'blockInfo': {
-                                'enabled': true
-                            }
-                        });
-                        AppConnector.request(deleteURL).then(
-                                function(data) {
-                                    if (data) {
-                                        progressIndicatorElement.progressIndicator({
-                                            'mode': 'hide'
-                                        })
-                                        var instance = new RecycleBin_List_Js();
-                                        instance.recycleBinActionPostOperations(data);
-                                    }
-                                }
-                        );
-                    },
-                    function(error, err) {
-                    })
-        } else {
-            listInstance.noRecordSelectedAlert();
-        }
+    restoreRecords:function(url) {
+        var list=Vtiger_List_Js.getInstance();
+        if (list.checkListRecordSelected()===true) { list.noRecordSelectedAlert(); return; }
+        this.runAction('restoreRecords',list.readSelectedIds(true),'JS_LBL_RESTORE_RECORDS_CONFIRMATION',true);
     },
-    
-    /**
-     * Function to convert id into json string
-     * @param <integer> id
-     * @return <string> json string
-     */
-    convertToJsonString : function(id) {
-        var jsonObject = [];
-        jsonObject.push(id);
-        return JSON.stringify(jsonObject);
+    deleteRecord:function(id) { this.runAction('deleteRecords',JSON.stringify([id]),'LBL_DELETE_CONFIRMATION'); },
+    restoreRecord:function(id) { this.runAction('restoreRecords',JSON.stringify([id]),'JS_LBL_RESTORE_RECORD_CONFIRMATION'); }
+}, {
+    getCurrentCvId:function() { return jQuery('#customFilter').val(); },
+    searchFilters:function() {
+        var data=jQuery('#rb-search').attr('data-rb-filters');
+        return data ? JSON.parse(data) : {rb_query:'',rb_from:'',rb_to:'',rb_actor:''};
     },
-
-       
-    /**
-     * Function to delete a record
-     */
-    deleteRecord : function(recordId) {
-        var recordId = RecycleBin_List_Js.convertToJsonString(recordId);
-		var listInstance = Vtiger_List_Js.getInstance();
-		var message = app.vtranslate('LBL_DELETE_CONFIRMATION');
-        var sourceModule = jQuery('#customFilter').val();
-        var cvId = listInstance.getCurrentCvId();
-		Vtiger_Helper_Js.showConfirmationBox({'message' : message}).then(
-			function(e) {
-				var module = app.getModuleName();
-				var postData = {
-					"module": module,
-                    "viewname": cvId,
-                    "selected_ids": recordId,
-					"action": "RecycleBinAjax",
-					"sourceModule": sourceModule,
-                    "mode": "deleteRecords"
-				}
-				var deleteMessage = app.vtranslate('JS_RECORD_GETTING_DELETED');
-				var progressIndicatorElement = jQuery.progressIndicator({
-					'message' : deleteMessage,
-					'position' : 'html',
-					'blockInfo' : {
-						'enabled' : true
-					}
-				});
-				AppConnector.request(postData).then(
-                    function(data) {
-                        if(data){
-                            progressIndicatorElement.progressIndicator({
-                                'mode' : 'hide'
-                            })
-                            var instance = new RecycleBin_List_Js();
-                            instance.recycleBinActionPostOperations(data);
-                        }
-                    }
-                );
-            },
-            function(error, err){
-            });
-	},
-    
-    /**
-    * Function to restore a record
-    */
-    restoreRecord : function(recordId){
-        var recordId = RecycleBin_List_Js.convertToJsonString(recordId);
-		var listInstance = Vtiger_List_Js.getInstance();
-        var sourceModule = jQuery('#customFilter').val();
-        var cvId = listInstance.getCurrentCvId();
-        var message = app.vtranslate('JS_LBL_RESTORE_RECORD_CONFIRMATION');
-        Vtiger_Helper_Js.showConfirmationBox({'message' : message}).then(
-            function(e) {
-                var module = app.getModuleName();
-                var postData = {
-                    "module": module,
-                    "action": "RecycleBinAjax",
-                    "viewname": cvId,
-                    "selected_ids": recordId,
-                    "mode": "restoreRecords",
-                    "sourceModule": sourceModule
-                }
-                var restoreMessage = app.vtranslate('JS_RESTORING_RECORD');
-                var progressIndicatorElement = jQuery.progressIndicator({
-                    'message' : restoreMessage,
-                    'position' : 'html',
-                    'blockInfo' : {
-                        'enabled' : true
-                    }
-                });
-                AppConnector.request(postData).then(
-                    function(data) {
-                        if(data){
-                            progressIndicatorElement.progressIndicator({
-                                'mode' : 'hide'
-                            })
-                            var instance = new RecycleBin_List_Js();
-                            instance.recycleBinActionPostOperations(data);
-                        }
-                    }
-                );
-            },
-            function(error, err){
-            });
-	}
-
-}, { 
-    
-    
-        //Fix for empty Recycle bin
-        //Change Button State ("Enable or Dissable") 
-       ListViewPostOperation: function() {
-             if(parseInt(jQuery('#deletedRecordsTotalCount').val()) == 0){ 
-                jQuery(".clearRecycleBin").attr('disabled','disabled'); 
-            }else{ 
-                    jQuery(".clearRecycleBin").removeAttr('disabled'); 
-            }
-       },
-       
-	getDefaultParams : function() {
-		var pageNumber = jQuery('#pageNumber').val();
-		var module = app.getModuleName();
-		var parent = app.getParentModuleName();
-		var cvId = this.getCurrentCvId();
-		var orderBy = jQuery('#orderBy').val();
-		var sortOrder = jQuery("#sortOrder").val();
-		var params = {
-			'module': module,
-			'parent' : parent,
-			'page' : pageNumber,
-			'view' : "List",
-			'orderby' : orderBy,
-			'sortorder' : sortOrder,
-			'sourceModule' : jQuery('#customFilter').val()
-		}
-		return params;
-	},
-	/*
-	 * Function to perform the operations after the Empty RecycleBin
-	 */
-	recycleBinActionPostOperations : function(data){
-		jQuery('#recordsCount').val('');
-		jQuery('#totalPageCount').text('');
-		var thisInstance = this;
-		var cvId = this.getCurrentCvId();
-		if(data.success){
-			var module = app.getModuleName();
-			var params = thisInstance.getDefaultParams();
-			AppConnector.request(params).then(
-				function(data) {
-					app.hideModalWindow();
-					var listViewContainer = thisInstance.getListViewContentContainer();
-					listViewContainer.html(data);
-					jQuery('#deSelectAllMsg').trigger('click');
-                                        thisInstance.ListViewPostOperation();
-					thisInstance.calculatePages().then(function(){
-						thisInstance.updatePagination();					
-					});
-				});
-		} else {
-			app.hideModalWindow();
-			var params = {
-				title : app.vtranslate('JS_LBL_PERMISSION'),
-				text : data.error.message
-			}
-			Vtiger_Helper_Js.showPnotify(params);
-		}
-	},
-	
-	getRecordsCount : function(){
-		var aDeferred = jQuery.Deferred();
-		var recordCountVal = jQuery("#recordsCount").val();
-		if(recordCountVal != ''){
-			aDeferred.resolve(recordCountVal);
-		} else {
-			var count = '';
-			var module = app.getModuleName();
-			var sourceModule = jQuery('#customFilter').val();
-			var postData = {
-				"module": module,
-				"sourceModule": sourceModule,
-				"view": "ListAjax",
-				"mode": "getRecordsCount"
-			}
-
-			AppConnector.request(postData).then(
-				function(data) {
-					var response = JSON.parse(data);
-					jQuery("#recordsCount").val(response['result']['count']);
-					count =  response['result']['count'];
-					aDeferred.resolve(count);
-				},
-				function(error,err){
-
-				}
-			);
-		}
-
-		return aDeferred.promise();
-	},
-	
-	/**
-	 * Function to get Page Jump Params
-	 */
-	getPageJumpParams : function(){
-		var module = app.getModuleName();
-		var cvId = this.getCurrentCvId();
-		var pageCountParams = {
-			'module' : module,
-			'view' : "ListAjax",
-			'mode' : "getPageCount",
-			'sourceModule': jQuery('#sourceModule').val()
-		}
-		return pageCountParams;
-	},
-    
-    /*
-	 * Function to register the list view delete record click event
-	 */
-	registerDeleteRecordClickEvent: function(){
-		var thisInstance = this;
-		var listViewContentDiv = this.getListViewContentContainer();
-		listViewContentDiv.on('click','.deleteRecordButton',function(e){
-			var elem = jQuery(e.currentTarget);
-			var recordId = elem.closest('tr').data('id');
-			RecycleBin_List_Js.deleteRecord(recordId);
-			e.stopPropagation();
-		});
-	}, 
-    
-     /*
-	 * Function to register the list view restore record click event
-	 */
-	registerRestoreRecordClickEvent: function(){
-		var thisInstance = this;
-		var listViewContentDiv = this.getListViewContentContainer();
-		listViewContentDiv.on('click','.restoreRecordButton',function(e){
-			var elem = jQuery(e.currentTarget);
-			var recordId = elem.closest('tr').data('id');
-			RecycleBin_List_Js.restoreRecord(recordId);
-			e.stopPropagation();
-		});
-	},
-    
-    registerEvents : function() {
-        this._super();
-        this.registerRestoreRecordClickEvent();
+    getDefaultParams:function() {
+        return jQuery.extend({module:'RecycleBin',parent:app.getParentModuleName(),page:jQuery('#pageNumber').val()||1,
+            view:'List',orderby:jQuery('#orderBy').val()||'',sortorder:jQuery('#sortOrder').val()||'DESC',sourceModule:jQuery('#customFilter').val()},this.searchFilters());
+    },
+    getPageJumpParams:function() { return jQuery.extend({},this.getDefaultParams(),{view:'ListAjax',mode:'getPageCount'}); },
+    getRecordsCount:function() {
+        var deferred=jQuery.Deferred(),cached=jQuery('#recordsCount').val();
+        if (cached!=='' && cached!==undefined) { deferred.resolve(cached); return deferred.promise(); }
+        AppConnector.request(jQuery.extend({},this.getDefaultParams(),{view:'ListAjax',mode:'getRecordsCount'})).then(function(data) {
+            if (typeof data==='string') { data=JSON.parse(data); }
+            if (!data.success) { deferred.reject(data); return; }
+            jQuery('#recordsCount').val(data.result.count); deferred.resolve(data.result.count);
+        },function(error) { deferred.reject(error); });
+        return deferred.promise();
+    },
+    ListViewPostOperation:function() { jQuery('.clearRecycleBin').prop('disabled',parseInt(jQuery('#deletedRecordsTotalCount').val(),10)!==1); },
+    clearSearchSelection:function() {
+        this.writeSelectedIds([]); this.writeExcludedIds([]);
+        jQuery('#recordsCount').val(''); jQuery('#totalPageCount').text('');
+        jQuery('#selectAllMsgDiv,#deSelectAllMsgDiv').hide();
+    },
+    searchError:function(message) { jQuery('#rb-search .rb-search-error').prop('hidden',false).text(message); },
+    applySearch:function(reset) {
+        var form=jQuery('#rb-search'),filters={rb_query:'',rb_from:'',rb_to:'',rb_actor:''},self=this;
+        if (!reset) { jQuery.each(filters,function(key) { filters[key]=form.find('[name="'+key+'"]').val()||''; }); }
+        if (filters.rb_from && filters.rb_to && filters.rb_from>filters.rb_to) { this.searchError(app.vtranslate('JS_RB_INVALID_DATES')); return; }
+        form.attr('data-rb-filters',JSON.stringify(filters));
+        if (reset) { form.find('input,select').val(''); }
+        this.clearSearchSelection(); form.find('.rb-search-error').prop('hidden',true);
+        this.getListViewRecords({page:1}).then(function() { self.ListViewPostOperation(); self.updatePagination(); },function() { self.searchError(app.vtranslate('JS_RB_REQUEST_FAILED')); });
+    },
+    recycleBinActionPostOperations:function(data) {
+        if (!data || !data.success) { this.searchError(data&&data.error?data.error.message:app.vtranslate('JS_RB_REQUEST_FAILED')); return; }
+        this.clearSearchSelection();
+        var self=this;
+        this.getListViewRecords({page:1}).then(function() { self.ListViewPostOperation(); self.updatePagination(); },function() { self.searchError(app.vtranslate('JS_RB_REQUEST_FAILED')); });
+    },
+    registerChangeCustomFilterEvent:function() {
+        var self=this;
+        jQuery('#customFilter').on('change',function() { self.applySearch(false); });
+    },
+    registerDeleteRecordClickEvent:function() {
+        this.getListViewContentContainer().on('click','.deleteRecordButton',function(event) { event.stopPropagation(); RecycleBin_List_Js.deleteRecord(jQuery(this).closest('tr').data('id')); });
+    },
+    registerRestoreRecordClickEvent:function() {
+        this.getListViewContentContainer().on('click','.restoreRecordButton',function(event) { event.stopPropagation(); RecycleBin_List_Js.restoreRecord(jQuery(this).closest('tr').data('id')); });
+    },
+    registerEvents:function() {
+        this._super(); this.registerRestoreRecordClickEvent();
+        var self=this,container=this.getListViewContentContainer();
+        container.on('submit','#rb-search',function(event) { event.preventDefault(); self.applySearch(false); });
+        container.on('click','.rb-search-reset',function() { self.applySearch(true); });
+        this.ListViewPostOperation();
     }
 });
