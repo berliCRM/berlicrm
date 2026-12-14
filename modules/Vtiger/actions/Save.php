@@ -96,14 +96,13 @@ class Vtiger_Save_Action extends Vtiger_Action_Controller {
 			}
 			$fieldValue = $request->get($fieldName, null);
 			$fieldDataType = $fieldModel->getFieldDataType();
-			if($fieldDataType == 'time'){
-				$DateTimeValueObj = DateTimeField::convertToDBTimeZone($fieldValue);
-				$Time = $DateTimeValueObj->format('H:i');
-				$fieldValue = Vtiger_Time_UIType::getTimeValueWithSeconds($Time);
-			}
 			if($fieldValue !== null) {
 				if(!is_array($fieldValue)) {
 					$fieldValue = trim($fieldValue);
+				}
+				if ($fieldDataType === 'time' && $fieldValue !== '') {
+					$dbTime = DateTimeField::convertToDBTimeZone($fieldValue)->format('H:i');
+					$fieldValue = Vtiger_Time_UIType::getTimeValueWithSeconds($dbTime);
 				}
 				$recordModel->set($fieldName, $fieldValue);
 			}
