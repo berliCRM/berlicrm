@@ -1236,17 +1236,18 @@ class Install_InitSchema_Model
 		global $adb;
 
 		$uiTypesToAdd = array('crmnow15' => 'UserPicklist');
-		$query = "SELECT * FROM vtiger_ws_fieldtype WHERE uitype = ?;";
-		$iQuery = "INSERT INTO vtiger_ws_fieldtype VALUES(?,?,?);";
-		$uQuery = "UPDATE vtiger_ws_fieldtype_seq SET id = ?;";
+		$query = 'SELECT 1 FROM vtiger_ws_fieldtype WHERE uitype = ?';
+		$insert = 'INSERT INTO vtiger_ws_fieldtype (uitype, fieldtype) VALUES (?, ?)'
+			. ' ON DUPLICATE KEY UPDATE uitype = uitype';
 
 		foreach ($uiTypesToAdd AS $uitype => $fieldType) {
 			$res = $adb->pquery($query, array($uitype));
 
-			if ($res && $adb->num_rows($res) == 0) {
-				$adb->pquery($iQuery, array(NULL, $uitype, $fieldType));
-				$lastId = $adb->getLastInsertID();
-				$adb->pquery($uQuery, array($lastId));
+			if ($res === false) {
+				throw new RuntimeException('Could not read the webservice field type for UI type ' . $uitype . '.');
+			}
+			if ($adb->num_rows($res) == 0 && !$adb->pquery($insert, array($uitype, $fieldType))) {
+				throw new RuntimeException('Could not register the webservice field type for UI type ' . $uitype . '.');
 			}
 		}
 	}

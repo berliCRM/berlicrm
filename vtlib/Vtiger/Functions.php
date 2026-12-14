@@ -178,6 +178,10 @@ class Vtiger_Functions {
 
 	protected static $moduleEntityCache = array();
 
+	public static function clearEntityModuleInfoCache(): void {
+		self::$moduleEntityCache = array();
+	}
+
 	static function getEntityModuleInfo($mixed) {
 		$name = NULL;
 		if (is_numeric($mixed)) $name = self::getModuleName($mixed);
@@ -186,6 +190,9 @@ class Vtiger_Functions {
 		if (empty(self::$moduleEntityCache)) {
 			global $adb;
 			$result = $adb->pquery('SELECT fieldname,modulename,tablename,entityidfield,entityidcolumn from vtiger_entityname', array());
+			if ($result === false) {
+				throw new RuntimeException('Could not read CRM entity module metadata.');
+			}
 			while ($row = $adb->fetch_array($result)) {
 				self::$moduleEntityCache[$row['modulename']] = $row;
 			}
@@ -353,18 +360,22 @@ class Vtiger_Functions {
 					$metainfo = self::getEntityModuleInfo($module);
 				}
 
+				if (empty($metainfo['tablename']) || empty($metainfo['entityidfield']) || empty($metainfo['fieldname'])) {
+					return $entityDisplay;
+				}
+
 				$table = $metainfo['tablename'];
 				$idcolumn = $metainfo['entityidfield'];
 				$columns  = explode(',', $metainfo['fieldname']);
 
 				// NOTE: Ignore field-permission check for non-admin (to compute record label).
-				$columnString = count($columns) < 2? $columns[0] :
-					sprintf("concat(%s)", implode(",' ',", $columns));
-
                 $sql = sprintf('SELECT '. implode(',',$columns).', %s AS id FROM %s WHERE %s IN (%s)',
 						 $idcolumn, $table, $idcolumn, generateQuestionMarks($ids));
 
 				$result = $adb->pquery($sql, $ids);
+				if ($result === false) {
+					throw new RuntimeException('Could not read CRM record labels for module ' . $module . '.');
+				}
 
 				while ($row = $adb->fetch_array($result)) {
                     $labelValues = array();

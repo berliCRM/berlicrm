@@ -315,24 +315,30 @@ class Vtiger_ModuleBasic {
 			if(!$this->entityidcolumn)$this->entityidcolumn= $this->basetableid;
 		}
 		if($this->entityidfield && $this->entityidcolumn) {
-                         $result=$adb->pquery("SELECT tabid FROM vtiger_entityname WHERE tablename=? AND tabid=?",array($fieldInstance->table,$this->id)); 
-                        if($adb->num_rows($result)==0){
-                            $adb->pquery("INSERT INTO vtiger_entityname(tabid, modulename, tablename, fieldname, entityidfield, entityidcolumn) VALUES(?,?,?,?,?,?)",
-                                    Array($this->id, $this->name, $fieldInstance->table, $fieldInstance->name, $this->entityidfield, $this->entityidcolumn));
+			$result = $adb->pquery('SELECT tabid FROM vtiger_entityname WHERE tablename=? AND tabid=?',
+				array($fieldInstance->table, $this->id));
+			if ($result === false) {
+				throw new RuntimeException('Could not read the entity identifier for module ' . $this->name . '.');
+			}
+			$isNew = $adb->num_rows($result) == 0;
+			if ($isNew) {
+				$result = $adb->pquery('INSERT INTO vtiger_entityname(tabid, modulename, tablename, fieldname, entityidfield, entityidcolumn) VALUES(?,?,?,?,?,?)',
+					array($this->id, $this->name, $fieldInstance->table, $fieldInstance->name, $this->entityidfield, $this->entityidcolumn));
+			} else {
+				$result = $adb->pquery('UPDATE vtiger_entityname SET fieldname=?,entityidfield=?,entityidcolumn=? WHERE tablename=? AND tabid=?',
+					array($fieldInstance->name, $this->entityidfield, $this->entityidcolumn, $fieldInstance->table, $this->id));
+			}
+			if ($result === false) {
+				throw new RuntimeException('Could not save the entity identifier for module ' . $this->name . '.');
+			}
+			Vtiger_Functions::clearEntityModuleInfoCache();
 
-                            // Add newly installed entity modules to the global search.
-                            // Existing modules keep their configured search settings on updates.
-                            if($this->name != 'Users' && $this->name != 'PBXManager'
-                                    && Vtiger_Utils::CheckTable('berli_globalsearch_settings')) {
-                                $adb->pquery('INSERT IGNORE INTO berli_globalsearch_settings (gstabid) VALUES (?)',
-                                        array($this->id));
-                            }
-                            self::log("Setting entity identifier ... DONE");
-                        }else{ 
-                            $adb->pquery("UPDATE vtiger_entityname SET fieldname=?,entityidfield=?,entityidcolumn=? WHERE tablename=? AND tabid=?", 
-                               array($fieldInstance->name,$this->entityidfield,$this->entityidcolumn,$fieldInstance->table,$this->id)); 
-                           self::log("Updating entity identifier ... DONE"); 
-                        } 
+			// Add newly installed entity modules to the global search.
+			if ($isNew && $this->name != 'Users' && $this->name != 'PBXManager'
+					&& Vtiger_Utils::CheckTable('berli_globalsearch_settings')) {
+				$adb->pquery('INSERT IGNORE INTO berli_globalsearch_settings (gstabid) VALUES (?)', array($this->id));
+			}
+			self::log($isNew ? 'Setting entity identifier ... DONE' : 'Updating entity identifier ... DONE');
 		}
 	}
 
@@ -341,7 +347,9 @@ class Vtiger_ModuleBasic {
 	 */
 	function unsetEntityIdentifier() {
 		global $adb;
-		$adb->pquery("DELETE FROM vtiger_entityname WHERE tabid=?", Array($this->id));
+		if ($adb->pquery("DELETE FROM vtiger_entityname WHERE tabid=?", Array($this->id))) {
+			Vtiger_Functions::clearEntityModuleInfoCache();
+		}
 		$adb->pquery("DELETE FROM vtiger_modentity_num WHERE semodule = ?", array($this->name));
 		self::log("Unsetting entity identifier ... DONE");
 	}
