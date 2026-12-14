@@ -15,11 +15,13 @@
 /** Registers the RecycleBin module lifecycle hooks. */
 class RecycleBin {
  	
- 	/**
-	* Invoked when special actions are performed on the module.
-	* @param String Module name
-	* @param String Event Type
-	*/
+    /**
+     * Register the standard module and tracking integration after installation.
+     *
+     * @param string $moduleName Installed module name.
+     * @param string $eventType Native vtlib lifecycle event name.
+     * @return void
+     */
  	function vtlib_handler($moduleName, $eventType) {
  					
 		require_once('include/utils/utils.php');			

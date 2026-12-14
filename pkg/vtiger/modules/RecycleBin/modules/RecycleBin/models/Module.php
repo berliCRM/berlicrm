@@ -13,27 +13,31 @@
  * *********************************************************************************** */
 
 /** Supplies recycle-bin links, restore/delete operations and deletion logging. */
+require_once __DIR__.'/Search.php';
 class RecycleBin_Module_Model extends Vtiger_Module_Model {
 	
-    // path to logfile of permanently deleted records (for german data protection laws), set to false to disable
+    /** @var string|false Relative CSV audit-log path, or false to disable deletion logging. */
     public $deletionLogFile = "logs/deletions.csv";
 
-	/**
-	 * Function to get the url for list view of the module
-	 * @return <string> - url
-	 */
+    /**
+     * Return the default list URL for the RecycleBin module.
+     *
+     * @return string Relative CRM URL.
+     */
 	public function getDefaultUrl() {
 		return 'index.php?module='.$this->get('name').'&view='.$this->getListViewName();
 	}
 	
-	/**
-	 * Function to get the list of listview links for the module
-	 * @return <Array> - Associate array of Link Type to List of Vtiger_Link_Model instances
-	 */
+    /**
+     * Offer the global empty-bin action only to administrators.
+     *
+     * @return array<string,array<int,Vtiger_Link_Model>> Native list action groups.
+     */
 	public function getListViewLinks() {
 		$currentUserModel = Users_Record_Model::getCurrentUserModel();
 		$privileges = Users_Privileges_Model::getCurrentUserPrivilegesModel();
 		$basicLinks = array();
+		$links = array('LISTVIEWBASIC'=>array());
 		if($currentUserModel->isAdminUser()) {
 			$basicLinks = array(
 					array(
@@ -52,11 +56,13 @@ class RecycleBin_Module_Model extends Vtiger_Module_Model {
 		return $links;
 	}
 
-	/**
-	 * Function to get the list of Mass actions for the module
-	 * @param <Array> $linkParams
-	 * @return <Array> - Associative array of Link type to List of  Vtiger_Link_Model instances for Mass Actions
-	 */
+    /**
+     * Offer restoration and, for administrators, permanent deletion.
+     *
+     * The view additionally checks the selected source module's Delete permission.
+     *
+     * @return Vtiger_Link_Model[] Native bulk-action links.
+     */
 	public function getListViewMassActions() {
 		$currentUserModel = Users_Privileges_Model::getCurrentUserPrivilegesModel();
 
@@ -85,11 +91,12 @@ class RecycleBin_Module_Model extends Vtiger_Module_Model {
 		return $links;
 	}
 
-	/**
-	 * Function to get the Quick Links for the module
-	 * @param <Array> $linkParams
-	 * @return <Array> List of Vtiger_Link_Model instances
-	 */
+    /**
+     * Combine registered sidebar links with the recycle-bin list shortcut.
+     *
+     * @param array<string,mixed> $linkParams Native module/view context.
+     * @return array<string,array> Sidebar link groups.
+     */
 	public function getSideBarLinks($linkParams) {
 		$linkTypes = array('SIDEBARLINK', 'SIDEBARWIDGET');
 		$links = Vtiger_Link_Model::getAllByType($this->getId(), $linkTypes, $linkParams);
@@ -108,25 +115,36 @@ class RecycleBin_Module_Model extends Vtiger_Module_Model {
 		return $links;
 	}
 	
-	/**
-	 * Function to get all entity modules
-	 * @return <array>
-	 */
+    /**
+     * Return active supported entity modules with current module and DetailView access.
+     *
+     * @return Vtiger_Module_Model[] Authorized source module models with their native keys.
+     */
 	public function getAllModuleList(){
 		$moduleModels = parent::getEntityModules();
-		$restrictedModules = array('Emails', 'ProjectMilestone', 'ModComments', 'Rss', 'Portal', 'Integration', 'PBXManager', 'Dashboard', 'Home');
+		$restrictedModules = array('Emails', 'Events', 'ProjectMilestone', 'ModComments', 'Rss', 'Portal', 'Integration', 'PBXManager', 'Dashboard', 'Home');
+		$privileges = Users_Privileges_Model::getCurrentUserPrivilegesModel();
 		foreach($moduleModels as $key => $moduleModel){
-			if(in_array($moduleModel->getName(),$restrictedModules) || $moduleModel->get('isentitytype') != 1){
+			if(in_array($moduleModel->getName(),$restrictedModules) || $moduleModel->get('isentitytype') != 1 || !$moduleModel->isActive()
+                    || !$privileges->hasModulePermission($moduleModel->getId()) || !$privileges->hasModuleActionPermission($moduleModel->getId(), 'DetailView')){
 				unset($moduleModels[$key]);
 			}
 		}
 		return $moduleModels;
 	}
 	
-	/**
-	 * Function to delete the records permanently in CRM
-	 */
+    /**
+     * Delete a snapshot of all currently deleted CRM IDs as an administrator.
+     *
+     * The operation is global and ignores module/search filters. Each batch
+     * revalidates deletion state before attachment cleanup and audit logging;
+     * a failure may follow already completed batches.
+     *
+     * @return bool True after the selected batches have been processed.
+     * @throws AppException If the current user or selection is not permitted.
+     */
 	public function emptyRecycleBin(){
+		RecycleBin_Search_Model::assertAdmin();
 		$db = PearDatabase::getInstance(); 
 		$getIdsQuery='SELECT crmid from vtiger_crmentity WHERE deleted=?';
 		$resultIds=$db->pquery($getIdsQuery,array(1));
@@ -139,22 +157,29 @@ class RecycleBin_Module_Model extends Vtiger_Module_Model {
 
 		$chunkedRecordIds= array_chunk($recordIds, 500);
 		foreach($chunkedRecordIds as $singleChunk) {
-			$this->deleteFiles($singleChunk);
-			$this->logDeletions($singleChunk);
+			$this->deleteRecords($singleChunk);
 		}
-
-		$db->query('DELETE FROM vtiger_crmentity WHERE deleted = 1');
-		$db->query('DELETE FROM vtiger_relatedlists_rb');
 		
 		return true;
 	}
 	
-	/**
-	 * Function to delete the records permanently in CRM
-	 * @param <Array> $recordIds
-	 */
+    /**
+     * Permanently delete administrator-authorized IDs after checking they are still deleted.
+     *
+     * Active or missing IDs are rejected before attachment cleanup. The caller
+     * must already have validated source-module scope and the filtered selection.
+     *
+     * @param int[] $recordIds Validated CRM IDs to delete, processed in batches of 500.
+     * @return void
+     * @throws AppException If the current user or selection is not permitted.
+     */
 	public function deleteRecords($recordIds){
+	    RecycleBin_Search_Model::assertAdmin();
+	    $recordIds = RecycleBin_Search_Model::ids($recordIds);
+	    if (!$recordIds) { return; }
 	    $db = PearDatabase::getInstance(); 
+	    $check = $db->pquery('SELECT crmid FROM vtiger_crmentity WHERE deleted = 1 AND crmid IN ('.generateQuestionMarks($recordIds).')', $recordIds);
+	    if (!$check || $db->num_rows($check) !== count($recordIds)) { RecycleBin_Search_Model::denied(); }
 		
 		// chunk over all given id's, so that the SQL statement does not get too long ...
 		$chunkedRecordIds= array_chunk($recordIds, 500);
@@ -174,10 +199,15 @@ class RecycleBin_Module_Model extends Vtiger_Module_Model {
 		}
 	}
 
-	/** Function to delete files from CRM.
-	 *@param <Array> $recordIds
-	 */
-
+    /**
+     * Remove attachment files and attachment relations for the supplied CRM IDs.
+     *
+     * This low-level helper does not authorize requests. Callers must validate
+     * administrator access and deletion state before invoking it.
+     *
+     * @param int[] $recordIds Previously authorized deleted-record IDs.
+     * @return void
+     */
 	public function deleteFiles($recordIds){
 		$db = PearDatabase::getInstance(); 
 		$getAttachmentsIdQuery='SELECT * FROM vtiger_seattachmentsrel WHERE crmid in('.generateQuestionMarks($recordIds).')';
@@ -211,11 +241,13 @@ class RecycleBin_Module_Model extends Vtiger_Module_Model {
 		}
 	}
 
-	/**
-	 * Function to restore the deleted records.
-	 * @param type $sourceModule
-	 * @param type $recordIds
-	 */
+    /**
+     * Restore source-module IDs already authorized by the request action.
+     *
+     * @param string $sourceModule Authorized source module name.
+     * @param int[] $recordIds IDs validated against current filters and access controls.
+     * @return void
+     */
 	public function restore($sourceModule, $recordIds){
 		$focus = CRMEntity::getInstance($sourceModule);
 		for($i=0;$i<count($recordIds);$i++) {
@@ -226,18 +258,42 @@ class RecycleBin_Module_Model extends Vtiger_Module_Model {
 	}
         
     /**
-     * Return the current number of deleted records.
-     * @return int
+     * Return the legacy unfiltered count of deleted CRM records.
+     *
+     * This is a global administrative helper, not a permission-filtered count.
+     * The current list uses its filtered count and hasDeletedRecords() instead.
+     *
+     * @return int|string Database count scalar.
      */
     public function getDeletedRecordsTotalCount() {  
         $db = PearDatabase::getInstance();  
         $totalCount = $db->pquery('select count(*) as count from vtiger_crmentity where deleted=1',array());  
         return $db->query_result($totalCount, 0, 'count');  
     }
+
+    /**
+     * Check whether the administrator's global empty-bin button has any work.
+     *
+     * Uses a one-row existence query; non-administrators receive false without
+     * a global database read.
+     *
+     * @return bool Whether a deleted CRM record exists for the global action.
+     */
+    public function hasDeletedRecords() {
+        if (!Users_Record_Model::getCurrentUserModel()->isAdminUser()) { return false; }
+        $db=PearDatabase::getInstance();
+        $result=$db->pquery('SELECT crmid FROM vtiger_crmentity WHERE deleted = 1 LIMIT 1',array());
+        return $result && $db->num_rows($result)>0;
+    }
     
     /**
-     * Function to log time, user and IDs of permanently deleted records
-     * @param <Array> $recordIds
+     * Append the timestamp, current user and permanently deleted IDs to the configured CSV.
+     *
+     * Logging is skipped when deletionLogFile is false. This helper records IDs,
+     * not record content, and assumes its caller has authorized the deletion.
+     *
+     * @param int[] $recordIds Authorized permanently deleted-record IDs.
+     * @return void
      */
     private function logDeletions($recordIds) {
         if ($this->deletionLogFile !== false) {

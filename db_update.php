@@ -118,6 +118,9 @@ function berli_updateModulePackages(array &$updateStatuses, callable $renderUpda
     $updateStatuses['modules']['message'] = 'Verifying shipped module package versions and standard related lists.';
     try {
         $report = (new BerliCRM_Module_Package_Update($adb, __DIR__))->run();
+        require_once __DIR__.'/include/utils/HomeHistory.php';
+        BerliCRM_HomeHistory_Installer::install($adb, static function ($message) { echo PHP_EOL.'Home history: '.$message.PHP_EOL; });
+        $report['messages'][] = 'Home history indexes ready.';
         $updateStatuses['modules']['state'] = 'success';
         $updateStatuses['modules']['message'] = implode(' ', $report['messages']);
         echo PHP_EOL . implode(PHP_EOL, $report['messages']) . PHP_EOL;

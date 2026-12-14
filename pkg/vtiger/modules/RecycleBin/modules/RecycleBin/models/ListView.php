@@ -12,161 +12,177 @@
  * All Rights Reserved.
  *************************************************************************************/
 
-/** Builds the permitted deleted-record list and its paging data. */
+require_once __DIR__.'/Search.php';
+/**
+ * Native list permissions, parameterized filters and matching bulk selections.
+ *
+ * @package RecycleBin
+ */
 class RecycleBin_ListView_Model extends Vtiger_ListView_Model {
-
-	/**
-	 * Static Function to get the Instance of Vtiger ListView model for a given module and custom view
-	 * @param <String> $moduleName - Module Name
-	 * @param <Number> $viewId - Custom View Id
-	 * @return Vtiger_ListView_Model instance
-	 */
-	public static function getInstance($moduleName, $sourceModule='') {
-		$db = PearDatabase::getInstance();
-		$currentUser = vglobal('current_user');
-
-		$modelClassName = Vtiger_Loader::getComponentClassName('Model', 'ListView', $moduleName);
-		$instance = new $modelClassName();
-
-		$sourceModuleModel = Vtiger_Module_Model::getInstance($sourceModule);
-		$queryGenerator = new QueryGenerator($sourceModuleModel->get('name'), $currentUser);
-		$cvidObj = CustomView_Record_Model::getAllFilterByModule($sourceModuleModel->get('name')); 
-        $cvid = $cvidObj->getId('cvid'); 
-        $queryGenerator->initForCustomViewById($cvid);
-		
-		// force modifiedby field into list
-		$queryGenerator->setFields(array_unique(array_merge($queryGenerator->getFields(), array('modifiedby'))));
-
-		$controller = new ListViewController($db, $currentUser, $queryGenerator);
-
-		return $instance->set('module', $sourceModuleModel)->set('query_generator', $queryGenerator)->set('listview_controller', $controller);
-	}
-
-	/**
-	 * Function to get the list view entries
-	 * @param Vtiger_Paging_Model $pagingModel
-	 * @return <Array> - Associative array of record id mapped to Vtiger_Record_Model instance.
-	 */
-	public function getListViewEntries($pagingModel) {
-		$db = PearDatabase::getInstance();
-		$moduleName = $this->getModule()->get('name');
-		$moduleFocus = CRMEntity::getInstance($moduleName);
-		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
-
-		$queryGenerator = $this->get('query_generator');
-		$listViewContoller = $this->get('listview_controller');
-
-        $orderBy = $this->getForSql('orderby');
-		$sortOrder = $this->getForSql('sortorder');
-
-		if(!empty($orderBy)){
-            $columnFieldMapping = $moduleModel->getColumnFieldMapping();
-            $orderByFieldName = $columnFieldMapping[$orderBy];
-            $orderByFieldModel = $moduleModel->getField($orderByFieldName);
-            if($orderByFieldModel && $orderByFieldModel->getFieldDataType() == Vtiger_Field_Model::REFERENCE_TYPE){
-                //IF it is reference add it in the where fields so that from clause will be having join of the table
-                $queryGenerator = $this->get('query_generator');
-                $queryGenerator->addWhereField($orderByFieldName);
+    /** @var array<string,array{0:string,1:array<int,int|string>}> Request-local SQL projections. */
+    private $searchQueries=array();
+    /**
+     * Create a native All-view list model for an authorized recycle-bin source module.
+     *
+     * Readable deletion metadata is included in the projection. No query or
+     * permission state is shared between requests.
+     *
+     * @param string $moduleName RecycleBin entry point retained for native API compatibility.
+     * @param string $sourceModule Required entity module whose deleted records are listed.
+     * @return self Configured list model.
+     * @throws AppException If the current user or selection is not permitted.
+     */
+    public static function getInstance($moduleName,$sourceModule='') {
+        $source=RecycleBin_Search_Model::assertAccess($sourceModule);
+        if ($sourceModule==='') { RecycleBin_Search_Model::denied(); }
+        $db=PearDatabase::getInstance(); $currentUser=vglobal('current_user');
+        $instance=new self();
+        $generator=new QueryGenerator($sourceModule,$currentUser);
+        $view=CustomView_Record_Model::getAllFilterByModule($sourceModule);
+        if (!$view) { RecycleBin_Search_Model::denied(); }
+        $generator->initForCustomViewById($view->getId());
+        $fields=$generator->getFields();
+        foreach (array('modifiedtime','modifiedby') as $field) {
+            if (RecycleBin_Search_Model::readable($source,$field)) { $fields[]=$field; }
+        }
+        $generator->setFields(array_values(array_unique($fields)));
+        return $instance->set('module',$source)->set('query_generator',$generator)
+            ->set('listview_controller',new ListViewController($db,$currentUser,$generator));
+    }
+    /**
+     * Apply validated request filters and discard cached SQL projections.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return $this
+     * @throws AppException If a filter or selection has an invalid value.
+     */
+    public function withSearch(Vtiger_Request $request) {
+        $this->set('rb_filters',RecycleBin_Search_Model::filters($request)); $this->searchQueries=array(); return $this;
+    }
+    /**
+     * Return applied filters, or unrestricted defaults before configuration.
+     *
+     * @return array{rb_query:string,rb_from:string,rb_to:string,rb_actor:string} Normalized filters.
+     */
+    public function getSearchFilters() {
+        return $this->get('rb_filters') ?: array('rb_query'=>'','rb_from'=>'','rb_to'=>'','rb_actor'=>'');
+    }
+    /**
+     * Cache either the record or ID projection for this model instance.
+     *
+     * @param bool $idsOnly Whether to select distinct CRM IDs.
+     * @return array{0:string,1:array<int,int|string>} SQL and its ordered bound parameters.
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If the native query cannot be transformed safely.
+     */
+    private function queryData($idsOnly=false) {
+        $key=$idsOnly?'ids':'records';
+        if (!isset($this->searchQueries[$key])) {
+            $generator=clone $this->get('query_generator');
+            $this->searchQueries[$key]=RecycleBin_Search_Model::query($generator,$this->getModule(),$this->getSearchFilters(),$idsOnly);
+        }
+        return $this->searchQueries[$key];
+    }
+    /**
+     * Return the filtered native list query without ordering or pagination.
+     *
+     * @return string SQL containing placeholders; queryData() owns the corresponding parameters.
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If a safe query cannot be built.
+     */
+    public function getQuery() { return $this->queryData()[0]; }
+    /**
+     * Load one bounded, ordered page through the native list-row formatter.
+     *
+     * An extra row detects continuation. Sorting is limited to displayed fields;
+     * otherwise deletion time, or CRM ID for a hidden timestamp, is used.
+     *
+     * @param Vtiger_Paging_Model $pagingModel Native page settings updated with the result range.
+     * @return array<int,Vtiger_Record_Model> Readable deleted-record models keyed by CRM ID.
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If query generation or the database read fails.
+     */
+    public function getListViewEntries($pagingModel) {
+        $db=PearDatabase::getInstance(); $module=$this->getModule(); $name=$module->getName();
+        $generator=$this->get('query_generator');
+        $order=RecycleBin_Search_Model::readable($module,'modifiedtime')?'vtiger_crmentity.modifiedtime':'vtiger_crmentity.crmid'; $sort='DESC';
+        $column=$this->get('orderby'); $headers=$this->getListViewHeaders();
+        foreach ($headers as $fieldName=>$field) {
+            if ($column!=='' && $column===$field->get('column')) {
+                $candidate=$generator->getSQLColumn($fieldName);
+                if (preg_match('/\A[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*\z/D',$candidate)) {
+                    $order=$candidate; $sort=$this->get('sortorder')==='ASC'?'ASC':'DESC';
+                }
+                break;
             }
         }
-		if (!empty($orderBy) && $orderBy === 'smownerid') {
-			$fieldModel = Vtiger_Field_Model::getInstance('assigned_user_id', $moduleModel);
-			if ($fieldModel->getFieldDataType() == 'owner') {
-				$orderBy = 'COALESCE(CONCAT(vtiger_users.first_name,vtiger_users.last_name),vtiger_groups.groupname)';
-			}
-		}
-
-		$listQuery = $this->getQuery();
-		$listQuery = preg_replace("/vtiger_crmentity.deleted\s*=\s*0/i", 'vtiger_crmentity.deleted = 1', $listQuery);
-
-		$startIndex = $pagingModel->getStartIndex();
-		$pageLimit = $pagingModel->getPageLimit();
-
-		if(!empty($orderBy)) {
-            if($orderByFieldModel && $orderByFieldModel->isReferenceField()){
-                $referenceModules = $orderByFieldModel->getReferenceList();
-                $referenceNameFieldOrderBy = array();
-                foreach($referenceModules as $referenceModuleName) {
-                    $referenceModuleModel = Vtiger_Module_Model::getInstance($referenceModuleName);
-                    $referenceNameFields = $referenceModuleModel->getNameFields();
-
-                    $columnList = array();
-                    foreach($referenceNameFields as $nameField) {
-                        $fieldModel = $referenceModuleModel->getField($nameField);
-                        $columnList[] = $fieldModel->get('table').$orderByFieldModel->getName().'.'.$fieldModel->get('column');
-                    }
-                    if(count($columnList) > 1) {
-                        $referenceNameFieldOrderBy[] = getSqlForNameInDisplayFormat(array('first_name'=>$columnList[0],'last_name'=>$columnList[1]),'Users').' '.$sortOrder;
-                    } else {
-                        $referenceNameFieldOrderBy[] = implode('', $columnList).' '.$sortOrder ;
-                    }
-                }
-                $listQuery .= ' ORDER BY '. implode(',',$referenceNameFieldOrderBy);
-            }else{
-                $listQuery .= ' ORDER BY '. $orderBy . ' ' .$sortOrder;
-            }
-		}
-		$listQuery .= " LIMIT $startIndex,".($pageLimit+1);
-
-		$listResult = $db->pquery($listQuery, array());
-		$listViewRecordModels = array();
-		$listViewEntries =  $listViewContoller->getListViewRecords($moduleFocus,$moduleName, $listResult);
-		$pagingModel->calculatePageRange($listViewEntries);
-
-		if($db->num_rows($listResult) > $pageLimit){
-			array_pop($listViewEntries);
-			$pagingModel->set('nextPageExists', true);
-		}else{
-			$pagingModel->set('nextPageExists', false);
-		}
-
-		$index = 0;
-		foreach($listViewEntries as $recordId => $record) {
-			$rawData = $db->query_result_rowdata($listResult, $index++);
-			$record['id'] = $recordId;
-			$listViewRecordModels[$recordId] = $moduleModel->getRecordFromArray($record, $rawData);
-		}
-		return $listViewRecordModels;
-	}
-
-    // switch "modified by" label for "deleted by"
-	/**
-	 * Provide the native getListViewHeaders operation.
-	 * @return void
-	 */
-	public function getListViewHeaders() {
-        $headerFieldModels = parent::getListViewHeaders();
-		if (isset($headerFieldModels['modifiedby']) && is_object($headerFieldModels['modifiedby'])) {
-			$headerFieldModels['modifiedby']->label = vtranslate('LBL_DELETEDBY', 'RecycleBin');
-		}
-        return $headerFieldModels;
+        list($query,$params)=$this->queryData();
+        $limit=max(1,min(1000,(int)$pagingModel->getPageLimit()));
+        $offset=max(0,(int)$pagingModel->getStartIndex());
+        $query.=' ORDER BY '.$order.' '.$sort.', vtiger_crmentity.crmid '.$sort.' LIMIT '.$offset.','.($limit+1);
+        $result=$db->pquery($query,$params);
+        if (!$result) { throw new RuntimeException('Cannot search deleted records.'); }
+        $entries=$this->get('listview_controller')->getListViewRecords(CRMEntity::getInstance($name),$name,$result);
+        $more=$db->num_rows($result)>$limit;
+        if ($more) { array_pop($entries); }
+        $pagingModel->calculatePageRange($entries); $pagingModel->set('nextPageExists',$more);
+        $models=array(); $index=0;
+        foreach ($entries as $id=>$record) {
+            $raw=$db->query_result_rowdata($result,$index++); $record['id']=$id;
+            $models[$id]=$module->getRecordFromArray($record,$raw);
+        }
+        return $models;
     }
-
-	/**
-	 * Function to get the list view entries
-	 * @param Vtiger_Paging_Model $pagingModel
-	 * @return <Array> - Associative array of record id mapped to Vtiger_Record_Model instance.
-	 */
-	public function getListViewCount() {
-		$db = PearDatabase::getInstance();
-
-		$queryGenerator = $this->get('query_generator');
-
-		$listQuery = $queryGenerator->getQuery();
-		$listQuery = preg_replace("/vtiger_crmentity.deleted\s*=\s*0/i", 'vtiger_crmentity.deleted = 1', $listQuery);
-
-		$pos = stripos($listQuery, ' from ');
-        if ($pos !== false) {
-			$listQuery = 'SELECT count(*) AS count' . substr($listQuery,$pos); 
-		}
-
-		// if($this->getModule()->get('name') == 'Calendar'){
-			// $listQuery .= ' AND activitytype <> "Emails"';
-		// }
-
-		$listResult = $db->pquery($listQuery, array());
-		$listViewCount = $db->query_result($listResult, 0, 'count');
-		return $listViewCount;
-	}
-
+    /**
+     * Return native list headers with deletion-specific labels on cloned field models.
+     *
+     * @return array<string,Vtiger_Field_Model> Headers keyed by technical field name.
+     */
+    public function getListViewHeaders() {
+        $headers=parent::getListViewHeaders();
+        foreach (array('modifiedby'=>'LBL_DELETEDBY','modifiedtime'=>'LBL_RB_DELETED_AT') as $name=>$label) {
+            if (isset($headers[$name])) { $headers[$name]=clone $headers[$name]; $headers[$name]->set('label',vtranslate($label,'RecycleBin')); }
+        }
+        return $headers;
+    }
+    /**
+     * Count distinct IDs using the same filtered permission query as the list.
+     *
+     * @return int Number of matching readable deleted records.
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If query generation or the count query fails.
+     */
+    public function getListViewCount() {
+        list($query,$params)=$this->queryData(true);
+        $db=PearDatabase::getInstance();
+        $result=$db->pquery('SELECT COUNT(*) AS count FROM ('.$query.') recyclebin_matches',$params);
+        if (!$result) { throw new RuntimeException('Cannot count deleted records.'); }
+        return (int)$db->query_result($result,0,'count');
+    }
+    /**
+     * Resolve explicit IDs or all matching pages against the applied filters and permissions.
+     *
+     * Explicit IDs outside the permitted deleted-record result are rejected.
+     * Exclusions apply to both selection forms. The all-records path can return
+     * more than one page; the action processes those IDs in batches.
+     *
+     * @param Vtiger_Request $request Current authenticated CRM request.
+     * @return int[] Authorized matching IDs after exclusions.
+     * @throws AppException If the current user or selection is not permitted.
+     * @throws RuntimeException If selection validation cannot query the database.
+     */
+    public function selectedIds(Vtiger_Request $request) {
+        $selected=$request->get('selected_ids'); $all=$selected==='all';
+        $ids=$all ? array() : RecycleBin_Search_Model::ids($selected);
+        if (!$all && !$ids) { return array(); }
+        $excluded=RecycleBin_Search_Model::ids($request->get('excluded_ids',array()));
+        list($query,$params)=$this->queryData(true);
+        if (!$all) { $query.=' AND vtiger_crmentity.crmid IN ('.implode(',',array_fill(0,count($ids),'?')).')'; $params=array_merge($params,$ids); }
+        $db=PearDatabase::getInstance(); $result=$db->pquery($query,$params);
+        if (!$result) { throw new RuntimeException('Cannot validate recycle-bin selection.'); }
+        $found=array();
+        while ($row=$db->fetchByAssoc($result,-1,false)) { $found[(int)$row['crmid']]=(int)$row['crmid']; }
+        if (!$all && count($found)!==count($ids)) { RecycleBin_Search_Model::denied(); }
+        return array_values(array_diff($found,$excluded));
+    }
 }
