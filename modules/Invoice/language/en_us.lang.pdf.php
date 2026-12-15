@@ -9,6 +9,7 @@ $pdf_strings = Array(
     'FROM' =>  'from:',
 	'VALID_TILL' =>  'Payable by:',
     'INVOICEDATE' => 'Invoice Date:',
+    'DELIVERYDATE' => 'Delivery Date:',
     'IDCLIENT' => 'Your Order:',
     'AGENT' =>  'Agent:',
     'OrderCode' => 'Order#',
