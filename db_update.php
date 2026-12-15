@@ -1437,16 +1437,25 @@ function tableExists($tableName) {
 }
 
 /**
- * Checks for a column in an updater-controlled database table.
+ * Checks for a named column in a table in the current database.
  *
- * @param string $column Column name or SQL LIKE pattern.
- * @param string $table Trusted table identifier from update code.
- * @return bool Whether a matching column exists.
+ * @param string $column Column name.
+ * @param string $table Table name.
+ * @return bool Whether the column exists.
+ * @throws RuntimeException If the schema lookup fails.
  */
 function columnExists_db($column, $table) {
     global $adb;
-    $res = $adb->pquery("SHOW COLUMNS FROM $table LIKE ? ", array($column));
-    return ($res && $adb->num_rows($res) > 0);
+    $res = $adb->pquery(
+        'SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+         LIMIT 1',
+        array($table, $column)
+    );
+    if (!$res) {
+        throw new RuntimeException("Could not check whether column $table.$column exists.");
+    }
+    return $adb->num_rows($res) > 0;
 }
 
 /**
@@ -1574,12 +1583,6 @@ if(!empty($errors)){
 }
 echo "<br>\n New tables done ";
 
-
-// Per-module net price option in the PDF configurator.
-if (tableExists('berli_pdfconfiguration') && tableExists('berli_pdfsettings')) {
-    require_once 'modules/Pdfsettings/helpers/PDFutils.php';
-    ensurePdfNetPriceSetting($adb);
-}
 
 // do some table modifications
 echo "<br>\n Install_InitSchema_Model::alterTables() START ";
