@@ -4,7 +4,7 @@
     <name>ProjectTask</name>
     <label>ProjectTask</label>
     <parent>Support</parent>
-    <version>3.4</version>
+    <version>3.5</version>
     <dependencies>
         <vtiger_version>6.5.0</vtiger_version>
     </dependencies>

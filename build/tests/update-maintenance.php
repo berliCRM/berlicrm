@@ -60,7 +60,10 @@ foreach (array(
 ) as $supportedPhp) {
     $runner = function ($arguments) use ($supportedPhp) {
         return updateTestIsPhpProbe($arguments)
-            ? array('code' => 0, 'output' => array('cli|' . $supportedPhp[0] . '|' . $supportedPhp[1]))
+            ? array('code' => 0, 'output' => array(
+                'Xdebug: [Step Debug] Could not connect to debugging client.',
+                'cli|' . $supportedPhp[0] . '|' . $supportedPhp[1],
+            ))
             : array('code' => 127, 'output' => array('not found'));
     };
     $php = (new BerliCRM_Composer_Update($runner))->findPhpCli(__DIR__);
@@ -466,6 +469,50 @@ try {
     updateTestRemove($project);
 }
 
+$project = updateTestProject();
+try {
+    $fontPackage = realpath($project) . '/vendor/tecnickcom/tc-lib-pdf-font';
+    mkdir($fontPackage, 0700, true);
+    $fontCommandCount = 0;
+    $failFontBuild = true;
+    $runner = function ($arguments) use ($project, $fontPackage, &$fontCommandCount, &$failFontBuild) {
+        if (updateTestIsPhpProbe($arguments)) {
+            return array('code' => 0, 'output' => array('cli|80200|8.2.0'));
+        }
+        if (in_array('--version', $arguments, true)) {
+            return array('code' => 0, 'output' => array('Composer version 2.test PHP version 8.2.0 (/usr/bin/php8.2)'));
+        }
+        if (in_array('install', $arguments, true)) {
+            file_put_contents($project . '/vendor/autoload.php', '<?php');
+            return array('code' => 0, 'output' => array('Installed from lock file'));
+        }
+        if (in_array($fontPackage . '/util/build_fonts.php', $arguments, true)) {
+            ++$fontCommandCount;
+            if ($failFontBuild) {
+                return array('code' => 8, 'output' => array('Font sources could not be downloaded'));
+            }
+            mkdir($fontPackage . '/target/fonts/core', 0700, true);
+            mkdir($fontPackage . '/target/fonts/dejavu', 0700, true);
+            foreach (array('core/helvetica.json', 'core/helveticab.json', 'dejavu/dejavusans.json') as $file) {
+                file_put_contents($fontPackage . '/target/fonts/' . $file, '{}');
+            }
+            return array('code' => 0, 'output' => array('PDF fonts generated'));
+        }
+        return array('code' => 1, 'output' => array('Unexpected command'));
+    };
+    $composer = new BerliCRM_Composer_Update($runner);
+    updateTestExpectFailure(function () use ($composer, $project) {
+        $composer->installLockedDependencies($project);
+    }, 'Font sources could not be downloaded');
+    $failFontBuild = false;
+    $result = $composer->installLockedDependencies($project);
+    updateTestCheck(in_array('PDF fonts generated', $result['output'], true), 'TCPDF fonts were not generated');
+    $composer->installLockedDependencies($project);
+    updateTestCheck($fontCommandCount === 2, 'TCPDF font generation did not skip the completed build');
+} finally {
+    updateTestRemove($project);
+}
+
 $updater = file_get_contents(dirname(__DIR__, 2) . '/db_update.php');
 $moduleBasic = file_get_contents(dirname(__DIR__, 2) . '/vtlib/Vtiger/ModuleBasic.php');
 $pbxCleanup = file_get_contents(dirname(__DIR__, 2) . '/include/utils/PBXManagerCleanup.php');
@@ -485,6 +532,63 @@ updateTestCheck(strpos($composerBootstrap, "endpoint('install')") !== false, 'Co
 updateTestCheck(strpos($composerBootstrap, 'flock($lock, LOCK_EX)') !== false, 'Composer bootstrap has no concurrency lock');
 updateTestCheck(strpos($composerBootstrap, 'Try again') !== false, 'Composer bootstrap has no retry action');
 updateTestCheck(stripos($composerBootstrap, 'jquery') === false, 'Composer waiting page introduced a jQuery dependency');
+
+$project = updateTestProject();
+$bootstrapKey = substr(hash('sha256', realpath($project)), 0, 16);
+$bootstrapRuntime = sys_get_temp_dir() . '/berlicrm-composer-' . $bootstrapKey . '-';
+try {
+    mkdir($project . '/logs');
+    mkdir($project . '/include/utils', 0700, true);
+    copy(dirname(__DIR__, 2) . '/include/utils/ComposerUpdate.php', $project . '/include/utils/ComposerUpdate.php');
+    file_put_contents($project . '/installComposer.php', $composerBootstrap);
+    file_put_contents($project . '/vendor/autoload.php', '<?php');
+    file_put_contents($project . '/composer.phar', <<<'PHP'
+<?php
+if (in_array('--version', $argv, true)) {
+    echo 'Composer version 2.test';
+    exit;
+}
+file_put_contents(__DIR__ . '/install-count', "install\n", FILE_APPEND);
+PHP
+    );
+    $fontPackage = $project . '/vendor/tecnickcom/tc-lib-pdf-font';
+    mkdir($fontPackage . '/util', 0700, true);
+    file_put_contents($fontPackage . '/util/build_fonts.php', <<<'PHP'
+<?php
+$fonts = dirname(__DIR__) . '/target/fonts';
+mkdir($fonts . '/core', 0700, true);
+mkdir($fonts . '/dejavu', 0700, true);
+foreach (['core/helvetica.json', 'core/helveticab.json', 'dejavu/dejavusans.json'] as $font) {
+    file_put_contents($fonts . '/' . $font, '{}');
+}
+PHP
+    );
+    file_put_contents($bootstrapRuntime . 'status.json', '{"state":"complete"}');
+
+    $runBootstrap = function ($action) use ($project) {
+        $code = '$_REQUEST["composer_bootstrap"] = $argv[1]; $_SERVER["REQUEST_METHOD"] = "POST"; require $argv[2];';
+        $result = (new BerliCRM_Composer_Update())->runCommand(
+            array(PHP_BINARY, '-r', $code, $action, $project . '/installComposer.php'),
+            $project
+        );
+        updateTestCheck($result['code'] === 0, 'Installer bootstrap failed: ' . implode("\n", $result['output']));
+        return json_decode(end($result['output']), true, 512, JSON_THROW_ON_ERROR);
+    };
+
+    updateTestCheck($runBootstrap('status')['state'] === 'checking_environment', 'Autoload alone marked the installer complete');
+    updateTestCheck($runBootstrap('install')['success'] === true, 'Installer did not prepare the missing PDF fonts');
+    updateTestCheck(is_file($fontPackage . '/target/fonts/core/helvetica.json'), 'Installer did not generate Helvetica');
+    updateTestCheck($runBootstrap('status')['state'] === 'complete', 'Installer did not report completed font generation');
+    updateTestCheck($runBootstrap('install')['success'] === true, 'A repeated installer request failed');
+    updateTestCheck(file_get_contents($project . '/install-count') === "install\n", 'Installer reran Composer after the fonts were ready');
+} finally {
+    updateTestRemove($project);
+    foreach (array('status.json', 'bootstrap.lock') as $file) {
+        if (is_file($bootstrapRuntime . $file)) {
+            unlink($bootstrapRuntime . $file);
+        }
+    }
+}
 
 ob_start();
 BerliCRM_Update_Page::render(

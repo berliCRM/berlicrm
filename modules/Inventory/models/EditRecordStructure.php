@@ -33,7 +33,7 @@ class Inventory_EditRecordStructure_Model extends Vtiger_EditRecordStructure_Mod
 			if (!empty ($fieldModelList)) {
 				$values[$blockLabel] = array();
 				foreach($fieldModelList as $fieldName=>$fieldModel) {
-					if($fieldModel->isEditable()) {
+					if($this->isFieldEditable($fieldModel)) {
 						if($recordExists) {
 							$fieldValue = $recordModel->get($fieldName,null);
                             if($fieldName == 'terms_conditions' && $fieldValue == '') {

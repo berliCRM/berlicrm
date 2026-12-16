@@ -9,6 +9,7 @@ $pdf_strings = Array(
     'FROM' =>  'from:',
 	'VALID_TILL' =>  'Payable by:',
     'INVOICEDATE' => 'Invoice Date:',
+    'DELIVERYDATE' => 'Delivery Date:',
     'IDCLIENT' => 'Your Order:',
     'AGENT' =>  'Agent:',
     'OrderCode' => 'Order#',
@@ -50,6 +51,6 @@ $pdf_strings = Array(
 	'CREDITNUMBER' => 'Credit Number',
 	'CREDITDATE' => 'Credit Date',
 	'MANAGEMENT' => 'CEO:',
-	'LBL_NETTO_PRICE' => 'Netto price:',
+	'LBL_NETTO_PRICE' => 'Net price:',
 	);
 ?>

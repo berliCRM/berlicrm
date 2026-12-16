@@ -16,6 +16,7 @@ class Calendar_SaveAjax_Action extends Vtiger_SaveAjax_Action {
 		$recordModel = $this->saveRecord($request);
 
 		$fieldModelList = $recordModel->getModule()->getFields();
+		$editedField = $request->get('field');
 		$result = array();
 		foreach ($fieldModelList as $fieldName => $fieldModel) {
 			$fieldValue =  Vtiger_Util_Helper::toSafeHTML($recordModel->get($fieldName));
@@ -47,6 +48,9 @@ class Calendar_SaveAjax_Action extends Vtiger_SaveAjax_Action {
 			}
 			$result[$fieldName]['value'] = $fieldValue;
             $result[$fieldName]['display_value'] = decode_html($fieldModel->getDisplayValue($fieldValue));
+			if ($fieldName === $editedField) {
+				$result[$fieldName]['detail_view_color'] = $fieldModel->getDetailViewColor($recordModel->get($fieldName));
+			}
 		}
 
 		$result['_recordLabel'] = $recordModel->getName();

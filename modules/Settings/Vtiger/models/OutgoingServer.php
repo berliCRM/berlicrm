@@ -53,25 +53,46 @@ class Settings_Vtiger_OutgoingServer_Model extends Settings_Vtiger_Systems_Model
         return $this->defaultLoaded;
     }
     
-    public function save(){
+    public function save(?array $oauth = null) {
         vimport('~~/modules/Emails/mail.php');
-        $currentUser = Users_Record_Model::getCurrentUserModel();
+        require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
+        $oauth ??= Settings_Vtiger_oAuth::getInstance()->getData();
+        $settings = $this->getData();
+        $user = Users_Record_Model::getCurrentUserModel();
+        $recipient = getUserEmailId('id', $user->getId());
 
-        $from_email =  $this->get('from_email_field');
-        $to_email = getUserEmailId('id',$currentUser->getId());
-        
-        $subject = $this->getSubject();
-        $description = $this->getBody();
-		// This is added so that send_mail API will treat it as user initiated action
-        $olderAction = $_REQUEST['action'];
-		$_REQUEST['action'] = 'Save';
-        if($to_email != ''){
-            $mail_status = send_mail('Users',$to_email,$currentUser->get('user_name'),$from_email,$subject,$description,'','','','','',true);
+        if (!$this->isDefaultSettingLoaded()) {
+            require_once 'vtlib/Vtiger/Mailer.php';
+            if (!$recipient || empty($settings['server'])) {
+                throw new DomainException('LBL_SMTP_TEST_CONFIGURATION');
+            }
+            $mailer = new Vtiger_Mailer($settings, $oauth);
+            if (!$mailer->From) {
+                $mailer->setFrom($recipient);
+            }
+            $mailer->Subject = $this->getSubject();
+            $mailer->msgHTML(getMergedDescription($this->getBody(), $user->getId(), 'Users'));
+            if (!$mailer->addAddress($recipient) || !$mailer->send(true)) {
+                throw new DomainException('LBL_SMTP_TEST_FAILED');
+            }
         }
-		$_REQUEST['action'] = $olderAction;
-        if($mail_status != 1 && !$this->isDefaultSettingLoaded()) {
-            throw new Exception('Error occurred while sending mail');
-        } 
-        return parent::save();
+
+        $db = PearDatabase::getInstance();
+        $db->startTransaction();
+        try {
+            $id = parent::save();
+            Settings_Vtiger_oAuth::getInstance()->saveValues($oauth);
+            if ($db->hasFailedTransaction()) {
+                throw new RuntimeException('Unable to save outgoing mail settings');
+            }
+        } catch (Throwable $error) {
+            $db->database->FailTrans();
+            $db->completeTransaction();
+            throw $error;
+        }
+        if (!$db->database->CompleteTrans()) {
+            throw new RuntimeException('Unable to commit outgoing mail settings');
+        }
+        return $id;
     }
 }

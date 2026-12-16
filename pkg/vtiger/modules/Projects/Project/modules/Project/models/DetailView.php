@@ -8,7 +8,26 @@
  * All Rights Reserved.
  *************************************************************************************/
 
+/** Standard project detail actions/widgets with a project-specific planner link. @package berliCRM.Project */
 class Project_DetailView_Model extends Vtiger_DetailView_Model {
+	/**
+	 * Open the editable planner for this project while preserving standard actions.
+	 * @param array $linkParams Detail view context.
+	 * @return array Link models grouped by detail view link type.
+	 */
+	public function getDetailViewLinks($linkParams) {
+		$links = parent::getDetailViewLinks($linkParams);
+		$recordId = $this->getRecord()->getId();
+		if (Users_Privileges_Model::isPermitted('Project', 'DetailView', $recordId)) {
+			$links['DETAILVIEWBASIC'][] = Vtiger_Link_Model::getInstanceFromValues(array(
+				'linktype' => 'DETAILVIEWBASIC',
+				'linklabel' => vtranslate('LBL_GANTT_TITLE', 'Project'),
+				'linkurl' => 'index.php?module=Project&view=Gantt&record='.(int)$recordId,
+			'linkicon' => '',
+			));
+		}
+		return $links;
+	}
 
 	/**
 	 * Function to get the detail view widgets

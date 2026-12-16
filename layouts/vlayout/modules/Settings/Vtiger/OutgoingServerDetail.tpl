@@ -12,7 +12,7 @@
 <div class="container-fluid" id="OutgoingServerDetails">
 	<div class="widget_header row-fluid">
 		<div class="span8"><h3>{vtranslate('LBL_OUTGOING_SERVER', $QUALIFIED_MODULE)}</h3></div>
-		<div class="span4"><div class="pull-right"><button class="btn editButton" data-url='{$MODEL->getEditViewUrl()}' type="button" title="{vtranslate('LBL_EDIT', $QUALIFIED_MODULE)}"><strong>{vtranslate('LBL_EDIT', $QUALIFIED_MODULE)}</strong></button></div></div>
+		<div class="span4"><div class="pull-right"><a class="btn" href="{$MODEL->getEditViewUrl()|escape:'html'}"><strong>{vtranslate('LBL_EDIT', $QUALIFIED_MODULE)}</strong></a></div></div>
 	</div>
 	<hr>
 	<div class="contents row-fluid">
@@ -39,31 +39,15 @@
 					<td class="{$WIDTHTYPE}" style="border-left: none;"><span>{if $MODEL->isSmtpAuthEnabled()}{vtranslate('LBL_YES', $QUALIFIED_MODULE)} {else}{vtranslate('LBL_NO', $QUALIFIED_MODULE)}{/if}</span></td></tr>
 			</tbody>
 		</table>
-		{if $OAUTH_DETAILS}
-			<table class="table table-bordered table-condensed themeTableColor">
-				<thead>
-					<tr class="blockHeader">
-						<th colspan="2" class="{$WIDTHTYPE}">
-							<span class="alignMiddle">oAuth Provider</span>
-						</th>
-					</tr>
-				</thead>
-				<tbody>
-					{foreach $OAUTH_DETAILS AS $OAUTH_KEY => $OAUTH_VALUE}
-						{if $OAUTH_KEY == 'enabled' || strpos($OAUTH_KEY, 'hidden_') === 0}
-							{continue}
-						{/if}
-						<tr>
-							<td width="25%" class="{$WIDTHTYPE}">
-								<label class="muted pull-right marginRight10px">{$OAUTH_KEY}</label>
-							</td>
-							<td class="{$WIDTHTYPE}" style="border-left: none;">
-								<span>{$OAUTH_VALUE}</span>
-							</td>
-						</tr>
-					{/foreach}
-				</tbody>
-			</table>
+		<p>
+			{vtranslate('LBL_SMTP_AUTH_METHOD', $QUALIFIED_MODULE)}
+			<strong>{vtranslate($OAUTH_PROVIDER_LABEL, $QUALIFIED_MODULE)}</strong>
+			{if $OAUTH_ACTIVE}
+				{if $OAUTH_AUTHORIZED}{vtranslate('LBL_SMTP_OAUTH_CONNECTED', $QUALIFIED_MODULE)}{else}{vtranslate('LBL_SMTP_OAUTH_CONNECT_FIRST', $QUALIFIED_MODULE)}{/if}
+			{/if}
+		</p>
+		{if $OAUTH_GOOGLE_AVAILABLE && $OAUTH_PROVIDER_LABEL neq 'LBL_SMTP_GOOGLE_OAUTH'}
+			<a class="btn" href="{$MODEL->getEditViewUrl()|escape:'html'}&amp;oauthProvider=GOOGLE">{vtranslate('LBL_SMTP_SETUP_GOOGLE', $QUALIFIED_MODULE)}</a>
 		{/if}
 	</div>
 </div>

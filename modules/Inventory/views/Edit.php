@@ -109,7 +109,7 @@ class Inventory_Edit_View extends Vtiger_Edit_View {
 
         foreach($requestFieldList as $fieldName => $fieldValue) {
             $fieldModel = $fieldList[$fieldName];
-            if($fieldModel->isEditable()) {
+            if($this->isFieldEditable($fieldModel, $request)) {
                 $recordModel->set($fieldName, $fieldModel->getDBInsertValue($fieldValue));
             }
         }
@@ -117,6 +117,7 @@ class Inventory_Edit_View extends Vtiger_Edit_View {
             $recordModel,
             Vtiger_RecordStructure_Model::RECORD_STRUCTURE_MODE_EDIT
         );
+        $recordStructureInstance->set('isDuplicate', $request->get('isDuplicate') == true);
 
         $viewer->assign('VIEW_MODE', "fullForm");
 

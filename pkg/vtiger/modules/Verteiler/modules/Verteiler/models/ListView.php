@@ -85,8 +85,7 @@ class Verteiler_ListView_Model extends Vtiger_ListView_Model {
             ON vtiger_verteilercontrel.verteilerid = vtiger_verteiler.verteilerid 
         LEFT JOIN vtiger_crmentity AS ent2 
             ON (ent2.crmid = vtiger_verteilercontrel.contactid AND ent2.deleted = 0) 
-        $queryWhere 
-        GROUP BY vtiger_verteiler.verteilerid ";
+        $queryWhere";
 
 		$sourceModule = $this->get('src_module');
 		if(!empty($sourceModule)) {
@@ -97,6 +96,7 @@ class Verteiler_ListView_Model extends Vtiger_ListView_Model {
 				}
 			}
 		}
+		$listQuery .= " GROUP BY vtiger_verteiler.verteilerid ";
 
 		$startIndex = $pagingModel->getStartIndex();
 		$pageLimit = $pagingModel->getPageLimit();

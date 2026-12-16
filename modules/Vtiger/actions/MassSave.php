@@ -63,8 +63,9 @@ class Vtiger_MassSave_Action extends Vtiger_Mass_Action {
 			$recordModel->set('mode', 'edit');
 
 			foreach ($fieldModelList as $fieldName => $fieldModel) {
-				$fieldValue = $request->get($fieldName, null);
-				$massDeleteUpdate = $request->get('mass_delete_check_'.$fieldName, null);
+				$createOnly = (int)$fieldModel->getDisplayType() === 4;
+				$fieldValue = $createOnly ? null : $request->get($fieldName, null);
+				$massDeleteUpdate = $createOnly ? null : $request->get('mass_delete_check_'.$fieldName, null);
 				$fieldDataType = $fieldModel->getFieldDataType();
 				if($fieldDataType == 'time'){
 					$fieldValue = Vtiger_Time_UIType::getTimeValueWithSeconds($fieldValue);

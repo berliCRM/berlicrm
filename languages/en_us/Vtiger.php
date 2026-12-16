@@ -9,8 +9,43 @@
  * Reviewed by crm-now GmbH
  * *********************************************************************************** */
 $languageStrings = array(
+    'LBL_REPORT_GRAPH' => 'Graphical reports',
+    'LBL_REPORT_WIDGET_SELECT' => 'Select a graphical report',
+    'LBL_REPORT_WIDGET_EMPTY' => 'Select a graphical report to display.',
+    'LBL_REPORT_WIDGET_NONE' => 'No graphical reports are available to you. Create a graphical report in Reports or check its sharing settings.',
+    'LBL_REPORT_WIDGET_NO_DATA' => 'This report has no chart data.',
+    'LBL_REPORT_WIDGET_UNAVAILABLE' => 'The selected graphical report is no longer available or accessible.',
+    'LBL_REPORT_WIDGET_OPEN' => 'Open report',
+    'LBL_REPORT_WIDGET_ERROR' => 'The graphical report could not be loaded or saved.',
+    'LBL_REPORT_WIDGET_INVALID' => 'Please select a valid graphical report.',
+    // Shared Kanban controls and validation.
+    'LBL_KANBAN_VIEW' => 'Kanban',
+    'LBL_KANBAN_FILTER' => 'Filters',
+    'LBL_KANBAN_ALL' => 'All',
+    'LBL_KANBAN_OWNER' => 'Assigned to',
+    'LBL_KANBAN_GROUP' => 'Group by',
+    'LBL_KANBAN_SORT' => 'Sort by',
+    'LBL_KANBAN_SORT_RECENT' => 'Recently modified',
+    'LBL_KANBAN_RESET' => 'Reset',
+    'LBL_KANBAN_REFRESH' => 'Refresh',
+    'LBL_KANBAN_LIST' => 'List view',
+    'LBL_KANBAN_MORE' => 'Load more',
+    'LBL_KANBAN_EDIT' => 'Edit',
+    'LBL_KANBAN_DETAIL' => 'Open record',
+    'LBL_KANBAN_TASK' => 'Add task',
+    'LBL_KANBAN_EVENT' => 'Add event',
+    'LBL_KANBAN_SAVED' => 'Change saved.',
+    'LBL_KANBAN_SAVE_ERROR' => 'The change could not be saved. The previous assignment has been retained.',
+    'LBL_KANBAN_RETRY' => 'Try again',
+    'LBL_KANBAN_INVALID_FILTER' => 'The selected filters are invalid or unavailable.',
+    'LBL_KANBAN_INVALID_MOVE' => 'This assignment is not allowed.',
+    'LBL_KANBAN_DEPENDENCY' => 'This picklist depends on other fields. Please change the record using Edit.',
+    'LBL_KANBAN_JAVASCRIPT' => 'Please enable JavaScript or use the list view.',
+    'LBL_KANBAN_TRACKING_REQUIRED' => 'Changes require active ModTracker auditing. A change is not committed without a confirmed history entry.',
+
     'LBL_GLOBAL_SEARCH_MODULES_UNAVAILABLE' => 'The following modules could not be searched. Results from the remaining modules are shown:',
     '--None--' => '--None--',
+    '--none--' => '--None--',
     'Account Name' => 'Organization Name',
     'Accounts' => 'Organizations',
     'Acquired' => 'Acquired',
@@ -1145,4 +1180,44 @@ $jsLanguageStrings = array(
     'JS_DUPLICATE_LABEL' => 'keine Umbenennung, Duplikat erkannt',
     'JS_LENGTHEXCEEDED' => 'der Feldname ist zu lang, bis zu 50 Zeichen sind erlaubt',
 
+);
+
+// Module-wide Kanban configuration.
+$languageStrings += array(
+    'LBL_KANBAN_SETTINGS' => 'Kanban',
+    'LBL_KANBAN_CONFIG_TITLE' => 'Configure Kanban',
+    'LBL_KANBAN_FIELDS' => 'Card fields',
+    'LBL_KANBAN_AVAILABLE_FIELDS' => 'Available card fields',
+    'LBL_KANBAN_ADD_FIELD' => 'Add field',
+    'LBL_KANBAN_REMOVE_FIELD' => 'Remove field',
+    'LBL_KANBAN_MOVE_UP' => 'Move up',
+    'LBL_KANBAN_MOVE_DOWN' => 'Move down',
+    'LBL_KANBAN_PREVIEW' => 'Card preview',
+    'LBL_KANBAN_EXAMPLE' => 'Example value',
+    'LBL_KANBAN_DEFAULT_GROUP' => 'Default grouping',
+    'LBL_KANBAN_DEFAULT_SORT' => 'Default sorting',
+    'LBL_KANBAN_DEFAULT_DIRECTION' => 'Sort direction',
+    'LBL_KANBAN_DEFAULT_SCOPE' => 'Default scope',
+    'LBL_KANBAN_ASC' => 'Ascending',
+    'LBL_KANBAN_DESC' => 'Descending',
+    'LBL_KANBAN_RESET_DEFAULTS' => 'Reset to module defaults',
+    'LBL_KANBAN_REQUIRED_FIELDS' => 'Record name and Assigned To are always included, displayed as the title and in the card footer respectively.',
+    'LBL_KANBAN_FIELD_LIMIT' => 'At most seven fields are allowed, including record name and Assigned To.',
+    'LBL_KANBAN_SAVED_CONFIG' => 'Kanban configuration saved for this module.',
+    'LBL_KANBAN_SCHEMA_REQUIRED' => 'Kanban configuration requires a database update. Please run the core updater db_update.php.',
+    'LBL_KANBAN_CONFIG_HELP' => 'These defaults apply to all users of this module. Select up to five additional card fields and drag them into the desired order. Grouping and sorting changes in the board apply to the current visit; Reset restores these module defaults.',
+    'LBL_KANBAN_INVALID_CONFIG' => 'The Kanban configuration contains invalid or unavailable fields or options.',
+    'LBL_KANBAN_MODULE_DEFAULT' => 'Previous module default'
+);
+
+// Shared task Kanban labels.
+$languageStrings += array(
+    'LBL_KANBAN_COMPLETED' => 'Completed',
+    'LBL_KANBAN_CONFIRM_COMPLETED' => 'Mark this task as completed?',
+    'LBL_KANBAN_SORT_DUE' => 'Due date: soonest first',
+    'LBL_KANBAN_SORT_CREATED' => 'Created: oldest first',
+    'LBL_KANBAN_SORT_CREATED_DESC' => 'Created: newest first',
+    'LBL_KANBAN_ASSIGN' => 'Assign',
+    'LBL_KANBAN_OWNER_SEARCH' => 'Search users or groups',
+    'LBL_KANBAN_OWNER_LIMIT' => 'Showing the first 50 matches. Please refine your search.'
 );

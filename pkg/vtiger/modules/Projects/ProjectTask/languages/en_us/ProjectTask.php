@@ -54,3 +54,25 @@ $jsLanguageStrings = array(
     'of' => 'of',
     'to' => 'to',
 );
+
+// Shared task Kanban labels.
+$languageStrings += array(
+    'Cancelled' => 'Cancelled',
+    'LBL_KANBAN_STAGE' => 'Status',
+    'LBL_KANBAN_SEARCH' => 'Search subject or number',
+    'LBL_KANBAN_MOVE' => 'Change status',
+    'LBL_KANBAN_MOVE_HELP' => 'Drag cards to their next status column or choose a status in the card menu.',
+    'LBL_KANBAN_OWNER_HELP' => 'Drag cards between owners while keeping their status. Find other users and groups through Assign. Drop on Completed to finish.',
+    'LBL_KANBAN_LOADING' => 'Loading tasks …',
+    'LBL_KANBAN_LOAD_ERROR' => 'Tasks could not be loaded. Please try again.',
+    'LBL_KANBAN_UNASSIGNED' => 'No status',
+    'LBL_KANBAN_CONFLICT' => 'The record has changed. Refresh the board and try again.',
+    'LBL_KANBAN_TITLE' => 'Project task board',
+    'LBL_KANBAN_SUBTITLE' => 'Manage project tasks by status and owner.',
+    'LBL_KANBAN_OPEN' => 'Open project tasks',
+    'LBL_KANBAN_ADD' => 'Add project task',
+    'LBL_KANBAN_COUNT' => 'Project tasks',
+    'LBL_KANBAN_TOTAL' => 'Project task count',
+    'LBL_KANBAN_EMPTY' => 'No matching project tasks',
+    'LBL_KANBAN_ACTIONS' => 'Actions for this project task'
+);

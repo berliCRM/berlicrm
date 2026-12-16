@@ -11,6 +11,7 @@
  * The existing berlicrm_mailtracker schema and records remain unchanged.
  * Module packages are discovered from the deployment and reconciled by manifest
  * version, including missing modules and installations with an already current CRM release.
+ * Standard related lists are repaired after all packages, even at current versions.
  *
  * @package berliCRM
  */
@@ -74,9 +75,9 @@ register_shutdown_function(function () use (&$updatePageRendered, &$updateStatus
     }
 });
 
-// Install locked dependencies before loading any CRM code or its autoloader.
+// Install locked dependencies and prepare TCPDF fonts before loading CRM code.
 $updateStatuses['composer']['state'] = 'running';
-$updateStatuses['composer']['message'] = 'Installing the versions recorded in composer.lock.';
+$updateStatuses['composer']['message'] = 'Installing the versions recorded in composer.lock and preparing PDF fonts.';
 try {
     $composerResult = (new BerliCRM_Composer_Update())->installLockedDependencies(__DIR__);
     $updateStatuses['composer']['state'] = 'success';
@@ -86,11 +87,11 @@ try {
     echo implode(PHP_EOL, $composerResult['output']) . PHP_EOL;
 } catch (Throwable $exception) {
     $updateStatuses['composer']['state'] = 'error';
-    $updateStatuses['composer']['message'] = 'Dependency installation failed before database changes were made.';
+    $updateStatuses['composer']['message'] = 'Dependency or PDF font preparation failed before database changes were made.';
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'CRM changes were not started.';
     echo PHP_EOL . 'Composer error: ' . $exception->getMessage() . PHP_EOL;
-    $renderUpdatePage('Composer dependencies could not be installed.', 'error');
+    $renderUpdatePage('Composer dependencies or PDF fonts could not be prepared.', 'error');
     return;
 }
 
@@ -114,9 +115,12 @@ require_once('modules/Install/models/InitSchema.php');
 function berli_updateModulePackages(array &$updateStatuses, callable $renderUpdatePage): ?array {
     global $adb;
     $updateStatuses['modules']['state'] = 'running';
-    $updateStatuses['modules']['message'] = 'Comparing shipped module package versions with registered modules.';
+    $updateStatuses['modules']['message'] = 'Verifying shipped module package versions and standard related lists.';
     try {
         $report = (new BerliCRM_Module_Package_Update($adb, __DIR__))->run();
+        require_once __DIR__.'/include/utils/HomeHistory.php';
+        BerliCRM_HomeHistory_Installer::install($adb, static function ($message) { echo PHP_EOL.'Home history: '.$message.PHP_EOL; });
+        $report['messages'][] = 'Home history indexes ready.';
         $updateStatuses['modules']['state'] = 'success';
         $updateStatuses['modules']['message'] = implode(' ', $report['messages']);
         echo PHP_EOL . implode(PHP_EOL, $report['messages']) . PHP_EOL;
@@ -319,6 +323,36 @@ echo "<br>\n Install or upgrade workflow email tracking END ";
 echo "<br>\n Register inactive-user data settings START ";
 Install_InitSchema_Model::installInactiveUserData();
 echo "<br>\n Register inactive-user data settings END ";
+echo "<br>\n Register graphical home widget START ";
+require_once __DIR__.'/include/utils/DashboardReport.php';
+BerliCRM_Dashboard_Report_Installer::install($adb);
+echo "<br>\n Register graphical home widget END ";
+// Install Kanban configuration even when the CRM release tag is already current.
+try {
+    require_once __DIR__.'/include/utils/KanbanConfig.php';
+    BerliCRM_Kanban_Config_Installer::install($adb);
+    echo "\nKanban module configuration installed.\n";
+} catch (Throwable $exception) {
+    $updateStatuses['crm']['state'] = 'error';
+    $updateStatuses['crm']['message'] = 'Kanban configuration installation failed.';
+    echo PHP_EOL.$exception->getMessage().PHP_EOL;
+    $renderUpdatePage('Kanban configuration could not be installed.', 'error');
+    return;
+}
+
+// Repeatable Gantt schema installation also runs for an already-current release.
+try {
+    require_once __DIR__.'/include/utils/ProjectGantt.php';
+    BerliCRM_Project_Gantt_Installer::install($adb);
+    echo "\nProject Gantt planning configuration installed.\n";
+} catch (Throwable $exception) {
+    $updateStatuses['crm']['state'] = 'error';
+    $updateStatuses['crm']['message'] = 'Project Gantt planning installation failed.';
+    echo PHP_EOL.$exception->getMessage().PHP_EOL;
+    $renderUpdatePage('Project Gantt planning could not be installed.', 'error');
+    return;
+}
+
 try {
     $templateId = BerliCRM_HelpDesk_Email_Template::ensure($adb, __DIR__);
     echo "\nTicket email template configured: " . $templateId . "\n";
@@ -329,13 +363,34 @@ try {
     $renderUpdatePage('Ticket email template could not be configured.', 'error');
     exit(1);
 }
+// Global first-page and continuation-page letterheads for inventory PDFs.
+echo "<br>\n Install global PDF letterhead configuration START ";
+$adb->pquery("CREATE TABLE IF NOT EXISTS `berli_pdfletterhead` (
+    `id` tinyint(1) NOT NULL DEFAULT '1',
+    `first_document_id` int(11) DEFAULT NULL,
+    `continuation_document_id` int(11) DEFAULT NULL,
+    `first_footer_height_mm` tinyint unsigned DEFAULT NULL,
+    `continuation_footer_height_mm` tinyint unsigned DEFAULT NULL,
+    `first_top_margin_mm` tinyint unsigned DEFAULT NULL,
+    `continuation_top_margin_mm` tinyint unsigned DEFAULT NULL,
+    `updated_by` int(11) DEFAULT NULL,
+    `updated_at` datetime DEFAULT NULL,
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci", array());
+foreach (['first_footer_height_mm', 'continuation_footer_height_mm', 'first_top_margin_mm', 'continuation_top_margin_mm'] as $column) {
+    if (!columnExists_db($column, 'berli_pdfletterhead')) {
+        $adb->pquery("ALTER TABLE `berli_pdfletterhead` ADD COLUMN `$column` tinyint unsigned DEFAULT NULL", []);
+    }
+}
+echo "<br>\n Install global PDF letterhead configuration END ";
+
 if ($installedtag == $current_release_tag) {
     $moduleReport = berli_updateModulePackages($updateStatuses, $renderUpdatePage);
     if ($moduleReport === null) { return; }
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'The installed release is already current.';
     $renderUpdatePage($moduleReport['changed']
-        ? 'Core module packages were updated; the CRM release is already current.'
+        ? 'Core module packages and standard related lists were reconciled; the CRM release is already current.'
         : 'This berliCRM installation is up to date.', $moduleReport['changed'] ? 'success' : 'skipped');
     return;
 }
@@ -1382,16 +1437,25 @@ function tableExists($tableName) {
 }
 
 /**
- * Checks for a column in an updater-controlled database table.
+ * Checks for a named column in a table in the current database.
  *
- * @param string $column Column name or SQL LIKE pattern.
- * @param string $table Trusted table identifier from update code.
- * @return bool Whether a matching column exists.
+ * @param string $column Column name.
+ * @param string $table Table name.
+ * @return bool Whether the column exists.
+ * @throws RuntimeException If the schema lookup fails.
  */
 function columnExists_db($column, $table) {
     global $adb;
-    $res = $adb->pquery("SHOW COLUMNS FROM $table LIKE ? ", array($column));
-    return ($res && $adb->num_rows($res) > 0);
+    $res = $adb->pquery(
+        'SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+         LIMIT 1',
+        array($table, $column)
+    );
+    if (!$res) {
+        throw new RuntimeException("Could not check whether column $table.$column exists.");
+    }
+    return $adb->num_rows($res) > 0;
 }
 
 /**
@@ -1518,19 +1582,6 @@ if(!empty($errors)){
     echo $errors;
 }
 echo "<br>\n New tables done ";
-
-
-// Global first-page and continuation-page letterheads for inventory PDFs.
-echo "<br>\n Install global PDF letterhead configuration START ";
-$adb->pquery("CREATE TABLE IF NOT EXISTS `berli_pdfletterhead` (
-    `id` tinyint(1) NOT NULL DEFAULT '1',
-    `first_document_id` int(11) DEFAULT NULL,
-    `continuation_document_id` int(11) DEFAULT NULL,
-    `updated_by` int(11) DEFAULT NULL,
-    `updated_at` datetime DEFAULT NULL,
-    PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci", array());
-echo "<br>\n Install global PDF letterhead configuration END ";
 
 
 // do some table modifications

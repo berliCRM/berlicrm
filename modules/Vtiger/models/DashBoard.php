@@ -9,6 +9,8 @@
  *************************************************************************************/
 
 class Vtiger_DashBoard_Model extends Vtiger_Base_Model {
+	/** @var Vtiger_Module_Model|null Module owning this dashboard. */
+	protected $module;
 
 	/**
 	 * Function to get Module instance
@@ -54,6 +56,11 @@ class Vtiger_DashBoard_Model extends Vtiger_Base_Model {
 		$sql .= ' UNION SELECT * FROM vtiger_links WHERE linklabel in (?,?)';
 		$params[] = 'Mini List';
 		$params[] = 'Notebook';
+		if ($moduleModel->getName() === 'Home') {
+			// Each graphical-report widget keeps its own selected report.
+			$sql .= ' UNION SELECT * FROM vtiger_links WHERE tabid=? AND linktype=? AND linklabel=?';
+			$params[] = $moduleModel->getId(); $params[] = 'DASHBOARDWIDGET'; $params[] = 'LBL_REPORT_GRAPH';
+		}
 		$result = $db->pquery($sql, $params);
 
 		$widgets = array();

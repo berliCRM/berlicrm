@@ -16,6 +16,9 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
 			jQuery(window).data("pnotify", []);
             var form = jQuery(e.currentTarget);
             var inputdata = form.serializeFormData();
+            form.find('input[data-pdf-display-option]:enabled').each(function() {
+                inputdata[this.name] = this.checked ? 'on' : 'off';
+            });
 			var data = new Object();
 			Vtiger_Helper_Js.checkServerConfigResponseCache = '';
 			if( (inputdata.Quotes_gprodname_qc != 'on') & (inputdata.Quotes_gproddes_qc != 'on') & (inputdata.Quotes_gprodcom_qc != 'on')) {
@@ -219,6 +222,9 @@ Vtiger_List_Js("Pdfsettings_List_Js",{
         });
         jQuery('#savePdfLetterhead').off('click.pdfLetterhead').on('click.pdfLetterhead', function() {
             var form = jQuery('#pdfLetterheadSettings');
+            if (!form[0].reportValidity()) {
+                return;
+            }
             var data = form.serializeFormData();
             if (typeof csrfMagicName !== 'undefined' && typeof csrfMagicToken !== 'undefined') {
                 data[csrfMagicName] = csrfMagicToken;

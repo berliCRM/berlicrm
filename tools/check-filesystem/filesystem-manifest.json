@@ -8720,6 +8720,7 @@
         "modules/Settings/Vtiger/models/MenuItem.php",
         "modules/Settings/Vtiger/models/Module.php",
         "modules/Settings/Vtiger/models/OutgoingServer.php",
+        "modules/Settings/Vtiger/models/OutgoingServerOAuth.php",
         "modules/Settings/Vtiger/models/Record.php",
         "modules/Settings/Vtiger/models/Systems.php",
         "modules/Settings/Vtiger/models/TaxRecord.php",

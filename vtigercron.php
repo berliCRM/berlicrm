@@ -117,7 +117,15 @@ if ($php < 50300) {
 }
 
 
-if ((PHP_SAPI === "cgi-fcgi" && empty($_SESSION)) || empty($_SERVER['REMOTE_ADDR']) || (isset($_SESSION["authenticated_user_id"]) && isset($_SESSION["app_unique_key"]) && $_SESSION["app_unique_key"] == $application_unique_key)) {
+// A direct php-cgi invocation can lack the STDIN constant.
+$isCli = PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg'
+    || ((defined('STDIN') || PHP_SAPI === 'cgi-fcgi')
+        && getenv('REQUEST_METHOD') === false
+        && getenv('GATEWAY_INTERFACE') === false
+        && getenv('FCGI_ROLE') === false
+        && getenv('REMOTE_ADDR') === false);
+
+if ($isCli || (isset($_SESSION["authenticated_user_id"]) && isset($_SESSION["app_unique_key"]) && $_SESSION["app_unique_key"] == $application_unique_key)) {
 
     $cronTasks = false;
     //crm-now: removed dependency on $_REQUEST = always execute all crons
@@ -131,11 +139,10 @@ if ((PHP_SAPI === "cgi-fcgi" && empty($_SESSION)) || empty($_SERVER['REMOTE_ADDR
     // even if the time to run again is not completed. Works only on cli not on web.
     //
     // samples: 
-    // https://your_crm_system/vtigercron.php?service=your_cron_task_name
     // sudo -u crmuser env QUERY_STRING='service=your_cron_task_name' /path/to/php-cgi  /path/to/your_crm_system/vtigercron.php service="your_cron_task_name"
     // 
     $service = '';
-    if (!empty($_REQUEST['service']) && empty($_SERVER['REMOTE_ADDR'])) {
+    if ($isCli && !empty($_REQUEST['service'])) {
         $service = vtlib_purify($_REQUEST['service']);
     }
 

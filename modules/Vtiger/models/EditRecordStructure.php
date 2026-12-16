@@ -13,6 +13,12 @@
  */
 class Vtiger_EditRecordStructure_Model extends Vtiger_RecordStructure_Model {
 
+	/** Use the new-record rules for creation and duplication, never mass editing. */
+	protected function isFieldEditable($fieldModel) {
+		$recordId = $this->get('isDuplicate') ? null : $this->getRecord()->getId();
+		return $fieldModel->isEditableForRecord($recordId);
+	}
+
 	/**
 	 * Function to get the values in stuctured format
 	 * @return <array> - values in structure array('block'=>array(fieldinfo));
@@ -32,7 +38,7 @@ class Vtiger_EditRecordStructure_Model extends Vtiger_RecordStructure_Model {
 			if (!empty ($fieldModelList)) {
 				$values[$blockLabel] = array();
 				foreach($fieldModelList as $fieldName=>$fieldModel) {
-					if($fieldModel->isEditable()) {
+					if($this->isFieldEditable($fieldModel)) {
 						if($recordModel->get($fieldName) != '') {
 							$fieldModel->set('fieldvalue', $recordModel->get($fieldName));
 						}else{

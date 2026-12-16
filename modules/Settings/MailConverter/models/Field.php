@@ -64,7 +64,12 @@ class Settings_MailConverter_Field_Model extends Vtiger_Field_Model {
         }else if ($fieldName == 'time_zone') {
             $pickListValues = self::$timeZonePickListValues;
             
-        }
+        } else if ($fieldName == 'oauth_type') {
+			$optionList = array('', 'Office 365');
+            foreach ($optionList AS $option) {
+				$pickListValues[$option] = vtranslate($option, 'Settings::MailConverter');
+            }
+		}
         return $pickListValues;
     }
     

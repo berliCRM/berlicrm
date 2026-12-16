@@ -386,10 +386,30 @@ class Vtiger_PackageUpdate extends Vtiger_PackageImport {
      * @access private
      */
     function update_RelatedLists($modulenode, $moduleInstance) {
+        global $adb;
         if(empty($modulenode->relatedlists) || empty($modulenode->relatedlists->relatedlist)) return;
-        $moduleInstance->deleteRelatedLists();
+        // A manifest owns only this module's outgoing lists. The bidirectional
+        // deleteRelatedLists() is reserved for uninstalling a module.
+        $existing = $adb->pquery('SELECT related_tabid, name, presence FROM vtiger_relatedlists WHERE tabid = ?', array($moduleInstance->id));
+        if ($existing === false) throw new RuntimeException('Cannot read related lists before module update.');
+        $disabled = array();
+        for ($i = 0; $i < $adb->num_rows($existing); ++$i) {
+            if ($adb->query_result($existing, $i, 'presence')) {
+                $disabled[$adb->query_result($existing, $i, 'related_tabid')][$adb->query_result($existing, $i, 'name')] = true;
+            }
+        }
+        if ($adb->pquery('DELETE FROM vtiger_relatedlists WHERE tabid = ?', array($moduleInstance->id)) === false) {
+            throw new RuntimeException('Cannot replace outgoing related lists during module update.');
+        }
         foreach($modulenode->relatedlists->relatedlist as $relatedlistnode) {
             $relModuleInstance = $this->update_Relatedlist($modulenode, $moduleInstance, $relatedlistnode);
+            // Retain intentional deactivation, including lists with a renamed label.
+            if ($relModuleInstance && isset($disabled[$relModuleInstance->id][(string)$relatedlistnode->function])) {
+                if ($adb->pquery('UPDATE vtiger_relatedlists SET presence = 1 WHERE tabid = ? AND related_tabid = ? AND name = ?',
+                    array($moduleInstance->id, $relModuleInstance->id, (string)$relatedlistnode->function)) === false) {
+                    throw new RuntimeException('Cannot retain disabled related list during module update.');
+                }
+            }
         }
     }
 

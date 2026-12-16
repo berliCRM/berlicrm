@@ -11,12 +11,17 @@
 class Potentials_Module_Model extends Vtiger_Module_Model {
 
 	/**
-	 * Function to get the Quick Links for the module
-	 * @param <Array> $linkParams
-	 * @return <Array> List of Vtiger_Link_Model instances
+	 * Build navigation including the existing pipeline entry in the sidebar.
+	 * The link is supplied in memory; no link registry or schema change is needed.
+	 * @param array $linkParams Current module and ACTION/view name.
+	 * @return array Sidebar link/widget collections of Vtiger_Link_Model instances.
 	 */
 	public function getSideBarLinks($linkParams) {
 		$parentQuickLinks = parent::getSideBarLinks($linkParams);
+		$parentQuickLinks['SIDEBARLINK'][] = Vtiger_Link_Model::getInstanceFromValues(array(
+			'linktype' => 'SIDEBARLINK', 'linklabel' => 'LBL_KANBAN_VIEW',
+			'linkurl' => 'index.php?module=Potentials&view=Kanban', 'linkicon' => '',
+		));
 
 		$quickLink = array(
 			'linktype' => 'SIDEBARLINK',

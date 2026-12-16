@@ -192,3 +192,23 @@ $jsLanguageStrings = array(
 	'Mobile Call' => 'Mobile Call',
     'Call' => 'Call',
 );
+// Shared task Kanban labels.
+$languageStrings += array(
+    'LBL_KANBAN_STAGE' => 'Status',
+    'LBL_KANBAN_SEARCH' => 'Search subject',
+    'LBL_KANBAN_MOVE' => 'Change status',
+    'LBL_KANBAN_MOVE_HELP' => 'Drag cards to their next status column or choose a status in the card menu.',
+    'LBL_KANBAN_OWNER_HELP' => 'Drag cards between owners while keeping their status. Find other users and groups through Assign. Drop on Completed to finish.',
+    'LBL_KANBAN_LOADING' => 'Loading tasks …',
+    'LBL_KANBAN_LOAD_ERROR' => 'Tasks could not be loaded. Please try again.',
+    'LBL_KANBAN_UNASSIGNED' => 'No status',
+    'LBL_KANBAN_CONFLICT' => 'The record has changed. Refresh the board and try again.',
+    'LBL_KANBAN_TITLE' => 'Task board',
+    'LBL_KANBAN_SUBTITLE' => 'Manage calendar tasks by status and owner.',
+    'LBL_KANBAN_OPEN' => 'Open tasks',
+    'LBL_KANBAN_ADD' => 'Add task',
+    'LBL_KANBAN_COUNT' => 'Tasks',
+    'LBL_KANBAN_TOTAL' => 'Task count',
+    'LBL_KANBAN_EMPTY' => 'No matching tasks',
+    'LBL_KANBAN_ACTIONS' => 'Actions for this task'
+);

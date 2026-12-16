@@ -13,64 +13,37 @@ jQuery.Class("Settings_Vtiger_OutgoingServer_Js",{},{
 	 * function to Save the Outgoing Server Details
 	 */
 	saveOutgoingDetails : function(form) {
-		var thisInstance = this;
-		var data = form.serializeFormData();
-		var progressIndicatorElement = jQuery.progressIndicator({
-				'position' : 'html',
-				'blockInfo' : {
-					'enabled' : true
-				}
-			});
-		
-		if(typeof data == 'undefined' ) {
-			data = {};
-		}
+		var data = form.serializeFormData() || {};
+		var saveButton = form.find('button[type="submit"]');
+		var progress = jQuery.progressIndicator({
+			position: 'html',
+			blockInfo: {enabled: true}
+		});
+		saveButton.prop('disabled', true);
+		form.find('.errorMessage').addClass('hide');
 		data.module = app.getModuleName();
 		data.parent = app.getParentModuleName();
 		data.action = 'OutgoingServerSaveAjax';
-		
-		AppConnector.request(data).then(
-			function(data) {
-				if(data['success']) {
-					var OutgoingServerDetailUrl = form.data('detailUrl');
-					//after save, load detail view contents and register events
-					thisInstance.loadContents(OutgoingServerDetailUrl).then(
-						function(data) {
-							thisInstance.registerDetailViewEvents();
-							progressIndicatorElement.progressIndicator({'mode':'hide'});
-						},
-						function(error, err) {
-							progressIndicatorElement.progressIndicator({'mode':'hide'});
-						}
-					);
-				} else {
-					progressIndicatorElement.progressIndicator({'mode':'hide'});
-					if (data['error'] && typeof data['error'].message != 'undefined') {
-						jQuery('#error-thrown').text(data['error'].message);
-					}
-					jQuery('.errorMessage', form).removeClass('hide');
-				}
-			},
-			function(error, errorThrown){
+
+		function finish() {
+			saveButton.prop('disabled', false);
+			progress.progressIndicator({mode: 'hide'});
+		}
+
+		function showError(message) {
+			form.find('#error-thrown').text(message || form.find('#smtp_save_error_label').text());
+			form.find('.errorMessage').removeClass('hide');
+			finish();
+		}
+
+		AppConnector.request(data).then(function (response) {
+			if (response.success) {
+				window.location.assign(form.data('detailUrl'));
+			} else {
+				showError(response.error && response.error.message);
 			}
-		);
-	},
-	
-	/*
-	 * function to load the contents from the url through pjax
-	 */
-	loadContents : function(url) {
-		var aDeferred = jQuery.Deferred();
-		AppConnector.requestPjax(url).then(
-			function(data){
-				jQuery('.contentsDiv').html(data);
-				aDeferred.resolve(data);
-			},
-			function(error, err){
-				aDeferred.reject();
-			}
-		);
-		return aDeferred.promise();
+		}, function () { showError(); });
+
 	},
 	
 	/*
@@ -105,120 +78,68 @@ jQuery.Class("Settings_Vtiger_OutgoingServer_Js",{},{
 				}
 			});
 			
-			thisInstance.loadContents(OutgoingServerDetailUrl).then(
-				function(data) {
-					progressIndicatorElement.progressIndicator({'mode':'hide'});
-					//after loading contents, register the events
-					thisInstance.registerDetailViewEvents();
-				},
-				function(error, err) {
-					progressIndicatorElement.progressIndicator({'mode':'hide'});
-				}
-			);
+			AppConnector.request({
+				module: app.getModuleName(), parent: app.getParentModuleName(),
+				action: 'CreateoAuthLink', type: 'smtp', mode: 'cancel'
+			}).always(function () {
+				window.location.assign(OutgoingServerDetailUrl);
+			});
 		})
 	},
 	
-	/*
-	 * function to register the events in DetailView
-	 */
-	registerDetailViewEvents : function() {
-		var thisInstance = this;
-		//Detail view container
-		var container = jQuery('#OutgoingServerDetails');
-		var editButton = jQuery('.editButton', container);
+	registerButtonEvents : function() {
+		var form = jQuery('#OutgoingServerForm');
+		var provider = form.find('#provider');
+		var button = form.find('#refresh_token_button');
 
-		//register click event for edit button
-		editButton.click(function(e) {
-			var progressIndicatorElement = jQuery.progressIndicator({
-				'position' : 'html',
-				'blockInfo' : {
-					'enabled' : true
-				}
+		function updateFields() {
+			var mode = provider.val();
+			var google = mode === 'GOOGLE';
+			var microsoft = mode === 'AZURE';
+			var oauth = google || microsoft;
+			var visible = {smtp: !mode, oauth: oauth, google: google, azure: microsoft};
+			form.find('[data-auth]').each(function () {
+				var row = jQuery(this);
+				var show = visible[row.attr('data-auth')];
+				row.toggleClass('hide', !show).find('input').prop('disabled', !show);
 			});
+			form.find('#smtp_server').toggleClass('hide', oauth).prop('disabled', oauth);
+			form.find('#oauth_smtp_host').toggleClass('hide', !oauth)
+				.text(google ? 'smtp.gmail.com:587' : 'smtp.office365.com:587');
+			button.text(form.find(google ? '#oauth_google_label' : '#oauth_microsoft_label').text());
+		}
 
-			var url = editButton.data('url');
-			thisInstance.loadContents(url).then(
-				function(data) {
-					//after load the contents register the edit view events
-					thisInstance.registerEditViewEvents();
-					thisInstance.registerButtonEvents();
-					progressIndicatorElement.progressIndicator({'mode':'hide'});
-				},
-				function(error, err) {
-					progressIndicatorElement.progressIndicator({'mode':'hide'});
+		updateFields();
+		provider.on('change', updateFields);
+		form.find('#provider, #smtp_username, #client_id, #client_secret, #tenant_id').on('change', function () {
+			form.find('#oauth_connected').addClass('hide');
+		});
+		button.on('click', function () {
+			var data = form.serializeFormData() || {};
+			delete data.server_password;
+			data.module = app.getModuleName();
+			data.parent = app.getParentModuleName();
+			data.action = 'CreateoAuthLink';
+			data.type = 'smtp';
+			button.prop('disabled', true);
+			var showError = function (message) {
+				button.prop('disabled', false);
+				form.find('#error-thrown').text(message || form.find('#oauth_link_error_label').text());
+				form.find('.errorMessage').removeClass('hide');
+			};
+			AppConnector.request(data).then(function (response) {
+				if (response.success) {
+					window.location.assign(response.result);
+				} else {
+					showError(response.error && response.error.message);
 				}
-			);
+			}, function () { showError(); });
 		});
 	},
-	
-	registerButtonEvents : function(){
-		var refreshTokenButton = jQuery('#refresh_token_button');
-		var refreshTokenStatus = jQuery('#refresh_token_exists');
-		if (refreshTokenButton) {
-			if (refreshTokenStatus && refreshTokenStatus.val() == 1) {
-				var txt = 'Token existiert';
-				var title = 'Token erneuern?';
-			} else {
-				var txt = 'Token existiert NICHT';
-				var title = 'Token erstellen?';
-			}
-			refreshTokenButton.prop('title', title);
-			refreshTokenButton.html('<strong>'+txt+'</strong>');
-			
-			refreshTokenButton.click(function(e) {
-				e.preventDefault();
-				e.stopPropagation();
-				var progressIndicatorElement = jQuery.progressIndicator({
-					'position' : 'html',
-					'blockInfo' : {
-						'enabled' : true
-					}
-				});
-				
-				
-				var fields = ['provider', 'tenant_id', 'client_id', 'client_secret'];
-				var empty = [];
-				var data = {};
-				jQuery.each(fields, function(key, value) {
-					var tmp = jQuery('#'+value);
-					if (!tmp || tmp.val() == '') {
-						empty.push(value);
-					}
-					data[value] = tmp.val();
-				});
-				if (jQuery(empty).length > 0) {
-					alert('Folgende Werte dürfen nicht leer sein: '+empty.join(', '));
-				} else {
-					data.module = app.getModuleName();
-					data.parent = app.getParentModuleName();
-					data.action = 'CreateoAuthLink';
-					AppConnector.request(data).then(
-						function(data){
-							progressIndicatorElement.progressIndicator({'mode':'hide'});
-							if (data.success) {
-								window.open(data.result, '_blank').focus();
-							}
-						},
-						function(error, err) {
-							progressIndicatorElement.progressIndicator({'mode':'hide'});
-							alert(error);
-						}
-					);
-				}
-			});
-		}
-	},
-	
+
 	registerEvents: function() {
-		var thisInstance = this;
-		
-		if(jQuery('#OutgoingServerForm').length > 0) {
-			thisInstance.registerEditViewEvents();
-			thisInstance.registerButtonEvents();
-		} else {
-			thisInstance.registerDetailViewEvents();
-		}
-			
+		this.registerEditViewEvents();
+		this.registerButtonEvents();
 	}
 
 });

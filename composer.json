@@ -2,6 +2,13 @@
     "name": "crm-now/berlicrm",
     "description": "berlicrm project",
     "type": "project",
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org",
+            "only": ["npm-asset/dhtmlx-gantt"]
+        }
+    ],
     "require": {
         "php": ">=8.2 <8.6",
         "horstoeko/zugferd": "^1.0",
@@ -14,10 +21,13 @@
         "webklex/php-imap": "*",
         "adodb/adodb-php": "^5.22",
         "smarty/smarty": "^5.8",
-        "tecnickcom/tcpdf": "^6.8",
-        "phpoffice/phpspreadsheet": "^5.10"
+        "tecnickcom/tcpdf": "^7.0.29",
+        "phpoffice/phpspreadsheet": "^5.10",
+        "npm-asset/dhtmlx-gantt": "^10.1"
     },
     "scripts": {
+        "post-install-cmd": ["@php include/utils/GanttAssets.php"],
+        "post-update-cmd": ["@php include/utils/GanttAssets.php"],
         "test-openapi": [
             "phpunit tests/Webservices/OpenApiGeneratorTest.php",
             "phpunit tests/Webservices/OpenApiRepositoryContractTest.php"

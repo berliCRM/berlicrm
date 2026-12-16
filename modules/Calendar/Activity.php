@@ -25,6 +25,20 @@ require_once('modules/Calendar/CalendarCommon.php');
 
 // Task is used to store customer information.
 class Activity extends CRMEntity {
+    /** @var string|null Internal field-only board operation; never populated from a request. */
+    private $kanbanFieldUpdate;
+
+    /**
+     * Mark an existing task save after the board has checked permissions and source value.
+     * @param string $field Authorized task status or owner field.
+     * @return void
+     * @throws AppException For another activity type or an unsupported operation.
+     */
+    public function prepareKanbanFieldUpdate($field) {
+        if ($this->mode !== 'edit' || !$this->id || ($this->column_fields['activitytype'] ?? '') !== 'Task'
+            || !in_array($field, array('taskstatus', 'assigned_user_id'), true)) { throw new AppException('LBL_PERMISSION_DENIED'); }
+        $this->kanbanFieldUpdate = $field;
+    }
 	var $db;
 	var $table_name = "vtiger_activity";
 	var $table_index= 'activityid';
@@ -105,9 +119,29 @@ class Activity extends CRMEntity {
 		$this->column_fields = getColumnFields('Calendar');
 	}
 
+    /**
+     * Save activity relations, retaining them during an authorized Kanban field update.
+     * @param string $module Activity module name.
+     * @return void
+     */
 	function save_module($module)
 	{
 		global $adb;
+        if ($this->kanbanFieldUpdate !== null) {
+            // A card move must not rebuild reminders, recurrence, contacts or invitations.
+            if ($this->kanbanFieldUpdate === 'assigned_user_id') {
+                $result = $adb->pquery('SELECT inviteeid FROM vtiger_invitees WHERE activityid=?', array($this->id));
+                if (!$result) { throw new AppException('LBL_KANBAN_SAVE_ERROR'); }
+                $invitees = array();
+                while ($row = $adb->fetchByAssoc($result, -1, false)) { $invitees[] = (int)$row['inviteeid']; }
+                $previousRequest = $_REQUEST;
+                try {
+                    $_REQUEST['inviteesid'] = implode(';', $invitees);
+                    $this->insertIntoSmActivityRel($module, true);
+                } finally { $_REQUEST = $previousRequest; }
+            }
+            return;
+        }
         //Handling module specific save
 		//Insert into seactivity rel
 		$insertion_mode = $this->mode;
@@ -378,11 +412,14 @@ function insertIntoRecurringTable(& $recurObj)
 	}
 
 
-	/** Function to insert values in vtiger_salesmanactivityrel table for the specified module
-  	  * @param $module -- module:: Type varchar
- 	 */
+	/**
+     * Rebuild the owner mapping and optionally retain invitees for a group-owned task.
+     * @param string $module Activity module name.
+     * @param bool $preserveInvitees Preserve invited users even when the owner is a group.
+     * @return void
+     */
 
-  	function insertIntoSmActivityRel($module)
+    function insertIntoSmActivityRel($module, $preserveInvitees = false)
   	{
     		global $adb;
     		global $current_user;
@@ -392,10 +429,12 @@ function insertIntoRecurringTable(& $recurObj)
     		}
 
 		$user_sql = $adb->pquery("select count(*) as count from vtiger_users where id=?", array($this->column_fields['assigned_user_id']));
-    	if($adb->query_result($user_sql, 0, 'count') != 0) {
+        $assignedUserExists = $adb->query_result($user_sql, 0, 'count') != 0;
+        if($assignedUserExists) {
 		$sql_qry = "insert into vtiger_salesmanactivityrel (smid,activityid) values(?,?)";
     		$adb->pquery($sql_qry, array($this->column_fields['assigned_user_id'], $this->id));
-
+        }
+	if ($assignedUserExists || $preserveInvitees) {
 		if(isset($_REQUEST['inviteesid']) && $_REQUEST['inviteesid']!='')
 		{
 			$selected_users_string =  $_REQUEST['inviteesid'];

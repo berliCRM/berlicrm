@@ -422,6 +422,12 @@ class Pdfsettings  extends CRMEntity {
 			}
 
 		}
+
+		if ($event_type === 'module.postinstall' || $event_type === 'module.postupdate') {
+			require_once __DIR__ . '/helpers/PDFDisplaySettings.php';
+			ensurePdfDisplaySetting($adb, 'netpriceshow');
+			ensurePdfDisplaySetting($adb, 'hideemptydiscount');
+		}
 	}
 }
 

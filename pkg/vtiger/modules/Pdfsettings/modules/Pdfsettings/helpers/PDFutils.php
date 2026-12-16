@@ -28,6 +28,13 @@ function return_specific_language_pdf($language, $module) {
 	return $pdf_setting_strings;
 }
 
+/** Ensure the net price setting exists for both new and existing PDF configurations. */
+function ensurePdfNetPriceSetting($adb)
+{
+    require_once __DIR__ . '/PDFDisplaySettings.php';
+    ensurePdfDisplaySetting($adb, 'netpriceshow');
+}
+
 /**	Function used to get the list of PDF configuration settings as a array
  *	@param string $module - module for which the PDF settings is requested
  *	return array $pdfsettings - return all settings as a array
@@ -48,6 +55,8 @@ function getAllPDFDetails ($module)
 	$pdfsettings['dateused'] = $adb->query_result($pdfsettings_result,0,'dateused');
 	$pdfsettings['space_headline'] = $adb->query_result($pdfsettings_result,0,'spaceheadline');
 	$pdfsettings['summaryradio'] = $adb->query_result($pdfsettings_result,0,'summaryradio');
+	$pdfsettings['netpriceshow'] = $adb->query_result($pdfsettings_result, 0, 'netpriceshow') === 'false' ? 'false' : 'true';
+	$pdfsettings['hideemptydiscount'] = $adb->query_result($pdfsettings_result, 0, 'hideemptydiscount') === 'false' ? 'false' : 'true';
 	$pdfsettings['gprodname'] = $adb->query_result($pdfsettings_result,0,'gprodname');
 	$pdfsettings['gproddes'] = $adb->query_result($pdfsettings_result,0,'gproddes');
 	$pdfsettings['gprodcom'] = $adb->query_result($pdfsettings_result,0,'gprodcom');

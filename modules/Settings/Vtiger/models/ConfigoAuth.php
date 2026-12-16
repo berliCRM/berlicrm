@@ -219,19 +219,18 @@ class Settings_Vtiger_oAuth extends Vtiger_Base_Model {
 		return $retArr;
 	}
 
-	/**
-	 * Save signature configuration to database (UPSERT params).
-	 * Also updates vtiger_settings_config.updated_by_user_id.
-	 *
-	 * @param int|bool $enabled
-	 * @param string $signatureHtml
-	 * @return self
-	 */
 	public function save($request) {
-		$db = PearDatabase::getInstance();
+		$values = [];
+		foreach ($this->getData() as $key => $unused) {
+			if ($request->has($key)) {
+				$values[$key] = $request->get($key);
+			}
+		}
+		return $this->saveValues($values);
+	}
 
-		$enabled = (int)$enabled;
-		$signatureHtml = (string)$signatureHtml;
+	public function saveValues(array $values) {
+		$db = PearDatabase::getInstance();
 
 		$configId = (int)$this->get('config_id');
 		if (!$configId) {
@@ -248,10 +247,10 @@ class Settings_Vtiger_oAuth extends Vtiger_Base_Model {
 		$sort = 0;
 		foreach ($constants AS $name => $value) {
 			// only set values that are provided in request
-			if (!$request->has($value)) {
+			if (!array_key_exists($value, $values)) {
 				continue;
 			}
-			$requestValue = $request->get($value);
+			$requestValue = $values[$value];
 			$query = "INSERT INTO vtiger_settings_config_param
 					 (config_id, param_key, param_value, sort_order, updated_at)
 					 VALUES (?, ?, ?, ?, ?)
@@ -262,16 +261,10 @@ class Settings_Vtiger_oAuth extends Vtiger_Base_Model {
 			$params = [$configId, $value, $requestValue, $sort, $now, $requestValue, $sort, $now];
 			$tmp = $db->pquery($query, $params);
 			$sort += 1;
-			if ($tmp) {
-				$this->set($value, $requestValue);
-			} else {
-				// echo "$query<br>";
-				// echo"<pre>";
-				// var_dump($params);
-				// echo "</pre>";
-				// var_dump($db->database->errorMsg());
-				// echo "<hr>";
+			if (!$tmp) {
+				throw new RuntimeException('Unable to save OAuth settings');
 			}
+			$this->set($value, $requestValue);
 		}
 
 		// Touch parent config updated_at + updated_by_user_id

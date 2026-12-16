@@ -8,8 +8,14 @@
  * All Rights Reserved.
  * ************************************************************************************/
 
+/** Project navigation including the editable planning view. @package berliCRM.Project */
 class Project_Module_Model extends Vtiger_Module_Model {
 
+	/**
+	 * Preserve project shortcuts and expose the planner to users with read access.
+	 * @param array $linkParams Current sidebar context.
+	 * @return array Sidebar link models grouped by type.
+	 */
 	public function getSideBarLinks($linkParams) {
 		$linkTypes = array('SIDEBARLINK', 'SIDEBARWIDGET');
 		$links = parent::getSideBarLinks($linkParams);
@@ -31,6 +37,14 @@ class Project_Module_Model extends Vtiger_Module_Model {
 					'linkicon' => '',
 					);
 			}
+		if (Users_Privileges_Model::isPermitted('Project', 'DetailView')) {
+			$quickLinks[] = array(
+				'linktype' => 'SIDEBARLINK',
+				'linklabel' => vtranslate('LBL_GANTT_TITLE', 'Project'),
+				'linkurl' => 'index.php?module=Project&view=Gantt',
+				'linkicon' => '',
+			);
+		}
 		foreach($quickLinks as $quickLink) {
 			$links['SIDEBARLINK'][] = Vtiger_Link_Model::getInstanceFromValues($quickLink);
 		}
@@ -38,10 +52,12 @@ class Project_Module_Model extends Vtiger_Module_Model {
 		return $links;
 	}
 
+	/** @return string Native project task list URL. */
 	public function getTasksListUrl() {
 		$taskModel = Vtiger_Module_Model::getInstance('ProjectTask');
 		return $taskModel->getListViewUrl();
 	}
+    /** @return string Native milestone list URL. */
     public function getMilestonesListUrl() {
 		$milestoneModel = Vtiger_Module_Model::getInstance('ProjectMilestone');
 		return $milestoneModel->getListViewUrl();

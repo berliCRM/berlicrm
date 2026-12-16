@@ -3,7 +3,7 @@
 require_once __DIR__ . '/include/utils/ComposerUpdate.php';
 
 /**
- * Ensures that the application's locked Composer dependencies are available.
+ * Ensures that the application's locked Composer dependencies and PDF fonts are available.
  *
  * The application bootstrap and release updater both use this lockfile-based
  * helper before loading code that depends on vendor/autoload.php.
@@ -30,6 +30,12 @@ function composerBootstrapRuntimePath($type)
         . DIRECTORY_SEPARATOR . 'berlicrm-composer-' . $instanceKey . '-' . $type;
 }
 
+function composerBootstrapIsReady(): bool
+{
+    return is_file(__DIR__ . '/vendor/autoload.php')
+        && BerliCRM_Composer_Update::hasRequiredPdfFonts(__DIR__);
+}
+
 function writeComposerBootstrapStatus($state)
 {
     $allowedStates = array(
@@ -48,21 +54,22 @@ function writeComposerBootstrapStatus($state)
 
 function readComposerBootstrapStatus()
 {
-    if (is_file(__DIR__ . '/vendor/autoload.php')) {
+    if (composerBootstrapIsReady()) {
         return 'complete';
     }
     $contents = @file_get_contents(composerBootstrapRuntimePath('status.json'));
     $status = is_string($contents) ? json_decode($contents, true) : null;
-    return is_array($status) && isset($status['state']) ? $status['state'] : 'checking_environment';
+    $state = is_array($status) ? ($status['state'] ?? null) : null;
+    return $state !== null && $state !== 'complete' ? $state : 'checking_environment';
 }
 
 /**
  * Makes missing dependencies a controlled bootstrap failure instead of letting
- * the application continue without its required Composer autoloader.
+ * the application continue without its required dependencies and generated PDF fonts.
  */
 function bootstrapComposerDependencies()
 {
-    if (is_file(__DIR__ . '/vendor/autoload.php')) {
+    if (composerBootstrapIsReady()) {
         writeComposerBootstrapStatus('complete');
         return;
     }
@@ -76,7 +83,7 @@ function bootstrapComposerDependencies()
     }
 
     try {
-        if (is_file(__DIR__ . '/vendor/autoload.php')) {
+        if (composerBootstrapIsReady()) {
             writeComposerBootstrapStatus('complete');
             return;
         }
@@ -282,7 +289,7 @@ if ($composerBootstrapAction === 'install') {
     }
 }
 
-if (!is_file(__DIR__ . '/vendor/autoload.php')) {
+if (!composerBootstrapIsReady()) {
     if (PHP_SAPI === 'cli') {
         bootstrapComposerDependencies();
     } else {

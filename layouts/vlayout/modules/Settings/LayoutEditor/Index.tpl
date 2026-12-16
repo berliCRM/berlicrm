@@ -31,6 +31,7 @@
             <ul class="nav nav-tabs fontBold massEditTabs">
                 <li class="active"><a data-toggle="tab" href="#detailViewLayout">{vtranslate('LBL_DETAILVIEW_LAYOUT', $QUALIFIED_MODULE)}</a></li>
                 <li class="relatedListTab"><a data-toggle="tab" href="#relatedTabOrder">{vtranslate('LBL_ARRANGE_RELATED_LIST', $QUALIFIED_MODULE)}</a></li>
+                {if $KANBAN_SUPPORTED}<li class="kanbanSettingsTab"><a data-toggle="tab" href="#kanbanSettings">{vtranslate('LBL_KANBAN_SETTINGS', 'Vtiger')}</a></li>{/if}
             </ul>
             <div class="tab-content layoutContent padding20 themeTableColor overflowVisible">
                 <div class="tab-pane active" id="detailViewLayout">
@@ -845,6 +846,7 @@
                 <div class="tab-pane" id="relatedTabOrder">
 
                 </div>
+                {if $KANBAN_SUPPORTED}<div class="tab-pane" id="kanbanSettings" aria-live="polite"></div>{/if}
             </div>
         </div>
     </div>

@@ -33,8 +33,12 @@
 		<link rel="stylesheet" href="libraries/jquery/pnotify/use%20for%20pines%20style%20icons/jquery.pnotify.default.icons.css">
 		<link rel="stylesheet" href="libraries/jquery/datepicker/css/datepicker.css" media="screen">
 		{foreach key=index item=cssModel from=$STYLES}
+            {if $cssModel->getHref() neq 'layouts/vlayout/skins/components.css'}
             <link rel="{$cssModel->getRel()}" href="{vresource_url($cssModel->getHref())}" type="{$cssModel->getType()}" media="{$cssModel->getMedia()}">
+            {/if}
 		{/foreach}
+		{* Shared styles stay available when only the module content is replaced. *}
+		<link rel="stylesheet" href="layouts/vlayout/skins/components.css?v=2" type="text/css" media="all">
 
 		{* For making pages - print friendly *}
 		<style type="text/css">

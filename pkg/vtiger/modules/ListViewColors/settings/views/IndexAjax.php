@@ -33,6 +33,7 @@ class Settings_ListViewColors_IndexAjax_View extends Settings_Vtiger_IndexAjax_V
         $sourceModule = $request->get('source_module');
 		$moduleInstance = Vtiger_Module_Model::getInstance($sourceModule);
 		$moduleFieldInstances = $moduleInstance->getFields();
+		$fieldinfo = array();
 		foreach ($moduleFieldInstances as $fieldobj) {
 			$uitype = $fieldobj->get ('uitype');
 			if (in_array($uitype, self::getSupportedUITypes())) {

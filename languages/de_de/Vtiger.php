@@ -9,8 +9,43 @@
  * Reviewed by crm-now GmbH
  * *********************************************************************************** */
 $languageStrings = array(
+    'LBL_REPORT_GRAPH' => 'Grafische Berichte',
+    'LBL_REPORT_WIDGET_SELECT' => 'Grafischen Bericht auswählen',
+    'LBL_REPORT_WIDGET_EMPTY' => 'Wählen Sie einen grafischen Bericht aus.',
+    'LBL_REPORT_WIDGET_NONE' => 'Es sind keine grafischen Berichte für Sie verfügbar. Erstellen Sie einen grafischen Bericht im Modul Berichte oder prüfen Sie die Freigabe.',
+    'LBL_REPORT_WIDGET_NO_DATA' => 'Für diesen Bericht sind keine Diagrammdaten vorhanden.',
+    'LBL_REPORT_WIDGET_UNAVAILABLE' => 'Der ausgewählte grafische Bericht ist nicht mehr verfügbar oder nicht freigegeben.',
+    'LBL_REPORT_WIDGET_OPEN' => 'Bericht öffnen',
+    'LBL_REPORT_WIDGET_ERROR' => 'Der grafische Bericht konnte nicht geladen oder gespeichert werden.',
+    'LBL_REPORT_WIDGET_INVALID' => 'Bitte wählen Sie einen gültigen grafischen Bericht aus.',
+    // Shared Kanban controls and validation.
+    'LBL_KANBAN_VIEW' => 'Kanban',
+    'LBL_KANBAN_FILTER' => 'Filter',
+    'LBL_KANBAN_ALL' => 'Alle',
+    'LBL_KANBAN_OWNER' => 'Zuständig',
+    'LBL_KANBAN_GROUP' => 'Gruppieren nach',
+    'LBL_KANBAN_SORT' => 'Sortieren nach',
+    'LBL_KANBAN_SORT_RECENT' => 'Zuletzt geändert',
+    'LBL_KANBAN_RESET' => 'Zurücksetzen',
+    'LBL_KANBAN_REFRESH' => 'Aktualisieren',
+    'LBL_KANBAN_LIST' => 'Listenansicht',
+    'LBL_KANBAN_MORE' => 'Weitere laden',
+    'LBL_KANBAN_EDIT' => 'Bearbeiten',
+    'LBL_KANBAN_DETAIL' => 'Datensatz öffnen',
+    'LBL_KANBAN_TASK' => 'Aufgabe anlegen',
+    'LBL_KANBAN_EVENT' => 'Termin anlegen',
+    'LBL_KANBAN_SAVED' => 'Änderung gespeichert.',
+    'LBL_KANBAN_SAVE_ERROR' => 'Die Änderung konnte nicht gespeichert werden. Die bisherige Zuordnung bleibt bestehen.',
+    'LBL_KANBAN_RETRY' => 'Erneut versuchen',
+    'LBL_KANBAN_INVALID_FILTER' => 'Die Filterangaben sind ungültig oder nicht verfügbar.',
+    'LBL_KANBAN_INVALID_MOVE' => 'Diese Zuordnung ist nicht zulässig.',
+    'LBL_KANBAN_DEPENDENCY' => 'Dieses Auswahlfeld ist mit anderen Feldern verknüpft. Bitte den Datensatz über „Bearbeiten“ ändern.',
+    'LBL_KANBAN_JAVASCRIPT' => 'Bitte JavaScript aktivieren oder die Listenansicht verwenden.',
+    'LBL_KANBAN_TRACKING_REQUIRED' => 'Änderungen sind nur mit aktiver ModTracker-Protokollierung möglich. Ohne bestätigten Historieneintrag wird die Änderung nicht gespeichert.',
+
     'LBL_GLOBAL_SEARCH_MODULES_UNAVAILABLE' => 'Die Suche konnte folgende Module nicht durchsuchen. Die übrigen Ergebnisse werden angezeigt:',
     '--None--' => '--ohne--',
+    '--none--' => '--ohne--',
     'Account Name' => 'Organisation',
     'Accounts' => 'Organisationen',
     'Acquired' => 'erworben',
@@ -1146,4 +1181,43 @@ $jsLanguageStrings = array(
     'JS_LENGTHEXCEEDED' => 'der Feldname ist zu lang, bis zu 50 Zeichen sind erlaubt',
 
 );
-?>
+
+// Module-wide Kanban configuration.
+$languageStrings += array(
+    'LBL_KANBAN_SETTINGS' => 'Kanban',
+    'LBL_KANBAN_CONFIG_TITLE' => 'Kanban konfigurieren',
+    'LBL_KANBAN_FIELDS' => 'Kartenfelder',
+    'LBL_KANBAN_AVAILABLE_FIELDS' => 'Verfügbare Kartenfelder',
+    'LBL_KANBAN_ADD_FIELD' => 'Feld hinzufügen',
+    'LBL_KANBAN_REMOVE_FIELD' => 'Feld entfernen',
+    'LBL_KANBAN_MOVE_UP' => 'Nach oben',
+    'LBL_KANBAN_MOVE_DOWN' => 'Nach unten',
+    'LBL_KANBAN_PREVIEW' => 'Kartenvorschau',
+    'LBL_KANBAN_EXAMPLE' => 'Beispielwert',
+    'LBL_KANBAN_DEFAULT_GROUP' => 'Standardgruppierung',
+    'LBL_KANBAN_DEFAULT_SORT' => 'Standardsortierung',
+    'LBL_KANBAN_DEFAULT_DIRECTION' => 'Sortierrichtung',
+    'LBL_KANBAN_DEFAULT_SCOPE' => 'Standardumfang',
+    'LBL_KANBAN_ASC' => 'Aufsteigend',
+    'LBL_KANBAN_DESC' => 'Absteigend',
+    'LBL_KANBAN_RESET_DEFAULTS' => 'Auf Modulstandard zurücksetzen',
+    'LBL_KANBAN_REQUIRED_FIELDS' => 'Datensatzname und Zuständigkeit sind fest enthalten und werden als Titel beziehungsweise im Kartenfuß angezeigt.',
+    'LBL_KANBAN_FIELD_LIMIT' => 'Es sind höchstens sieben Felder einschließlich Datensatzname und Zuständigkeit erlaubt.',
+    'LBL_KANBAN_SAVED_CONFIG' => 'Kanban-Konfiguration für dieses Modul gespeichert.',
+    'LBL_KANBAN_SCHEMA_REQUIRED' => 'Die Kanban-Konfiguration benötigt ein Datenbankupdate. Bitte den Core-Updater db_update.php ausführen.',
+    'LBL_KANBAN_CONFIG_HELP' => 'Diese Vorgaben gelten für alle Benutzer dieses Moduls. Wählen Sie bis zu fünf zusätzliche Kartenfelder und ziehen Sie diese in die gewünschte Reihenfolge. Änderungen an Gruppierung und Sortierung im Board gelten für den aktuellen Aufruf; Filter zurücksetzen stellt diese Modulvorgaben wieder her.',
+    'LBL_KANBAN_INVALID_CONFIG' => 'Die Kanban-Konfiguration enthält ungültige oder nicht verfügbare Felder oder Optionen.',
+    'LBL_KANBAN_MODULE_DEFAULT' => 'Bisheriger Modulstandard'
+);
+
+// Shared task Kanban labels.
+$languageStrings += array(
+    'LBL_KANBAN_COMPLETED' => 'Erledigt',
+    'LBL_KANBAN_CONFIRM_COMPLETED' => 'Diese Aufgabe als erledigt abschließen?',
+    'LBL_KANBAN_SORT_DUE' => 'Fälligkeitsdatum: nächste zuerst',
+    'LBL_KANBAN_SORT_CREATED' => 'Erstelldatum: älteste zuerst',
+    'LBL_KANBAN_SORT_CREATED_DESC' => 'Erstelldatum: neueste zuerst',
+    'LBL_KANBAN_ASSIGN' => 'Zuweisen',
+    'LBL_KANBAN_OWNER_SEARCH' => 'Benutzer oder Gruppe suchen',
+    'LBL_KANBAN_OWNER_LIMIT' => 'Die ersten 50 Treffer werden angezeigt. Bitte die Suche eingrenzen.'
+);

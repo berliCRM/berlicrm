@@ -103,6 +103,9 @@ class Vtiger_Time_UIType extends Vtiger_Base_UIType {
 	 * @return $value
 	 */
 	public function getDisplayValue($value, $record = false, $recordInstance = false) {
+		if (trim((string) $value) === '') {
+			return '';
+		}
 		$userModel = Users_Privileges_Model::getCurrentUserModel();
 		// exclude UI 63 field with different time format  (duration_hours)
 		if (strpos($value, ':') !== false) {
@@ -121,7 +124,10 @@ class Vtiger_Time_UIType extends Vtiger_Base_UIType {
 	 * @return converted value
 	 */
 	public function getEditViewDisplayValue($value) {
-        $dateTimeValueObj = DateTimeField::convertToUserTimeZone($value);
+		if (trim((string) $value) === '') {
+			return '';
+		}
+		$dateTimeValueObj = DateTimeField::convertToUserTimeZone($value);
 		$value = $dateTimeValueObj->format('H:i');
 		return self::getTimeValueInAMorPM($value);
 	}

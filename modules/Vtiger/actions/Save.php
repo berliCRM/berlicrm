@@ -91,16 +91,18 @@ class Vtiger_Save_Action extends Vtiger_Action_Controller {
 
 		$fieldModelList = $moduleModel->getFields();
 		foreach ($fieldModelList as $fieldName => $fieldModel) {
+			if (!empty($recordId) && (int)$fieldModel->getDisplayType() === 4) {
+				continue;
+			}
 			$fieldValue = $request->get($fieldName, null);
 			$fieldDataType = $fieldModel->getFieldDataType();
-			if($fieldDataType == 'time'){
-				$DateTimeValueObj = DateTimeField::convertToDBTimeZone($fieldValue);
-				$Time = $DateTimeValueObj->format('H:i');
-				$fieldValue = Vtiger_Time_UIType::getTimeValueWithSeconds($Time);
-			}
 			if($fieldValue !== null) {
 				if(!is_array($fieldValue)) {
 					$fieldValue = trim($fieldValue);
+				}
+				if ($fieldDataType === 'time' && $fieldValue !== '') {
+					$dbTime = DateTimeField::convertToDBTimeZone($fieldValue)->format('H:i');
+					$fieldValue = Vtiger_Time_UIType::getTimeValueWithSeconds($dbTime);
 				}
 				$recordModel->set($fieldName, $fieldValue);
 			}

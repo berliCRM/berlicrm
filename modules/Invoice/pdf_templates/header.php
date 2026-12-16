@@ -32,7 +32,7 @@ if ($logoradio =='true') {
 // ************* Begin Top-Right Header ***************
 //set location
 $xmargin = '130';
-$ymargin = '45';
+$ymargin = $pdf->getLetterheadContentStartY(45);
 $xdistance = '40';
 $pdf->SetXY($xmargin,$ymargin);
 // define standards
@@ -57,6 +57,12 @@ if ($purpose!='printsn'){
 	//invoice date -content
 	$pdf->SetX($xmargin+$xdistance);
 	$pdf->Cell(20,$pdf->getFontSize(),$invoice_date,0,1);
+	if ($deliveryDateDisplay !== '' && $purpose !== 'savesn') {
+		$pdf->SetX($xmargin);
+		$pdf->Cell(20, $pdf->getFontSize(), $pdf_strings['DELIVERYDATE'], 0, 0);
+		$pdf->SetX($xmargin + $xdistance);
+		$pdf->Cell(20, $pdf->getFontSize(), $deliveryDateDisplay, 0, 1);
+	}
 	//due date - label
 	if ($invoice_status!='Credit Invoice'){
 		if ($valid_till!='') {

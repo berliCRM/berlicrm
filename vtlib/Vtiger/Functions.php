@@ -178,6 +178,10 @@ class Vtiger_Functions {
 
 	protected static $moduleEntityCache = array();
 
+	public static function clearEntityModuleInfoCache(): void {
+		self::$moduleEntityCache = array();
+	}
+
 	static function getEntityModuleInfo($mixed) {
 		$name = NULL;
 		if (is_numeric($mixed)) $name = self::getModuleName($mixed);
@@ -186,6 +190,9 @@ class Vtiger_Functions {
 		if (empty(self::$moduleEntityCache)) {
 			global $adb;
 			$result = $adb->pquery('SELECT fieldname,modulename,tablename,entityidfield,entityidcolumn from vtiger_entityname', array());
+			if ($result === false) {
+				throw new RuntimeException('Could not read CRM entity module metadata.');
+			}
 			while ($row = $adb->fetch_array($result)) {
 				self::$moduleEntityCache[$row['modulename']] = $row;
 			}
@@ -353,18 +360,22 @@ class Vtiger_Functions {
 					$metainfo = self::getEntityModuleInfo($module);
 				}
 
+				if (empty($metainfo['tablename']) || empty($metainfo['entityidfield']) || empty($metainfo['fieldname'])) {
+					return $entityDisplay;
+				}
+
 				$table = $metainfo['tablename'];
 				$idcolumn = $metainfo['entityidfield'];
 				$columns  = explode(',', $metainfo['fieldname']);
 
 				// NOTE: Ignore field-permission check for non-admin (to compute record label).
-				$columnString = count($columns) < 2? $columns[0] :
-					sprintf("concat(%s)", implode(",' ',", $columns));
-
                 $sql = sprintf('SELECT '. implode(',',$columns).', %s AS id FROM %s WHERE %s IN (%s)',
 						 $idcolumn, $table, $idcolumn, generateQuestionMarks($ids));
 
 				$result = $adb->pquery($sql, $ids);
+				if ($result === false) {
+					throw new RuntimeException('Could not read CRM record labels for module ' . $module . '.');
+				}
 
 				while ($row = $adb->fetch_array($result)) {
                     $labelValues = array();
@@ -1416,7 +1427,6 @@ class Vtiger_Functions {
 	 * include\ListView\ListViewController.php and modules/Vtiger/models/RelationListView.php used it.
 	 */
 	public static function getListViewColor($fieldName,$fieldValue, $moduleName, $moduleFieldInstances) {
-		$db = PearDatabase::getInstance();
 		// do it the same way as ListViewColor does to prevent ID issues with Calendar
 		if (!isset($moduleFieldInstances)) {
 			$moduleInstance = Vtiger_Module_Model::getInstance($moduleName);
@@ -1434,22 +1444,18 @@ class Vtiger_Functions {
 			}
 		}
 		
-		if (isset($field)) {
-            $fieldId = $field->get('id');
-
-            $query = 'SELECT listcolor FROM berli_listview_colors WHERE listfieldid = ? AND fieldcontent =?';
-            $result = $db->pquery($query,array($fieldId, decode_html($fieldValue)));
-            if ($result && $db->num_rows($result) > 0) {
-                $rowListColor = $db->query_result($result,0,'listcolor');
-            }
-        }
-
-        if (!isset($rowListColor)) $rowListColor = '';
-
-        // $this->fieldColorMap[$fieldName][$fieldValue] = $rowListColor;
-
-        return $rowListColor;
+		return isset($field) ? self::getListViewColorByFieldId($field->get('id'), $fieldValue) : '';
     }
+
+	public static function getListViewColorByFieldId($fieldId, $fieldValue) {
+		$db = PearDatabase::getInstance();
+		$query = 'SELECT listcolor FROM berli_listview_colors WHERE listfieldid = ? AND fieldcontent = ?';
+		$result = $db->pquery($query, array($fieldId, decode_html($fieldValue)));
+		if ($result && $db->num_rows($result) > 0) {
+			return $db->query_result($result, 0, 'listcolor') ?? '';
+		}
+		return '';
+	}
 
     //
 	/**

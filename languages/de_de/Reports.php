@@ -158,6 +158,7 @@ $languageStrings = array(
     'LBL_REPORT_MODULE_UNAVAILABLE'=>'Gesperrt (Modul %s nicht verfügbar)',
 
 	//charts labels
+	'LBL_GRAPHICAL_REPORT' => 'Grafischer Bericht',
 	'LBL_SELECT_CHART_TYPE' => 'Diagrammtyp wählen',
 	'LBL_CLICK_THROUGH_NOT_AVAILABLE'=>	'Die Durchklicken Funktion steht nicht zur Verfügung, weil Sie mehr als ein Modul ausgewählt haben',
 	'LBL_TOTAL_SUM_OF'=>	'Gesamtsumme der %s',

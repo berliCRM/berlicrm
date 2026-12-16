@@ -140,9 +140,18 @@ class Vtiger_Module_Model extends Vtiger_Module {
 		}
 		$focus->mode = $recordModel->get('mode');
 		$focus->id = $recordModel->getId();
+		$this->prepareSaveEntity($focus, $recordModel);
 		$focus->save($moduleName);
 		return $recordModel->setId($focus->id);
 	}
+
+    /**
+     * Let a module supply internal save context without duplicating entity persistence.
+     * @param CRMEntity $focus Entity populated from the record model.
+     * @param Vtiger_Record_Model $recordModel Record being saved.
+     * @return void
+     */
+    protected function prepareSaveEntity($focus, $recordModel) {}
 
 	/**
 	 * Function to delete a given record model of the current module
@@ -446,7 +455,7 @@ class Vtiger_Module_Model extends Vtiger_Module {
         $fieldList = $this->getFields();
         $quickCreateFieldList = array();
         foreach($fieldList as $fieldName => $fieldModel) {
-            if($fieldModel->isQuickCreateEnabled() && $fieldModel->isEditable()) {
+            if($fieldModel->isQuickCreateEnabled() && $fieldModel->isEditableForRecord(null)) {
                 $quickCreateFieldList[$fieldName] = $fieldModel;
             }
         }

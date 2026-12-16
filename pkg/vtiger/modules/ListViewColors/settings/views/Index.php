@@ -23,15 +23,6 @@ class Settings_ListViewColors_Index_View extends Settings_Vtiger_Index_View {
 		$viewer->view('Index.tpl', $qualifiedModuleName);
 	}
 
-	function getFooterScripts(Vtiger_Request $request) {
-		$headerScriptInstances = parent::getFooterScripts($request);
-		$moduleName = $request->getModule();
-		$jsFileNames = array(
-			"modules.Settings.$moduleName.resources.ListViewColors"
-		);
-		$jsScriptInstances = $this->checkAndConvertJsScripts($jsFileNames);
-		$headerScriptInstances = array_merge($headerScriptInstances, $jsScriptInstances);
-		return $headerScriptInstances;
-	}
+	// Settings_Vtiger_Index_View loads the module script through getHeaderScripts().
 	
 }

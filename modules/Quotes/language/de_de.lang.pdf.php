@@ -14,6 +14,7 @@ $pdf_strings = array(
     'UnitPrice' =>  'E-Preis',
     'LineTotal' => 'Gesamtpreis',
     'VAR_SUBTOTAL' => 'Zwischensumme',
+    'LBL_NETTO_PRICE' => 'Nettopreis:',
     'VAR_SHIPCOST' => 'Versandkosten',
     'Tax' => 'Mwst.',
     'VAR_TOTAL' =>  'Gesamt',

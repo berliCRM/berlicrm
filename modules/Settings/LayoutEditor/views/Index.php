@@ -66,6 +66,8 @@ class Settings_LayoutEditor_Index_View extends Settings_Vtiger_Index_View {
 		$viewer = $this->getViewer($request);
 		$viewer->assign('SQLTYPES', $sqltypes);
 		$viewer->assign('SELECTED_MODULE_NAME', $sourceModule);
+		require_once 'modules/Vtiger/models/KanbanConfig.php';
+		$viewer->assign('KANBAN_SUPPORTED', Vtiger_KanbanConfig_Model::supports($sourceModule));
 		$viewer->assign('SUPPORTED_MODULES',$supportedModulesList);
 		$viewer->assign('SELECTED_MODULE_MODEL', $moduleModel);
 		$viewer->assign('BLOCKS',$blockModels);
@@ -75,6 +77,24 @@ class Settings_LayoutEditor_Index_View extends Settings_Vtiger_Index_View {
 		$viewer->assign('IN_ACTIVE_FIELDS', $inactiveFields);
 		$viewer->view('Index.tpl',$qualifiedModule);
 	}
+
+    /**
+     * Add the shared Kanban settings editor alongside the existing layout editor.
+     * @param Vtiger_Request $request Current settings page request.
+     * @return array<Vtiger_JsScript_Model> Header script models.
+     */
+    public function getHeaderScripts(Vtiger_Request $request): array {
+        return array_merge(parent::getHeaderScripts($request), $this->checkAndConvertJsScripts(array('modules.Settings.LayoutEditor.resources.KanbanSettings')));
+    }
+
+    /**
+     * Load styles scoped to the Kanban configuration tab.
+     * @param Vtiger_Request $request Current settings page request.
+     * @return array Header stylesheet models.
+     */
+    public function getHeaderCss(Vtiger_Request $request): array {
+        return array_merge(parent::getHeaderCss($request), $this->checkAndConvertCssStyles(array('~/layouts/vlayout/skins/components.css')));
+    }
 
 	public function showRelatedListLayout(Vtiger_Request $request): void{
 		$sourceModule = $request->get('sourceModule');

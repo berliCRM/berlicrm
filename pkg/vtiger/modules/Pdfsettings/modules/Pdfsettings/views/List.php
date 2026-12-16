@@ -88,14 +88,11 @@ class Pdfsettings_List_View extends Vtiger_Index_View {
 			$pdfsettings = $adb->pquery($pdfsettings_query,array());
 			$noofpickrows = $adb->num_rows($pdfsettings);
 			for($j = 0; $j < $noofpickrows; $j++) {
-				if ($adb->query_result($pdfsettings,$j,'pdfeditable')==1 and $current_user->is_admin !='on'){
-					$pdfpermission[$fld_module][$adb->query_result($pdfsettings,$j,'pdffieldname')]= 'checked="checked"';
-					$pdfactive[$fld_module][$adb->query_result($pdfsettings,$j,'pdffieldname')]= 'disabled';
-				}
-				else {
-					$pdfpermission[$fld_module][$adb->query_result($pdfsettings,$j,'pdffieldname')]= '';
-					$pdfactive[$fld_module][$adb->query_result($pdfsettings,$j,'pdffieldname')]= '';
-				}
+				$fieldName = $adb->query_result($pdfsettings, $j, 'pdffieldname');
+				$isLocked = $adb->query_result($pdfsettings, $j, 'pdfeditable') == 1;
+				$isDisabled = $isLocked && $current_user->is_admin !== 'on';
+				$pdfpermission[$fld_module][$fieldName] = $isLocked && ($isDisabled || in_array($fieldName, ['netpriceshow', 'hideemptydiscount'], true)) ? 'checked="checked"' : '';
+				$pdfactive[$fld_module][$fieldName] = $isDisabled ? 'disabled' : '';
 			}
 			$pdf_details[$fld_module] = getAllPDFDetails($fld_module);
 			
@@ -194,6 +191,8 @@ class Pdfsettings_List_View extends Vtiger_Index_View {
 			If ($summaryratio[$fld_module] =='') $summaryratio[$fld_module]= 'true';
 			If ($summaryratio[$fld_module] =='true') $summary_selection[$fld_module] = 'checked="checked"';
 			else $summary_selection[$fld_module] = '';
+			$net_price_selection[$fld_module] = $pdf_details[$fld_module]['netpriceshow'] === 'true' ? 'checked="checked"' : '';
+			$hide_empty_discount_selection[$fld_module] = $pdf_details[$fld_module]['hideemptydiscount'] === 'true' ? 'checked="checked"' : '';
 
 			//get footer information
 			$footerradio[$fld_module] = $pdf_details[$fld_module]['footerradio'];
@@ -282,6 +281,8 @@ class Pdfsettings_List_View extends Vtiger_Index_View {
 		$viewer->assign("FONTSIZEADDRESS",$fontsize_address);
 		// assign summary information
 		$viewer->assign("SUMMARYRADIO",$summary_selection);
+		$viewer->assign('NETPRICECHECKED', $net_price_selection);
+		$viewer->assign('HIDEEMPTYDISCOUNTCHECKED', $hide_empty_discount_selection);
 		// assign logo and other information
 		$viewer->assign("LOGORADIO",$logo_selection);
 		$viewer->assign("OWNER",$owner_selection);

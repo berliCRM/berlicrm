@@ -15,6 +15,7 @@
 	    {else}
 			{assign var=RECORD_EXISTS value=true}
 	    {/if}
+		<input type="hidden" id="oauthId" value="{$OAUTH_ID}">
 		<div class="addMailBoxStep">
 	    {foreach key=FIELD_NAME item=FIELD_MODEL from=$FIELDS}
                 {if !$RECORD_MODEL->isFieldEditable($FIELD_MODEL)}
@@ -37,7 +38,7 @@
 		<div class="controls">
 		    {assign var=FIELD_DATA_TYPE value=$FIELD_MODEL->getFieldDataType()}
 		    {if $FIELD_DATA_TYPE eq 'password'}
-                        <input type="password" name="{$FIELD_MODEL->getName()}" {if $RECORD_EXISTS} value="{$RECORD_MODEL->get($FIELD_NAME)}" {/if}
+                        <input type="password" name="{$FIELD_MODEL->getName()}" id="{$FIELD_MODEL->getName()}"{if $RECORD_EXISTS} value="{$RECORD_MODEL->get($FIELD_NAME)}" {/if}
 			{if $FIELD_MODEL->isMandatory()}data-validation-engine="validate[required]"{/if} />
 		{elseif $FIELD_DATA_TYPE eq 'boolean'}
 		    <input type="hidden" name="{$FIELD_MODEL->getName()}" value="0" />
@@ -71,7 +72,7 @@
 		{assign var=RADIO_OPTIONS value=$FIELD_MODEL->getRadioOptions()}
 		{foreach key=RADIO_NAME item=RADIO_VALUE from=$RADIO_OPTIONS}
 		    <label class="radio inline">
-			<input class="radio" type="radio" name="{$FIELD_MODEL->getName()}" value="{$RADIO_NAME}" 
+			<input class="radio" type="radio" name="{$FIELD_MODEL->getName()}" id="{$FIELD_MODEL->getName()}" value="{$RADIO_NAME}" 
 			{if $RECORD_EXISTS} {if $RECORD_MODEL->get($FIELD_NAME) eq $RADIO_NAME} checked {/if}
 			{else}
 			{if $RADIO_NAME eq 'imap4' || $RADIO_NAME eq 'ssl' || $RADIO_NAME eq 'novalidate-cert'} checked {/if} 
@@ -86,6 +87,11 @@
 </div>
 </div>
 {/foreach}
+</div>
+<div class="pull-left" style="margin:20px 0;">
+	<input type="hidden" id="refresh_token_exists" value="{if !empty($OAUTH_DETAILS['hidden_refresh_token'])}1{else}0{/if}">
+	<button class="btn btn-success saveButton" id="refresh_token_button">Token
+	</button>
 </div>
 <div class="pull-right" style="margin:20px 0;">
     <button class="btn btn-success" type="submit" onclick="javascript:Settings_MailConverter_Edit_Js.firstStep()"><strong>{vtranslate('LBL_NEXT', $QUALIFIED_MODULE)}</strong></button>

@@ -17,6 +17,12 @@ class HelpDesk_Module_Model extends Vtiger_Module_Model {
 	 */
 	public function getSideBarLinks($linkParams) {
 		$parentQuickLinks = parent::getSideBarLinks($linkParams);
+		if (Users_Privileges_Model::isPermitted('HelpDesk', 'DetailView')) {
+			$parentQuickLinks['SIDEBARLINK'][] = Vtiger_Link_Model::getInstanceFromValues(array(
+				'linktype' => 'SIDEBARLINK', 'linklabel' => 'LBL_KANBAN_VIEW',
+				'linkurl' => 'index.php?module=HelpDesk&view=Kanban', 'linkicon' => '',
+			));
+		}
 
 		$quickLink = array(
 				'linktype' => 'SIDEBARLINK',

@@ -55,7 +55,12 @@
 			<td class="{$WIDTHTYPE}"><input type="checkbox" value="{$LISTVIEW_ENTRY->getId()}" class="listViewEntriesCheckBox"></td>
 			{foreach key=LISTVIEW_HEADER_KEY item=LISTVIEW_HEADER from=$LISTVIEW_HEADERS}
 				<td nowrap class="{$WIDTHTYPE}">
-					<a href="{$LISTVIEW_ENTRY->getDetailViewUrl()}">{vtranslate($LISTVIEW_ENTRY->get($LISTVIEW_HEADER_KEY), $MODULE)}</a>
+					<a href="{$LISTVIEW_ENTRY->getDetailViewUrl()}">
+						{if $LISTVIEW_HEADER_KEY eq 'reportname' and $LISTVIEW_ENTRY->get('reporttype') eq 'chart'}
+							<i class="icon-signal report-chart-marker" style="margin-right:5px" role="img" title="{vtranslate('LBL_GRAPHICAL_REPORT', $MODULE)|escape:'html'}" aria-label="{vtranslate('LBL_GRAPHICAL_REPORT', $MODULE)|escape:'html'}"></i>
+						{/if}
+						{vtranslate($LISTVIEW_ENTRY->get($LISTVIEW_HEADER_KEY), $MODULE)}
+					</a>
 					{if $LISTVIEW_HEADER@last}
 						</td><td nowrap class="{$WIDTHTYPE}">
 						<div class="pull-right actions">

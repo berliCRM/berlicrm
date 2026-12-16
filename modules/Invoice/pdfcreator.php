@@ -169,9 +169,14 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     $siccode = decode_html($adb->query_result($acc_result, 0, 'siccode'));
 
     $invoice_no = $focus->column_fields['invoice_no'];
-    $deliveryperiod = $focus->column_fields['deliveryperiod'];
-    $deliveryperiod = getValidDisplayDate($deliveryperiod);
-    $deliveryperiod = str_replace("-", ".", (string) $deliveryperiod);
+    $storedDeliveryDate = $focus->column_fields['deliveryperiod'] ?? '';
+    $deliveryDate = DateTimeImmutable::createFromFormat('!Y-m-d', $storedDeliveryDate);
+    $deliveryDateDisplay = '';
+    if ($deliveryDate && $deliveryDate->format('Y-m-d') === $storedDeliveryDate) {
+        $deliveryDateDisplay = str_replace('-', '.', (string) getValidDisplayDate($storedDeliveryDate));
+    } else {
+        $deliveryDate = null;
+    }
     $invoice_buyer_purchaseorder_no = $focus->column_fields['vtiger_purchaseorder']; // buyer purchase order number
     //file_put_contents('logs/ep4812.log', sprintf('%s %s %s', __LINE__, $invoice_no, $invoice_buyer_purchaseorder_no) . PHP_EOL, FILE_APPEND);
     //set currency format
@@ -341,7 +346,12 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     // condition field for last page
     $conditions = decode_html($focus->column_fields["terms_conditions"]);
     // description field for first page
-    $description = str_replace(['$contacts-salutation$', '$contacts-lastname$', '$contacts-firstname$'], [$contact_salutation, $contact_lastname, $contact_firstname], decode_html($focus->column_fields["description"]));
+    $invoiceDescription = str_replace('$invoice-deliveryperiod$', $deliveryDateDisplay, (string) $focus->column_fields['description']);
+    $description = str_replace(
+        ['$contacts-salutation$', '$contacts-lastname$', '$contacts-firstname$'],
+        [$contact_salutation, $contact_lastname, $contact_firstname],
+        decode_html($invoiceDescription)
+    );
 
     // ************************ BEGIN POPULATE DATA ***************************
     //get the Associated Products for this Invoice
@@ -354,9 +364,8 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     $final_details = $associated_products[1]['final_details'];
 
     //getting the Net Total
-    $price_subtotal = $signMultiplier * $final_details["hdnSubTotal"];
-    $price_subtotal_formated = number_format($final_details["hdnSubTotal"], $decimal_precision, $decimals_separator, $thousands_separator);
-    //$price_subtotal_formated = number_format($price_subtotal, $decimal_precision, $decimals_separator, $thousands_separator);
+    $price_subtotal = $final_details["hdnSubTotal"];
+    $price_subtotal_formated = number_format($price_subtotal, $decimal_precision, $decimals_separator, $thousands_separator);
 
     //Final discount amount/percentage
     $discount_amount = $final_details["discountTotal_final"];
@@ -420,9 +429,6 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         $taxtype_listings['percentage' . $tax_count] = $tax_details[$tax_count]['percentage'];
         $taxtype_listings['value' . $tax_count] = '0';
     }
-
-    // custom demand connectware, hide discount if not used
-    $hasDiscount = false;
 
     //Population of current date
     $addyear = strtotime("+0 year");
@@ -500,8 +506,8 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
             $eInvoiceDocument->addDocumentInvoiceReferencedDocument($invoiceReferenceNo, null, new \DateTime($focus->column_fields["inv_date_reference"])); // Reference to original invoice in case of credit note
         }
         // add delivery date, if not empty
-        if (!empty($deliveryperiod)) {
-            $eInvoiceDocument->setDocumentSupplyChainEvent(\DateTime::createFromFormat('d.m.Y', $deliveryperiod));
+        if ($deliveryDate !== null) {
+            $eInvoiceDocument->setDocumentSupplyChainEvent($deliveryDate);
         }
     }
 
@@ -650,9 +656,6 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         $product_line[$j][$pdf_strings['UnitPrice']] = $list_price[$i];
         $product_line[$j][$pdf_strings['Discount']] = $discount_totalformated[$i];
         // custom demand connectware, hide discount if not used
-        if ($discount_total[$i] > 0) {
-            $hasDiscount = true;
-        }
         $product_line[$j][$pdf_strings['LineTotal']] = $prod_total[$i];
 
         $exemptionReason = '';
@@ -899,7 +902,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         // see https://github.com/sprain/php-swiss-qr-bill?tab=readme-ov-file
         $pdfDataObj['invoice_number'] = strval($focus->column_fields['invoice_no']);
         $pdfDataObj['bill_number'] = strval($idnumber);
-        $pdfDataObj['description'] = strval($focus->column_fields['description']);
+        $pdfDataObj['description'] = $invoiceDescription;
         // }
         if ($pdfDataObj['payment']['currency'] != " ") {
             $createpngpath = swissQrCreatepng($pdfDataObj);

@@ -23,10 +23,7 @@ if (!class_exists('PHPMailer\\PHPMailer\\Exception')) {
 	require_once("modules/Emails/PHPMailer/src/Exception.php");
 }
 use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\OAuth;
 use PHPMailer\PHPMailer\SMTP;
-use TheNetworg\OAuth2\Client\Provider\Azure;
-use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 include_once('include/utils/CommonUtils.php');
 include_once('config.inc.php');
 include_once('include/database/PearDatabase.php');
@@ -140,8 +137,8 @@ class Vtiger_Mailer extends PHPMailer {
 	/**
 	 * Constructor
 	 */
-	function __construct() {
-		$this->initialize();
+	function __construct(?array $serverSettings = null, ?array $oauthSettings = null) {
+		$this->initialize($serverSettings, $oauthSettings);
 	}
 
 	/**
@@ -157,103 +154,39 @@ class Vtiger_Mailer extends PHPMailer {
 	 * Initialize this instance
 	 * @access private
 	 */
-	function initialize() {
+	function initialize(?array $serverSettings = null, ?array $oauthSettings = null) {
 		$this->isSMTP();
 
-		global $adb;
-		$result = $adb->pquery("SELECT * FROM vtiger_systems WHERE server_type=?", Array('email'));
-		// check for save in Settings
-		if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'Save' && isset($_REQUEST['server'])) {
-			$this->Host = $_REQUEST['server'];
-			$this->Username = $_REQUEST['server_username'];
-			$this->Password = $_REQUEST['server_password'];
-			$this->SMTPAuth = $_REQUEST['smtp_auth'];
-			$fromValue = $_REQUEST['from_email_field'];
-		} elseif($adb->num_rows($result)) {
-			$this->Host = $adb->query_result($result, 0, 'server');
-			$this->Username = decode_html($adb->query_result($result, 0, 'server_username'));
-			$this->Password = decode_html($adb->query_result($result, 0, 'server_password'));
-			$this->SMTPAuth = $adb->query_result($result, 0, 'smtp_auth');
-			$fromValue = $adb->query_result($result, 0, 'from_email_field');
-		} else {
-			$this->Host = '';
+		if ($serverSettings === null) {
+			$db = PearDatabase::getInstance();
+			$result = $db->pquery('SELECT * FROM vtiger_systems WHERE server_type = ?', ['email']);
+			$serverSettings = $db->num_rows($result) ? $db->query_result_rowdata($result, 0) : [];
 		}
-        
-		if (!empty($this->Host)) {
-			// To support TLS
-			$hostinfo = explode("://", $this->Host);
-			$smtpsecure = $hostinfo[0];
-			if($smtpsecure == 'tls'){
-				$this->SMTPSecure = $smtpsecure;
-				$this->Host = $hostinfo[1];
-			} else {
-				$this->SMTPAutoTLS = false;
-			}
-			// End
-			
-			if(empty($this->SMTPAuth)) $this->SMTPAuth = false;
-			
-			// set CharSet here
-			$this->CharSet = PHPMailer::CHARSET_UTF8;
+		$this->Host = (string) ($serverSettings['server'] ?? '');
+		if ($this->Host === '') {
+			return;
+		}
 
-			$this->ConfigSenderInfo($fromValue);
+		$this->Username = decode_html((string) ($serverSettings['server_username'] ?? ''));
+		$this->Password = decode_html((string) ($serverSettings['server_password'] ?? ''));
+		$this->SMTPAuth = !empty($serverSettings['smtp_auth']);
+		if (str_starts_with($this->Host, 'tls://')) {
+			$this->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+			$this->Host = substr($this->Host, 6);
+		} else {
+			$this->SMTPAutoTLS = false;
+		}
 
-			$this->_serverConfigured = true;
-			// oAuth
-			require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
-			$settingsoAuth = Settings_Vtiger_oAuth::getInstance();
-			$oAuthDetails = $settingsoAuth->getData();
-			// rewrite with $_REQUEST data
-			if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'Save' && isset($_REQUEST['server'])) {
-				$request = new Vtiger_Request($_REQUEST);
-				$settingsoAuth->save($request);
-				$oAuthDetails = $settingsoAuth->getData();
-			}
-			if ($oAuthDetails['provider'] == 'AZURE') {
-				$constants = $settingsoAuth->getClassConstants();
-				if (isset($constants['CONFIG_KEY'])) {
-					unset($constants['CONFIG_KEY']);
-				}
-				if (isset($constants['PARAM_ENABLED'])) {
-					unset($constants['PARAM_ENABLED']);
-				}
-				$present = true;
-				foreach ($constants AS $name => $value) {
-					if (empty($oAuthDetails[$value])) {
-						$present = false;
-						break;
-					}
-				}
-				if ($present) {
-					$this->Host = 'smtp.office365.com';
-					$this->Port = 587;
-					$this->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+		$this->CharSet = PHPMailer::CHARSET_UTF8;
+		$this->ConfigSenderInfo(decode_html((string) ($serverSettings['from_email_field'] ?? '')));
+		$this->_serverConfigured = true;
 
-					$this->SMTPAuth = true;
-					$this->AuthType = 'XOAUTH2';
-					
-					// OAuth2 provider (Azure / Entra ID)
-					// PHPMailer will use the refresh token to fetch/refresh access tokens automatically
-					$scopes = ['offline_access',
-							   'https://outlook.office.com/SMTP.Send'
-							  ];
-					$provider = new Azure([
-						'clientId'               => $oAuthDetails['client_id'],
-						'clientSecret'           => $oAuthDetails['client_secret'],
-						'tenant'                 => $oAuthDetails['tenant_id'],
-						'defaultEndPointVersion' => Azure::ENDPOINT_VERSION_2_0,
-						'scopes'                 => $scopes
-					]);
-
-					$this->setOAuth(new OAuth([
-						'provider'      => $provider,
-						'clientId'      => $oAuthDetails['client_id'],
-						'clientSecret'  => $oAuthDetails['client_secret'],
-						'refreshToken'  => $oAuthDetails['hidden_refresh_token'],
-						'userName'      => $this->Username
-					]));
-				}
-			}
+		require_once 'modules/Settings/Vtiger/models/OutgoingServerOAuth.php';
+		$oauthSettings ??= Settings_Vtiger_oAuth::getInstance()->getData();
+		$provider = $oauthSettings['provider'] ?? '';
+		if ($provider === 'GOOGLE' || ($provider === 'AZURE'
+			&& Settings_Vtiger_OutgoingServerOAuth_Model::hasCredentials($oauthSettings))) {
+			Settings_Vtiger_OutgoingServerOAuth_Model::configureMailer($this, $oauthSettings);
 		}
 	}
 

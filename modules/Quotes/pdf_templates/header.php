@@ -32,7 +32,7 @@ if ($logoradio =='true') {
 // ************* Begin Top-Right Header ***************
 //set location
 $xmargin = '130';
-$ymargin = '45';
+$ymargin = $pdf->getLetterheadContentStartY(45);
 $xdistance = '40';
 $pdf->SetXY($xmargin,$ymargin);
 // define standards

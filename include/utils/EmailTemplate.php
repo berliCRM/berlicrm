@@ -40,7 +40,7 @@ class EmailTemplate {
         $description = preg_replace("/\\$\\$/","$ $",$description);
 		$this->rawDescription = $description;
 		$this->processedDescription = $description;
-        $result = preg_match_all("/\\$(?:[a-zA-Z0-9]+)-(?:[a-zA-Z0-9]+)(?:_[a-zA-Z0-9]+)?(?::[a-zA-Z0-9]+)?(?:_[a-zA-Z0-9]+)?\\$/", $this->rawDescription, $matches);
+        $result = preg_match_all("/\\$(?:[a-zA-Z0-9]+)-[a-zA-Z0-9_]+(?::[a-zA-Z0-9_]+)?\\$/", $this->rawDescription, $matches);
         if($result != 0){
             $templateVariablePair = $matches[0];
             $this->templateFields = Array();
@@ -219,7 +219,7 @@ class EmailTemplate {
 								$values[array_search($column, $fieldColumnMapping)], $this->processedDescription);
 					}
                     // Is process Description will send false even that module don't have reference record set
-                    $this->processedDescription = preg_replace("/\\$(?:[a-zA-Z0-9]+)-(?:[a-zA-Z0-9]+)(?:_[a-zA-Z0-9]+)?(?::[a-zA-Z0-9]+)(?:[a-zA-Z0-9]+)?(?:_[a-zA-Z0-9]+)?\\$/", '', $this->processedDescription);
+                    $this->processedDescription = preg_replace("/\\$(?:[a-zA-Z0-9]+)-[a-zA-Z0-9_]+:[a-zA-Z0-9_]+\\$/", '', $this->processedDescription);                    
 				} else {
 					foreach ($columnList as $column) {
 						$needle = '$' . strtolower($this->module) . '-' . $parentFieldColumnMapping[$params['field']] . ':' . $column . '$';

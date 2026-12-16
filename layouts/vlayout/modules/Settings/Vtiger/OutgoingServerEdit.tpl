@@ -12,6 +12,9 @@
 <div class="container-fluid">
 	<div class="contents row-fluid">
 		{assign var=WIDTHTYPE value=$CURRENT_USER_MODEL->get('rowheight')}
+		{assign var=GOOGLE_SELECTED value=($OAUTH_DETAILS.provider eq 'GOOGLE')}
+		{assign var=MICROSOFT_SELECTED value=($OAUTH_DETAILS.provider eq 'AZURE')}
+		{assign var=OAUTH_SELECTED value=($GOOGLE_SELECTED || $MICROSOFT_SELECTED)}
 		<form id="OutgoingServerForm" class="form-horizontal" data-detail-url="{$MODEL->getDetailViewUrl()}" method="POST">
 			<div class="widget_header row-fluid">
 				<div class="span8"><h3>{vtranslate('LBL_OUTGOING_SERVER', $QUALIFIED_MODULE)}</h3>&nbsp;{vtranslate('LBL_OUTGOING_SERVER_DESC', $QUALIFIED_MODULE)}</div>
@@ -23,12 +26,10 @@
 			<hr>
 	
 			<input type="hidden" name="default" value="false" />
-			<input type="hidden" name="server_port" value="0" />
-			<input type="hidden" name="server_type" value="email" />
-			<input type="hidden" name="id" value="{$MODEL->get('id')}" />
             <input type="hidden" name="smtp_auth" value="0">
 
-			<div class="row-fluid hide errorMessage">
+			<span id="smtp_save_error_label" class="hide">{vtranslate('LBL_SMTP_TEST_FAILED', $QUALIFIED_MODULE)}</span>
+			<div class="row-fluid hide errorMessage" role="alert">
 				<div class="alert alert-error">
 				  {vtranslate('LBL_TESTMAILSTATUS', $QUALIFIED_MODULE)}<strong>{vtranslate('LBL_MAILSENDERROR', $QUALIFIED_MODULE)}</strong>  
 				</div>
@@ -40,61 +41,76 @@
 					<tr class="blockHeader"><th colspan="2" class="{$WIDTHTYPE}">{vtranslate('LBL_MAIL_SERVER_SMTP', $QUALIFIED_MODULE)}</th></tr>
 				</thead>
 				<tbody>
-					<tr><td width="20%" class="{$WIDTHTYPE}"><label class="muted pull-right marginRight10px"><span class="redColor">*</span>{vtranslate('LBL_SERVER_NAME', $QUALIFIED_MODULE)}</label></td>
-						<td class="{$WIDTHTYPE}" style="border-left: none;"><input type="text" name="server" data-validation-engine='validate[required]' value="{$MODEL->get('server')}" /></td></tr>
-					<tr><td class="{$WIDTHTYPE}"><label class="muted pull-right marginRight10px">{vtranslate('LBL_USER_NAME', $QUALIFIED_MODULE)}</label></td>
-						<td class="{$WIDTHTYPE}" style="border-left: none;"><input type="text" name="server_username" value="{$MODEL->get('server_username')}"</td></tr>
-					<tr><td class="{$WIDTHTYPE}"><label class="muted pull-right marginRight10px">{vtranslate('LBL_PASSWORD', $QUALIFIED_MODULE)}</label></td>
-						<td class="{$WIDTHTYPE}" style="border-left: none;"><input type="password" name="server_password" value="{$MODEL->get('server_password')}"</td></tr>
-					<tr><td class="{$WIDTHTYPE}"><label class="muted pull-right marginRight10px">{vtranslate('LBL_FROM_EMAIL', $QUALIFIED_MODULE)}</label></td>
-						<td class="{$WIDTHTYPE}" style="border-left: none;"><input type="text" name="from_email_field" data-validation-engine="validate[funcCall[Vtiger_Base_Validator_Js.invokeValidation]]" data-validator='{json_encode([['name' => 'Email']])}' value="{$MODEL->get('from_email_field')}"</td></tr>
-					<tr><td class="{$WIDTHTYPE}"><label class="muted pull-right marginRight10px">{vtranslate('LBL_REQUIRES_AUTHENTICATION', $QUALIFIED_MODULE)}</label></td>
-						<td class="{$WIDTHTYPE}" style="border-left: none;"><input type="checkbox" name="smtp_auth" {if $MODEL->isSmtpAuthEnabled()}checked{/if}/></td></tr>
+					<tr>
+						<td width="20%"><label for="provider" class="muted pull-right marginRight10px">{vtranslate('LBL_SMTP_AUTH_METHOD', $QUALIFIED_MODULE)}</label></td>
+						<td>
+							<select id="provider" name="provider">
+								<option value="">{vtranslate('LBL_SMTP_STANDARD', $QUALIFIED_MODULE)}</option>
+								{foreach $OAUTH_PROVIDERS as $PROVIDER => $LABEL}
+									<option value="{$PROVIDER}" {if $PROVIDER eq $OAUTH_DETAILS.provider}selected{/if}>{vtranslate($LABEL, $QUALIFIED_MODULE)}</option>
+								{/foreach}
+								{if $OAUTH_DETAILS.provider && $OAUTH_DETAILS.provider neq '-' && !isset($OAUTH_PROVIDERS[$OAUTH_DETAILS.provider])}
+									<option value="{$OAUTH_DETAILS.provider|escape:'html'}" selected>{vtranslate('LBL_SMTP_OAUTH_PROVIDER_UNAVAILABLE', $QUALIFIED_MODULE)}</option>
+								{/if}
+							</select>
+						</td>
+					</tr>
+					<tr>
+						<td><label for="smtp_server" class="muted pull-right marginRight10px">{vtranslate('LBL_SERVER_NAME', $QUALIFIED_MODULE)}</label></td>
+						<td>
+							<input type="text" id="smtp_server" name="server" {if $OAUTH_SELECTED}class="hide" disabled{/if} data-validation-engine="validate[required]" value="{$MODEL->get('server')|escape:'html'}">
+							<span {if !$OAUTH_SELECTED}class="hide"{/if} id="oauth_smtp_host">{if $GOOGLE_SELECTED}smtp.gmail.com:587{elseif $MICROSOFT_SELECTED}smtp.office365.com:587{/if}</span>
+						</td>
+					</tr>
+					<tr>
+						<td><label for="smtp_username" class="muted pull-right marginRight10px">{vtranslate('LBL_USER_NAME', $QUALIFIED_MODULE)}</label></td>
+						<td><input type="text" id="smtp_username" name="server_username" value="{$OAUTH_USERNAME|escape:'html'}"></td>
+					</tr>
+					<tr data-auth="smtp"{if $OAUTH_SELECTED} class="hide"{/if}>
+						<td><label for="smtp_password" class="muted pull-right marginRight10px">{vtranslate('LBL_PASSWORD', $QUALIFIED_MODULE)}</label></td>
+						<td><input type="password" id="smtp_password" name="server_password" {if $OAUTH_SELECTED}disabled{/if} autocomplete="new-password"></td>
+					</tr>
+					<tr>
+						<td><label for="smtp_from" class="muted pull-right marginRight10px">{vtranslate('LBL_FROM_EMAIL', $QUALIFIED_MODULE)}</label></td>
+						<td><input type="text" id="smtp_from" name="from_email_field" data-validation-engine="validate[funcCall[Vtiger_Base_Validator_Js.invokeValidation]]" data-validator='{json_encode([['name' => 'Email']])}' value="{$OAUTH_FROM|escape:'html'}"></td>
+					</tr>
+					<tr data-auth="smtp"{if $OAUTH_SELECTED} class="hide"{/if}>
+						<td><label for="smtp_auth" class="muted pull-right marginRight10px">{vtranslate('LBL_REQUIRES_AUTHENTICATION', $QUALIFIED_MODULE)}</label></td>
+						<td><input type="checkbox" id="smtp_auth" name="smtp_auth" {if $OAUTH_SELECTED}disabled{/if} {if $MODEL->isSmtpAuthEnabled()}checked{/if}></td>
+					</tr>
+					<tr data-auth="azure"{if !$MICROSOFT_SELECTED} class="hide"{/if}>
+						<td><label for="tenant_id" class="muted pull-right marginRight10px">{vtranslate('LBL_SMTP_OAUTH_TENANT', $QUALIFIED_MODULE)}</label></td>
+						<td><input type="text" id="tenant_id" name="tenant_id" {if !$MICROSOFT_SELECTED}disabled{/if} value="{$OAUTH_DETAILS.tenant_id|escape:'html'}"></td>
+					</tr>
+					<tr data-auth="oauth"{if !$OAUTH_SELECTED} class="hide"{/if}>
+						<td><label for="client_id" class="muted pull-right marginRight10px">{vtranslate('LBL_SMTP_OAUTH_CLIENT_ID', $QUALIFIED_MODULE)}</label></td>
+						<td><input type="text" id="client_id" name="client_id" {if !$OAUTH_SELECTED}disabled{/if} value="{$OAUTH_DETAILS.client_id|escape:'html'}"></td>
+					</tr>
+					<tr data-auth="oauth"{if !$OAUTH_SELECTED} class="hide"{/if}>
+						<td><label for="client_secret" class="muted pull-right marginRight10px">{vtranslate('LBL_SMTP_OAUTH_CLIENT_SECRET', $QUALIFIED_MODULE)}</label></td>
+						<td><input type="password" id="client_secret" name="client_secret" {if !$OAUTH_SELECTED}disabled{/if} autocomplete="new-password"></td>
+					</tr>
+					<tr data-auth="oauth"{if !$OAUTH_SELECTED} class="hide"{/if}>
+						<td><span class="muted pull-right marginRight10px">{vtranslate('LBL_SMTP_OAUTH_CALLBACK_URL', $QUALIFIED_MODULE)}</span></td>
+						<td><code>{$OAUTH_CALLBACK_URL|escape:'html'}</code></td>
+					</tr>
+					<tr data-auth="oauth"{if !$OAUTH_SELECTED} class="hide"{/if}>
+						<td></td>
+						<td>
+							<button type="button" class="btn" id="refresh_token_button">{if $GOOGLE_SELECTED}{vtranslate('LBL_SMTP_CONNECT_GOOGLE', $QUALIFIED_MODULE)}{else}{vtranslate('LBL_SMTP_CONNECT_MICROSOFT', $QUALIFIED_MODULE)}{/if}</button>
+							<span id="oauth_google_label" class="hide">{vtranslate('LBL_SMTP_CONNECT_GOOGLE', $QUALIFIED_MODULE)}</span>
+							<span id="oauth_microsoft_label" class="hide">{vtranslate('LBL_SMTP_CONNECT_MICROSOFT', $QUALIFIED_MODULE)}</span>
+							<span id="oauth_link_error_label" class="hide">{vtranslate('LBL_SMTP_OAUTH_FAILED', $QUALIFIED_MODULE)}</span>
+							<span id="oauth_connected" role="status" {if !$OAUTH_AUTHORIZED}class="hide"{/if}>
+								{if $OAUTH_DRAFT}{vtranslate('LBL_SMTP_OAUTH_READY_TO_SAVE', $QUALIFIED_MODULE)}{else}{vtranslate('LBL_SMTP_OAUTH_CONNECTED', $QUALIFIED_MODULE)}{/if}
+							</span>
+						</td>
+					</tr>
 				</tbody>
 			</table>
-			<br>
-			{if $OAUTH_PROVIDERS}
-				<table class="table table-bordered table-condensed themeTableColor">
-					<thead>
-						<tr class="blockHeader">
-							<th colspan="2" class="{$WIDTHTYPE}">oAuth Provider</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr>
-							<td width="20%" class="{$WIDTHTYPE}">
-								<label class="muted pull-right marginRight10px">Anbieter</label>
-							</td>
-							<td class="{$WIDTHTYPE}">
-								<select id="provider" name="provider">
-									<option>-</option>
-									{foreach $OAUTH_PROVIDERS AS $OAUTH_PROVIDER}
-										<option value="{$OAUTH_PROVIDER}" {if $OAUTH_PROVIDER == $OAUTH_DETAILS['provider']}selected{/if}>{$OAUTH_PROVIDER}</option>
-									{/foreach}
-								</select>
-							</td>
-						</tr>
-						{foreach $OAUTH_DETAILS AS $OAUTH_KEY => $OAUTH_VALUE}
-							{if $OAUTH_KEY == 'enabled' || $OAUTH_KEY == 'provider' || strpos($OAUTH_KEY, 'hidden_') === 0}
-								{continue}
-							{/if}
-							<tr>
-								<td width="20%" class="{$WIDTHTYPE}">
-									<label class="muted pull-right marginRight10px">{$OAUTH_KEY}</label>
-								</td>
-								<td class="{$WIDTHTYPE}">
-									<input type="text" name="{$OAUTH_KEY}" id="{$OAUTH_KEY}" value="{$OAUTH_VALUE}">
-								</td>
-							</td>
-							</tr>
-						{/foreach}
-					</tbody>
-				</table>
-				<br>
-				<input type="hidden" id="refresh_token_exists" value="{if !empty($OAUTH_DETAILS['hidden_refresh_token'])}1{else}0{/if}">
-				<button class="btn btn-success saveButton" id="refresh_token_button">
-				</button>
-				<br><br>
+			<p class="alert alert-info{if !$GOOGLE_SELECTED} hide{/if}" data-auth="google">{vtranslate('LBL_SMTP_GOOGLE_NOTE', $QUALIFIED_MODULE)}</p>
+			{if $OAUTH_ERROR}
+				<p class="alert alert-error" role="alert">{vtranslate($OAUTH_ERROR, $QUALIFIED_MODULE)}</p>
 			{/if}
 			<div class="alert alert-info">{vtranslate('LBL_OUTGOING_SERVER_NOTE', $QUALIFIED_MODULE)}</div>
 		</form>

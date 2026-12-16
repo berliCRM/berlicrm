@@ -13,7 +13,7 @@
 class Vtiger_Widget_Model extends Vtiger_Base_Model {
 
 	public function getWidth() {
-		$largerSizedWidgets = array('GroupedBySalesPerson', 'PipelinedAmountPerSalesPerson', 'GroupedBySalesStage', 'Funnel Amount','LeadsByIndustry');
+		$largerSizedWidgets = array('GroupedBySalesPerson', 'PipelinedAmountPerSalesPerson', 'GroupedBySalesStage', 'Funnel Amount','LeadsByIndustry', 'DashReports');
 		$title = $this->getName();
 		if(in_array($title, $largerSizedWidgets)) {
 			$this->set('width', '6');
@@ -62,7 +62,8 @@ class Vtiger_Widget_Model extends Vtiger_Base_Model {
 	 * @return <String>
 	 */
 	public function getUrl() {
-		$url = decode_html($this->get('linkurl')).'&linkid='.$this->get('linkid');
+		$url = decode_html($this->get('linkurl'));
+		if ($this->getName() !== 'DashReports') { $url .= '&linkid='.$this->get('linkid'); }
 		$widgetid = $this->has('widgetid')? $this->get('widgetid') : $this->get('id');
 		if ($widgetid) $url .= '&widgetid=' . $widgetid;
 		return $url;
