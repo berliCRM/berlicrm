@@ -10,36 +10,45 @@
     <div class="span9 addMailBoxBlock">
 	<form class="form-horizontal" id="mailBoxEditView" name="step1">
 	    {assign var=FIELDS value=$MODULE_MODEL->getFields()}
-	    {if empty($RECORD_ID)}
-			{assign var=RECORD_EXISTS value=false}
-	    {else}
-			{assign var=RECORD_EXISTS value=true}
-	    {/if}
+	    {assign var=RECORD_EXISTS value=!empty($RECORD_ID)}
+	    {assign var=USE_OAUTH value=$RECORD_MODEL->get('oauth_type')|lower eq 'office 365'}
 		<input type="hidden" id="oauthId" value="{$OAUTH_ID}">
+		{if $RECORD_EXISTS}
+			<input type="hidden" name="record" value="{$RECORD_MODEL->getId()}" />
+			<input type="hidden" name="scannerOldName" value="{$RECORD_MODEL->getName()}" />
+		{/if}
 		<div class="addMailBoxStep">
+			<div class="control-group" role="group" aria-labelledby="mailboxAuthMethodLabel">
+				<div class="control-label" id="mailboxAuthMethodLabel">{vtranslate('LBL_MAILBOX_AUTH_METHOD', $QUALIFIED_MODULE)}</div>
+				<div class="controls">
+					<label class="radio">
+						<input type="radio" name="oauth_type" value=""{if !$USE_OAUTH} checked{/if} />
+						{vtranslate('LBL_MAILBOX_AUTH_PASSWORD', $QUALIFIED_MODULE)}
+					</label>
+					<label class="radio">
+						<input type="radio" name="oauth_type" value="Office 365"{if $USE_OAUTH} checked{/if} />
+						{vtranslate('LBL_MAILBOX_AUTH_MICROSOFT', $QUALIFIED_MODULE)}
+					</label>
+				</div>
+			</div>
 	    {foreach key=FIELD_NAME item=FIELD_MODEL from=$FIELDS}
-                {if !$RECORD_MODEL->isFieldEditable($FIELD_MODEL)}
+                {if $FIELD_NAME eq 'oauth_type' || !$RECORD_MODEL->isFieldEditable($FIELD_MODEL)}
                     {continue}
                 {/if}
-
-                {if $RECORD_EXISTS}
-                    <input type="hidden" name="record" value="{$RECORD_MODEL->getId()}" />
-                    <input type="hidden" name="scannerOldName" value="{$RECORD_MODEL->getName()}" />
-                {/if}
-
-                <div class="control-group">
+                {assign var=OAUTH_FIELD value=$FIELD_NAME eq 'tenant_id' || $FIELD_NAME eq 'client_id' || $FIELD_NAME eq 'client_secret'}
+                {assign var=FIELD_HIDDEN value=($FIELD_NAME eq 'password' && $USE_OAUTH) || ($OAUTH_FIELD && !$USE_OAUTH)}
+                <div class="control-group"{if $FIELD_NAME eq 'password'} data-mailbox-auth="password"{elseif $OAUTH_FIELD} data-mailbox-auth="oauth"{/if}{if $FIELD_HIDDEN} hidden{/if}>
 		    <div class="control-label">
-                        <label>
-                            <span class="redColor">*</span>&nbsp;
+                        <label{if $FIELD_MODEL->getFieldDataType() eq 'password' || $FIELD_MODEL->getFieldDataType() eq 'string'} for="{$FIELD_NAME}"{/if}>
+                            {if $FIELD_MODEL->isMandatory() || $OAUTH_FIELD}<span class="redColor">*</span>&nbsp;{/if}
                             {vtranslate($FIELD_MODEL->get('label'),$QUALIFIED_MODULE)}
-                        {if $FIELD_MODEL->isMandatory()}{/if}
 		    </label>
 		</div>
 		<div class="controls">
 		    {assign var=FIELD_DATA_TYPE value=$FIELD_MODEL->getFieldDataType()}
 		    {if $FIELD_DATA_TYPE eq 'password'}
-                        <input type="password" name="{$FIELD_MODEL->getName()}" id="{$FIELD_MODEL->getName()}"{if $RECORD_EXISTS} value="{$RECORD_MODEL->get($FIELD_NAME)}" {/if}
-			{if $FIELD_MODEL->isMandatory()}data-validation-engine="validate[required]"{/if} />
+                        <input type="password" name="{$FIELD_MODEL->getName()}" id="{$FIELD_MODEL->getName()}"{if $RECORD_EXISTS} value="{$RECORD_MODEL->get($FIELD_NAME)|escape:'html'}"{/if}
+			{if $FIELD_MODEL->isMandatory()} data-validation-engine="validate[required]"{/if}{if $FIELD_HIDDEN} disabled{/if} />
 		{elseif $FIELD_DATA_TYPE eq 'boolean'}
 		    <input type="hidden" name="{$FIELD_MODEL->getName()}" value="0" />
 		    <input type="checkbox" name="{$FIELD_MODEL->getName()}" 
@@ -81,20 +90,20 @@
 	    </label>
 	{/foreach}
     {else}
-	<input type="text" name="{$FIELD_MODEL->getName()}" 
+	<input type="text" name="{$FIELD_MODEL->getName()}" id="{$FIELD_NAME}"
 	{if $FIELD_MODEL->isMandatory()}data-validation-engine="validate[required]"{/if} value="{$RECORD_MODEL->get($FIELD_NAME)}"/>
 {/if}
 </div>
 </div>
 {/foreach}
 </div>
-<div class="pull-left" style="margin:20px 0;">
-	<input type="hidden" id="refresh_token_exists" value="{if !empty($OAUTH_DETAILS['hidden_refresh_token'])}1{else}0{/if}">
-	<button class="btn btn-success saveButton" id="refresh_token_button">Token
+<div class="pull-left" data-mailbox-auth="oauth"{if !$USE_OAUTH} hidden{/if} style="margin:20px 0;">
+	<button class="btn" type="button" id="refresh_token_button"{if !$USE_OAUTH} disabled{/if}>
+		{vtranslate('LBL_MAILBOX_CONNECT_MICROSOFT', $QUALIFIED_MODULE)}
 	</button>
 </div>
 <div class="pull-right" style="margin:20px 0;">
-    <button class="btn btn-success" type="submit" onclick="javascript:Settings_MailConverter_Edit_Js.firstStep()"><strong>{vtranslate('LBL_NEXT', $QUALIFIED_MODULE)}</strong></button>
+    <button class="btn btn-success" type="submit"><strong>{vtranslate('LBL_NEXT', $QUALIFIED_MODULE)}</strong></button>
     <a class="cancelLink" type="reset" onclick="javascript:window.history.back();">{vtranslate('LBL_CANCEL', $QUALIFIED_MODULE)}</a>
 </div>
 </form>

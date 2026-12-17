@@ -60,8 +60,7 @@ class Vtiger_MailBox {
 		if(empty($serverPort[1])) {
 			if($this->_mailboxsettings['protocol'] == 'pop3') { $port = '110'; }
 			else {
-				if($this->_mailboxsettings['ssltype'] == 'tls' ||
-					$this->_mailboxsettings['ssltype'] == 'ssl') {
+				if($this->_mailboxsettings['ssltype'] == 'ssl') {
 						$port = '993';
 				}
 				else $port = '143';
@@ -146,38 +145,39 @@ class Vtiger_MailBox {
 			]);
 			if ($client->connect()) {
 				$imap = $client;
-				$this->_imapurl = $connecturl;
+				$this->_imapurl = $connectUrl;
 				$this->_folderObject = $client->getFolderByName($folder);
 				if ($this->_folderObject) {
 					$this->_imapfolder = $folder;
 					$isconnected = true;
 				} else {
-					$this->log("Folder not found: $folder", true);
+					$this->log("Folder not found: $folder");
 				}
 			}
 		} else {
-			$this->log("Trying to connect using connecturl $connecturl$folder", true);
-			
+			$this->log("Trying to connect to $server:$port ($folder)");
+			$encryption = $sslType === 'tls' ? 'starttls' : $sslType;
 			$cm = new ClientManager($options = []);
 			$client = $cm->make([
 				'host'          => $server,
 				'port'          => $port,
-				'encryption'    => $protocol,
-				'validate_cert' => $sslMethod,
+				'encryption'    => $encryption,
+				'validate_cert' => $sslMethod === 'validate-cert',
 				'username'      => $userName,
 				'password'      => $password,
-				'protocol'      => 'imap'
+				'protocol'      => $protocol ?: 'imap',
+				'authentication' => null
 			]);
 			if ($client->connect()) {
 				$imap = $client;
-				$this->_imapurl = $connecturl;
+				$this->_imapurl = $connectUrl;
 				$this->_folderObject = $client->getFolderByName($folder);
 				if ($this->_folderObject) {
 					$this->_imapfolder = $folder;
 					$isconnected = true;
-					$this->log("Successfully connected", true);
+					$this->log("Successfully connected");
 				} else {
-					$this->log("Folder not found: $folder", true);
+					$this->log("Folder not found: $folder");
 				}
 			}
 		}

@@ -8,6 +8,13 @@
  * All Rights Reserved.
  *************************************************************************************/
 $languageStrings = array(
+	'LBL_MAILBOX_AUTH_METHOD' => 'Anmeldemethode',
+	'LBL_MAILBOX_AUTH_PASSWORD' => 'IMAP mit Benutzername und Passwort',
+	'LBL_MAILBOX_AUTH_MICROSOFT' => 'Microsoft 365 (OAuth 2.0)',
+	'LBL_MAILBOX_CONNECT_MICROSOFT' => 'Microsoft-Konto verbinden',
+	'tenant_id' => 'Mandanten-ID',
+	'client_id' => 'Client-ID',
+	'client_secret' => 'Client-Secret',
 	'action' => 'Aktion',
 	'ADD_RULES' => 'Regel erstellen',
 	'After Scan' => 'nach Scan',

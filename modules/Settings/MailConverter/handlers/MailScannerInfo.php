@@ -38,6 +38,7 @@ class Vtiger_MailScannerInfo {
 	var $markas = false;
 	// server time_zone
 	var $time_zone = false;
+	var $oauth_type = '';
 
 	// is the scannered enabled?
 	var $isvalid   = false;

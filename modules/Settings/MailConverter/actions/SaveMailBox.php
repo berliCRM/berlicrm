@@ -23,6 +23,10 @@ class Settings_MailConverter_SaveMailBox_Action extends Settings_Vtiger_Index_Ac
 		$recordModel->set('scannerOldName', $request->get('scannerOldName'));
 		$fieldsList = $recordModel->getModule()->getFields();
 		foreach ($fieldsList as $fieldName=>$fieldModel) {
+			if ($recordId && $fieldName === 'password' && !$request->has('password')
+				&& strcasecmp($request->get('oauth_type'), 'Office 365') === 0) {
+				continue;
+			}
 			$recordModel->set($fieldName, $request->get($fieldName));
 		}
 
