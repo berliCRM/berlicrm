@@ -975,118 +975,122 @@ class Vtiger_Module_Model extends Vtiger_Module {
 		return $comments;
 	}
 
-	protected function getRecentModuleTrackerRows($pagingModel, $beforeId = null) {
+	/**
+	 * Read one side of the module feed in the same order used to merge both sources.
+	 */
+	private function getModuleHistoryRows($source, $after, $limit) {
 		$db = PearDatabase::getInstance();
-		$limit = (int) $pagingModel->getPageLimit() + 1;
-		$batchSize = max(50, $limit * 5);
-		$offset = (int) (((int) $beforeId > 0) ? 0 : $pagingModel->getStartIndex());
-		$cursor = (int) $beforeId;
-		$historyRows = array();
-
-		while (count($historyRows) < $limit) {
-			$params = array($this->getName());
-			$cursorCondition = '';
-			if ($cursor > 0) {
-				$cursorCondition = ' AND id < ?';
-				$params[] = $cursor;
-			}
-			$params[] = $offset;
-			$params[] = $batchSize;
-			$result = $db->pquery(
-				'SELECT * FROM vtiger_modtracker_basic FORCE INDEX (modtracker_module_id_idx)' .
-				' WHERE module = ?' . $cursorCondition . ' ORDER BY id DESC LIMIT ?, ?',
-				$params
-			);
-			$rowCount = $db->num_rows($result);
-			if (!$rowCount) break;
-
-			$rows = array();
-			$recordIds = array();
-			for ($i = 0; $i < $rowCount; $i++) {
-				$row = $db->query_result_rowdata($result, $i);
-				$rows[] = $row;
-				$recordIds[(int) $row['crmid']] = (int) $row['crmid'];
-				$cursor = (int) $row['id'];
-			}
-			$activeIds = array();
-			if ($recordIds) {
-				$placeholders = implode(',', array_fill(0, count($recordIds), '?'));
-				$activeResult = $db->pquery('SELECT crmid FROM vtiger_crmentity WHERE deleted = 0 AND crmid IN (' . $placeholders . ')', array_values($recordIds));
-				for ($i = 0; $i < $db->num_rows($activeResult); $i++) {
-					$activeIds[(int) $db->query_result($activeResult, $i, 'crmid')] = true;
-				}
-			}
-			foreach ($rows as $row) {
-				$recordId = (int) $row['crmid'];
-				if (isset($activeIds[$recordId]) && Users_Privileges_Model::isPermitted($row['module'], 'DetailView', $recordId)) {
-					$historyRows[] = $row;
-					if (count($historyRows) >= $limit) break 2;
-				}
-			}
-			if ($rowCount < $batchSize) break;
-			$offset = 0;
+		$module = $this->getName();
+		$isTracker = $source === 1;
+		if ($isTracker) {
+			$time = 'b.changedon';
+			$id = 'b.id';
+			$sql = 'SELECT b.*, e.createdtime AS record_createdtime, e.smcreatorid AS record_creator
+				FROM vtiger_modtracker_basic b
+				STRAIGHT_JOIN vtiger_crmentity e ON e.crmid = b.crmid AND e.deleted = 0
+				WHERE b.module = ?';
+		} else {
+			$time = 'vtiger_crmentity.createdtime';
+			$id = 'c.modcommentsid';
+			$sql = 'SELECT vtiger_crmentity.*, c.*
+				FROM vtiger_modcomments c
+				INNER JOIN vtiger_crmentity ON vtiger_crmentity.crmid = c.modcommentsid AND vtiger_crmentity.deleted = 0
+				INNER JOIN vtiger_crmentity parent ON parent.crmid = c.related_to AND parent.deleted = 0 '
+				. Users_Privileges_Model::getNonAdminAccessControlQuery('ModComments')
+				. ' WHERE parent.setype = ?';
 		}
-
-		return $historyRows;
+		$sql .= " AND $time IS NOT NULL";
+		$entries = array();
+		$batchSize = max(50, $limit);
+		$allowed = array();
+		do {
+			$query = $sql;
+			$params = array($module);
+			if ($after) {
+				if ($source === $after['source']) {
+					$query .= " AND ($time < ? OR ($time = ? AND $id < ?))";
+					array_push($params, $after['time'], $after['time'], $after['id']);
+				} else {
+					$query .= $source > $after['source'] ? " AND $time < ?" : " AND $time <= ?";
+					$params[] = $after['time'];
+				}
+			}
+			$params[] = $batchSize;
+			$result = $db->pquery("$query ORDER BY $time DESC, $id DESC LIMIT ?", $params);
+			$count = $db->num_rows($result);
+			for ($i = 0; $i < $count; $i++) {
+				$row = $db->query_result_rowdata($result, $i);
+				$after = array(
+					'time' => $row[$isTracker ? 'changedon' : 'createdtime'],
+					'source' => $source,
+					'id' => (int) $row[$isTracker ? 'id' : 'modcommentsid'],
+				);
+				$recordId = (int) $row[$isTracker ? 'crmid' : 'related_to'];
+				$allowed[$recordId] ??= Users_Privileges_Model::isPermitted($module, 'DetailView', $recordId);
+				if ($allowed[$recordId]) {
+					$entries[] = $after + array('row' => $row);
+					if (count($entries) === $limit) {
+						return $entries;
+					}
+				}
+			}
+		} while ($count === $batchSize);
+		return $entries;
 	}
 
 	/**
-	 * Function returns comments and recent activities across module
-	 * @param <Vtiger_Paging_Model> $pagingModel
-	 * @param <String> $type - comments, updates or all
-	 * @return <Array>
+	 * Return the module's comments and tracked changes in a single chronological order.
 	 */
-	public function getHistory($pagingModel, $type=false, $beforeId = null) {
-		if(empty($type)) {
-			$type = 'all';
+	public function getHistory($pagingModel, $type = false, $beforeId = null) {
+		$cursor = $beforeId;
+		$type = in_array($type, array('comments', 'updates'), true) ? $type : 'all';
+		$limit = (int) $pagingModel->getPageLimit();
+		$after = null;
+		if (is_string($cursor) && preg_match('/\A(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\|([01])\|([1-9]\d{0,9})\z/D', $cursor, $parts)) {
+			$after = array('time' => $parts[1], 'source' => (int) $parts[2], 'id' => (int) $parts[3]);
 		}
-		//TODO: need to handle security
-		$comments = array();
-		if($type == 'all' || $type == 'comments') {
-			$modCommentsModel = Vtiger_Module_Model::getInstance('ModComments');
-			if($modCommentsModel->isPermitted('DetailView')){
-				$comments = $this->getComments($pagingModel);
+
+		$entries = array();
+		if ($type !== 'comments' && vtlib_isModuleActive('ModTracker')) {
+			$entries = $this->getModuleHistoryRows(1, $after, $limit + 1);
+		}
+		if ($type !== 'updates' && $this->isCommentEnabled()) {
+			$comments = Vtiger_Module_Model::getInstance('ModComments');
+			if ($comments && $comments->isPermitted('DetailView')) {
+				$entries = array_merge($entries, $this->getModuleHistoryRows(0, $after, $limit + 1));
 			}
-			if($type == 'comments') {
-				return $comments;
+		}
+		usort($entries, static function ($left, $right) {
+			return strcmp($right['time'], $left['time'])
+				?: ($right['source'] <=> $left['source'])
+				?: ($right['id'] <=> $left['id']);
+		});
+		$pagingModel->set('hasMore', count($entries) > $limit);
+		$entries = array_slice($entries, 0, $limit);
+		$pagingModel->set('nextCursor', '');
+		if ($entries) {
+			$last = $entries[count($entries) - 1];
+			$pagingModel->set('nextCursor', implode('|', array($last['time'], $last['source'], $last['id'])));
+		}
+
+		$history = array();
+		$trackers = array();
+		foreach ($entries as $entry) {
+			$row = $entry['row'];
+			if ($entry['source'] === 1) {
+				$model = new ModTracker_Record_Model();
+				$model->setData($row)->setParent($row['crmid'], $row['module']);
+				$trackers[] = $model;
+			} else {
+				$model = Vtiger_Record_Model::getCleanInstance('ModComments');
+				$model->setData($row);
 			}
+			$history[] = $model;
 		}
-
-		$rows = $this->getRecentModuleTrackerRows($pagingModel, $type === 'updates' ? $beforeId : null);
-
-		$activites = array();
-		$recordModels = array();
-		$activityRowCount = count($rows);
-		$visibleActivityRows = min($activityRowCount, $pagingModel->getPageLimit());
-		for($i=0; $i<$visibleActivityRows; $i++) {
-			$row = $rows[$i];
-			$modTrackerRecorModel = new ModTracker_Record_Model();
-			$modTrackerRecorModel->setData($row)->setParent($row['crmid'], $row['module']);
-			$recordModels[] = $modTrackerRecorModel;
-			$time = $modTrackerRecorModel->get('changedon') . '-' . $modTrackerRecorModel->get('id');
-			$activites[$time] = $modTrackerRecorModel;
+		if ($trackers) {
+			ModTracker_Record_Model::preloadDetailsAndRelations($trackers);
 		}
-		ModTracker_Record_Model::preloadDetailsAndRelations($recordModels);
-
-		$history = array_merge($activites, $comments);
-
-		$dateTime = array();
-		foreach($history as $time=>$model) {
-				$dateTime[] = $time;
-		}
-
-		if(!empty($history)) {
-			array_multisort($dateTime,SORT_DESC,SORT_STRING,$history);
-			$hasMore = count($history) > $pagingModel->getPageLimit() || $activityRowCount > $pagingModel->getPageLimit();
-			$history = array_slice($history, 0, $pagingModel->getPageLimit());
-			$pagingModel->set('hasMore', $hasMore);
-			if ($type === 'updates' && $visibleActivityRows) {
-				$pagingModel->set('nextCursor', (int) $rows[$visibleActivityRows - 1]['id']);
-			}
-			return $history;
-		}
-		$pagingModel->set('hasMore', false);
-		return false;
+		return $history ?: false;
 	}
 
 	/**

@@ -18,10 +18,9 @@ class Vtiger_History_Dashboard extends Vtiger_IndexAjax_View {
 
 		$moduleName = $request->getModule();
 		$type = $request->get('type');
-		$page = $request->get('page');
-		$cursor = (int) $request->get('cursor');
+		$page = max(1, (int) $request->get('page'));
+		$cursor = $request->get('cursor');
 		$linkId = $request->get('linkid');
-                if( empty($page)) { $page=1; }
 		$pagingModel = new Vtiger_Paging_Model();
 		$pagingModel->set('page', $page);
 		$pagingModel->set('limit', $LIMIT);
@@ -41,7 +40,7 @@ class Vtiger_History_Dashboard extends Vtiger_IndexAjax_View {
 		$viewer->assign('PAGE', $page);
 		$hasMore = (bool) $pagingModel->get('hasMore');
 		$viewer->assign('NEXTPAGE', $hasMore ? $page + 1 : 0);
-		$viewer->assign('NEXTCURSOR', $hasMore ? (int) $pagingModel->get('nextCursor') : 0);
+		$viewer->assign('NEXTCURSOR', $hasMore ? $pagingModel->get('nextCursor') : '');
 		$viewer->assign('COMMENTS_MODULE_MODEL', $modCommentsModel); 
 		
 		$content = $request->get('content');

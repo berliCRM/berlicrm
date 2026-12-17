@@ -34,21 +34,25 @@ class ModTrackerHandler extends VTEventHandler {
                     foreach($delta as $fieldName => $values) {
                         if($fieldName != 'modifiedtime') {
                             if(!$inserted) {
-                                $checkRecordPresentResult = $adb->pquery('SELECT * FROM vtiger_modtracker_basic WHERE 
-                                    crmid = ?', array($recordId));
-                                if(!$adb->num_rows($checkRecordPresentResult) && $data->isNew()) {
-                                    $status = ModTracker::$CREATED;
-                                } else {
-                                    $status = ModTracker::$UPDATED;
+                                $status = ModTracker::$UPDATED;
+                                if ($data->isNew()) {
+                                    // Inventory line items can already have an update entry during creation.
+                                    $existingCreation = $adb->pquery(
+                                        'SELECT 1 FROM vtiger_modtracker_basic WHERE crmid = ? AND module = ? AND status = ? LIMIT 1',
+                                        array($recordId, $moduleName, ModTracker::$CREATED)
+                                    );
+                                    if (!$adb->num_rows($existingCreation)) {
+                                        $status = ModTracker::$CREATED;
+                                    }
                                 }
-                                $this->id = $adb->getUniqueId('vtiger_modtracker_basic');
+                                $id = $adb->getUniqueId('vtiger_modtracker_basic');
                                 $adb->pquery('INSERT INTO vtiger_modtracker_basic(id, crmid, module, whodid, changedon, status)
-                                            VALUES(?,?,?,?,?,?)', Array($this->id, $recordId, $moduleName,
+                                            VALUES(?,?,?,?,?,?)', Array($id, $recordId, $moduleName,
                                             $current_user->id, $newerColumnFields['modifiedtime'], $status));
                                 $inserted = true;
                             }
                             $adb->pquery('INSERT INTO vtiger_modtracker_detail(id,fieldname,prevalue,postvalue) VALUES(?,?,?,?)',
-                                Array($this->id, $fieldName, $values['oldValue'], $values['currentValue']));
+                                Array($id, $fieldName, $values['oldValue'], $values['currentValue']));
                         }
                     }
                 }

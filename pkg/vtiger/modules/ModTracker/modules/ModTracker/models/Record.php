@@ -8,6 +8,7 @@
  * All Rights Reserved.
  * *********************************************************************************** */
 vimport('~~/modules/ModTracker/core/ModTracker_Basic.php');
+require_once 'include/utils/RecordAudit.php';
 
 class ModTracker_Record_Model extends Vtiger_Record_Model {
 
@@ -245,6 +246,16 @@ class ModTracker_Record_Model extends Vtiger_Record_Model {
 			for ($i = 0; $i < $db->num_rows($result); $i++) {
 				$row = $db->query_result_rowdata($result, $i);
 				self::$detailRowsCache[(int) $row['id']][] = $row;
+			}
+		}
+		foreach ($records as $record) {
+			if ($record->isUpdate() && BerliCRM_Record_Audit::isLegacyCreation(
+				$record->get('record_createdtime'),
+				$record->get('record_creator'),
+				$record->get('whodid'),
+				self::$detailRowsCache[(int) $record->get('id')] ?? array()
+			)) {
+				$record->set('status', self::CREATE);
 			}
 		}
 		if ($relationIds) {
