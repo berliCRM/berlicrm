@@ -834,6 +834,8 @@ class Install_InitSchema_Model
         self::addingSalutation();
         self::addNewFields();
         self::addUITypes();
+        self::installSelfBilledInvoiceStatus();
+        self::installSelfBillingIban();
         self::addNewWebservices();
         self::addNewRelatedLists();
         self::addNewConfigEditSettingTables();
@@ -892,6 +894,103 @@ class Install_InitSchema_Model
     {
         require_once 'modules/Settings/Vtiger/models/inactiveUserData.php';
         Settings_Vtiger_inactiveUserData_Model::registerSettingsMenu();
+    }
+
+    public static function installSelfBilledInvoiceStatus(): void
+    {
+        require_once 'modules/Invoice/Invoice.php';
+        $adb = PearDatabase::getInstance();
+        $adb->startTransaction();
+        try {
+            $correction = $adb->pquery(
+                'SELECT invoicestatusid, picklist_valueid, sortorderid
+                   FROM vtiger_invoicestatus WHERE invoicestatus = ? FOR UPDATE',
+                ['Credit Invoice']
+            );
+            $picklist = $adb->pquery('SELECT picklistid FROM vtiger_picklist WHERE name = ?', ['invoicestatus']);
+            if (!$adb->num_rows($correction) || !$adb->num_rows($picklist)) {
+                throw new RuntimeException('The invoice status picklist is missing its correction status.');
+            }
+
+            $status = Invoice::STATUS_SELF_BILLED;
+            $existing = $adb->pquery('SELECT 1 FROM vtiger_invoicestatus WHERE invoicestatus = ?', [$status]);
+            if ($adb->num_rows($existing)) {
+                return;
+            }
+
+            $correctionId = (int) $adb->query_result($correction, 0, 'invoicestatusid');
+            $correctionValueId = (int) $adb->query_result($correction, 0, 'picklist_valueid');
+            $correctionSort = (int) $adb->query_result($correction, 0, 'sortorderid');
+            $picklistId = (int) $adb->query_result($picklist, 0, 'picklistid');
+            $statusId = $adb->getUniqueID('vtiger_invoicestatus');
+            $valueId = $adb->getUniqueID('vtiger_picklistvalues');
+            $sort = $correctionSort + 1;
+
+            // Older installations can have other statuses sharing the correction's sort position.
+            $shiftedStatuses = $adb->pquery(
+                'UPDATE vtiger_invoicestatus SET sortorderid = sortorderid + 2
+                  WHERE sortorderid > ? OR (sortorderid = ? AND invoicestatusid > ?)',
+                [$correctionSort, $correctionSort, $correctionId]
+            );
+            $shiftedRoles = $adb->pquery(
+                'UPDATE vtiger_role2picklist AS entry
+                   JOIN vtiger_role2picklist AS correction
+                     ON correction.roleid = entry.roleid AND correction.picklistid = entry.picklistid
+                   SET entry.sortid = entry.sortid + 2
+                 WHERE entry.picklistid = ? AND correction.picklistvalueid = ?
+                   AND entry.picklistvalueid <> correction.picklistvalueid AND entry.sortid >= correction.sortid',
+                [$picklistId, $correctionValueId]
+            );
+            $insertedStatus = $adb->pquery(
+                'INSERT INTO vtiger_invoicestatus
+                    (invoicestatusid, invoicestatus, presence, picklist_valueid, sortorderid)
+                 VALUES (?, ?, 1, ?, ?)',
+                [$statusId, $status, $valueId, $sort]
+            );
+            $insertedRoles = $adb->pquery(
+                'INSERT INTO vtiger_role2picklist (roleid, picklistvalueid, picklistid, sortid)
+                 SELECT r.roleid, ?, ?, COALESCE(correction.sortid + 1, ?)
+                   FROM vtiger_role AS r
+                   LEFT JOIN vtiger_role2picklist AS correction
+                     ON correction.roleid = r.roleid AND correction.picklistid = ? AND correction.picklistvalueid = ?',
+                [$valueId, $picklistId, $sort, $picklistId, $correctionValueId]
+            );
+            if (!$statusId || !$valueId || !$shiftedStatuses || !$shiftedRoles || !$insertedStatus || !$insertedRoles) {
+                throw new RuntimeException('The self-billed invoice status could not be installed.');
+            }
+        } catch (Throwable $exception) {
+            $adb->database->FailTrans();
+            throw $exception;
+        } finally {
+            $adb->completeTransaction();
+        }
+    }
+
+    public static function installSelfBillingIban(): void
+    {
+        require_once 'modules/Invoice/models/SelfBilling.php';
+        $accounts = Vtiger_Module::getInstance('Accounts');
+        $fieldName = Invoice_SelfBilling::IBAN_FIELD;
+        if (!Vtiger_Field::getInstance($fieldName, $accounts)) {
+            $block = Vtiger_Block::getInstance('LBL_CUSTOM_INFORMATION', $accounts);
+            if (!$block) {
+                $block = new Vtiger_Block();
+                $block->label = 'LBL_CUSTOM_INFORMATION';
+                $accounts->addBlock($block);
+            }
+            $field = new Vtiger_Field();
+            $field->name = $fieldName;
+            $field->label = 'LBL_SELF_BILLING_IBAN';
+            $field->table = 'vtiger_account';
+            $field->columntype = 'VARCHAR(64)';
+            $field->uitype = 1;
+            $field->typeofdata = 'V~O';
+            $block->addField($field);
+        }
+        if (!Vtiger_Field::getInstance($fieldName, $accounts)
+            || !in_array($fieldName, PearDatabase::getInstance()->getColumnNames('vtiger_account'), true)) {
+            throw new RuntimeException('The organization IBAN field for self-billing could not be installed.');
+        }
     }
 
     private static function createProfileAndRole()

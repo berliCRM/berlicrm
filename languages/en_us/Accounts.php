@@ -8,6 +8,7 @@
  * All Rights Reserved.
  *************************************************************************************/
 $languageStrings = array(
+	'LBL_SELF_BILLING_IBAN' => 'IBAN for self-billing',
 	'Account Name' => 'Organization Name',
 	'Account No' => 'Organization Number',
 	'Accounts' => 'Organizations',

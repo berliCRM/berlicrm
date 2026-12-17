@@ -40,7 +40,7 @@ $pdf->SetFont($default_font,'',$font_size_header);
 if ($purpose!='printsn'){
 	//invoice number
 	// invoice number-label
-	if ($invoice_status=='Credit Invoice')
+	if ($isCreditDocument)
 	$pdf->Cell(20,$pdf->getFontSize(),$pdf_strings['CREDITNUMBER'],0,0);
 	else
 	$pdf->Cell(20,$pdf->getFontSize(),$pdf_strings['NUM_FACTURE_NAME'],0,0);
@@ -50,7 +50,7 @@ if ($purpose!='printsn'){
 	//invoice date
 	//invoice date - label
 	$pdf->SetX($xmargin);
-	if ($invoice_status=='Credit Invoice')
+	if ($isCreditDocument)
 	$pdf->Cell(20,$pdf->getFontSize(),$pdf_strings['CREDITDATE'],0,0);
 	else
 	$pdf->Cell(20,$pdf->getFontSize(),$pdf_strings['INVOICEDATE'],0,0);
@@ -64,7 +64,7 @@ if ($purpose!='printsn'){
 		$pdf->Cell(20, $pdf->getFontSize(), $deliveryDateDisplay, 0, 1);
 	}
 	//due date - label
-	if ($invoice_status!='Credit Invoice'){
+	if (!$isCreditDocument){
 		if ($valid_till!='') {
 			$pdf->SetX($xmargin);
 			$pdf->Cell(20,$pdf->getFontSize(),$pdf_strings['VALID_TILL'],0,0);
@@ -72,6 +72,18 @@ if ($purpose!='printsn'){
 			$pdf->SetX($xmargin+$xdistance);
 			$pdf->Cell(20,$pdf->getFontSize(),$valid_till,0,1);
 		}
+	}
+	if ($isSelfBilledInvoice && $purpose !== 'savesn' && $siccode !== '') {
+		$pdf->SetX($xmargin);
+		$pdf->Cell(20, $pdf->getFontSize(), $pdf_strings['RECIPIENT_VAT_NUMBER'], 0, 0);
+		$pdf->SetX($xmargin + $xdistance);
+		$pdf->Cell(20, $pdf->getFontSize(), $siccode, 0, 1);
+	}
+	if (!empty($selfBillingIban)) {
+		$pdf->SetX($xmargin);
+		$pdf->Cell(20, $pdf->getFontSize(), $pdf_strings['RECIPIENT_IBAN'], 0, 0);
+		$pdf->SetX($xmargin + $xdistance);
+		$pdf->MultiCell(30, $pdf->getFontSize(), implode(' ', str_split($selfBillingIban, 4)), 0, 'L');
 	}
 }
 if ($purpose=='printsn'){
@@ -97,13 +109,14 @@ if ($owner =='true'){
 	$pdf->SetX($xmargin+$xdistance);
 	$pdf->Cell(20,$pdf->getFontSize(),decode_html ($owner_firstname).' '.decode_html ($owner_lastname),0,1);
 }
-if ($ownerphone =='true'){
+$ownerPhoneDisplay = trim((string) $owner_phone);
+if ($ownerphone == 'true' && $ownerPhoneDisplay !== '') {
 	//owner label
 	$pdf->SetX($xmargin);
 	$pdf->Cell(20,$pdf->getFontSize(),$pdf_strings['PHONE'],0,0);
 	//owner-content
 	$pdf->SetX($xmargin+$xdistance);
-	$pdf->Cell(20,$pdf->getFontSize(),$owner_phone,0,1);
+	$pdf->Cell(20,$pdf->getFontSize(),$ownerPhoneDisplay,0,1);
 }
 //print requisition# if set
 if ($poname =='true'){
@@ -118,13 +131,14 @@ if ($poname =='true'){
 	}
 }
 // print customer mark if set
-if ($clientid =='true'){
+$customerMarkDisplay = trim(decode_html((string) $customermark));
+if ($clientid == 'true' && $customerMarkDisplay !== '') {
 	// customer number-label
 	$pdf->SetX($xmargin);
 	$pdf->Cell(20,$pdf->getFontSize(),$pdf_strings['YOURSIGN'],0,0);
 	//customer number-content
 	$pdf->SetX($xmargin+$xdistance);
-	$pdf->Cell(20,$pdf->getFontSize(),decode_html ($customermark),0,1);
+	$pdf->Cell(20,$pdf->getFontSize(),$customerMarkDisplay,0,1);
 }
 // used to define the y location for the body
 $ylocation_rightheader= $pdf->GetY();

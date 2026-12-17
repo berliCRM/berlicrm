@@ -24,16 +24,25 @@ class Inventory_DetailView_Model extends Vtiger_DetailView_Model
         $moduleName = $recordModel->getmoduleName();
 
         if (Users_Privileges_Model::isPermitted($moduleName, 'DetailView', $recordModel->getId())) {
+            $isSelfBilledInvoice = $moduleName === 'Invoice' && $recordModel->get('invoicestatus') === Invoice::STATUS_SELF_BILLED;
             $detailViewLinks = array(
-                'linklabel' => vtranslate('LBL_EXPORT_TO_PDF', $moduleName),
+                'linklabel' => vtranslate($isSelfBilledInvoice ? 'LBL_SELF_BILLING_PRINT_PDF' : 'LBL_EXPORT_TO_PDF', $moduleName),
                 'linkurl' => $recordModel->getExportPDFURL(),
                 'linkicon' => ''
                         );
             $linkModelList['DETAILVIEW'][] = Vtiger_Link_Model::getInstanceFromValues($detailViewLinks);
             if ($moduleName == 'Invoice') {
+                if ($isSelfBilledInvoice) {
+                    $linkModelList['DETAILVIEW'][] = Vtiger_Link_Model::getInstanceFromValues([
+                        'linktype' => 'DETAILVIEW',
+                        'linklabel' => vtranslate('LBL_EXPORT_SELF_BILLING_ZUGFERD', $moduleName),
+                        'linkurl' => $recordModel->getExportPDFUrl('ExportZugferd'),
+                        'linkicon' => '',
+                    ]);
+                }
                 //crm-now: XML export added
                 $detailViewLinks = array(
-                    'linklabel' => vtranslate('LBL_EXPORT_TO_XML', $moduleName),
+                    'linklabel' => vtranslate($isSelfBilledInvoice ? 'LBL_SELF_BILLING_XRECHNUNG' : 'LBL_EXPORT_TO_XML', $moduleName),
                     'linkurl' => $recordModel->getExportPDFURL('ExportXML'),
                     'linkicon' => ''
                 );
