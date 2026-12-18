@@ -501,13 +501,14 @@ class Settings_Profiles_Record_Model extends Settings_Vtiger_Record_Model {
 		$actionPermissions = array();
 		$actionPermissions = $permissions['actions'];
 		$actionEnabled = false;
+		$specialHandling = ['Reports', 'Emails'];
 		if($moduleModel->isEntityModule() || $moduleModel->isUtilityActionEnabled()) {
 			if($actionPermissions || $moduleModel->isUtilityActionEnabled()) {
 				$actionIdsList = Vtiger_Action_Model::$standardActions;
 				unset($actionIdsList[3]);
 				// prevent standard actions from blocking Reports delete
 				$availableActionIds = array();
-				if ($moduleModel->getName() != 'Reports') {
+				if (!in_array($moduleModel->getName(), $specialHandling)) {
 					$availableActionIds = array_keys($actionIdsList);
 				}
 
@@ -532,7 +533,7 @@ class Settings_Profiles_Record_Model extends Settings_Vtiger_Record_Model {
 				}
 
 				//Update process
-				if (is_array($profileActionPermissions) && count ($profileActionPermissions) > 0 && $moduleModel->getName() != 'Reports') {
+				if (is_array($profileActionPermissions) && count ($profileActionPermissions) > 0 && !in_array($moduleModel->getName(), $specialHandling)) {
 					//Standard permissions
 					$actionsUpdateQuery = 'UPDATE vtiger_profile2standardpermissions SET permissions = CASE ';
 					$params = [];
