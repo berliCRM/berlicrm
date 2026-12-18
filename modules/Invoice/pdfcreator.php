@@ -23,10 +23,14 @@ function createpdffile($idnumber, $purpose = '', $path = __DIR__ . '/', $current
     if ($format !== null && (!is_string($format) || !in_array($format, ['pdf', 'zugferd', 'xrechnung'], true) || $purpose !== 'save')) {
         throw new InvalidArgumentException('Stored format requires save and pdf, zugferd or xrechnung.');
     }
+    if ($purpose === 'ExportZugferd') {
+        $purpose = 'print';
+        $format = 'zugferd';
+    }
     if ($format !== null && $format !== 'pdf' && !is_dir('vendor/horstoeko')) {
         throw new RuntimeException('The installed horstoeko e-invoice library is required.');
     }
-    if ($format !== null) {
+    if ($format !== null && $purpose === 'save') {
         $resolvedPath = realpath($path);
         if ($resolvedPath === false || !is_dir($resolvedPath) || !is_writable($resolvedPath)) {
             throw new RuntimeException('Stored invoice destination must be a writable directory.');
@@ -157,7 +161,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     $focus->retrieve_entity_info($id, "Invoice");
 
     // get several values from the account: account name, buyer reference, account number
-    $sql = "select accountname, buyerreference, account_no, siccode, email1 from  vtiger_account where accountid= ?";
+    $sql = "select accountname, buyerreference, account_no, siccode, email1, phone from vtiger_account where accountid = ?";
     $acc_result = $adb->pquery($sql, [$focus->column_fields['account_id']]);
     $account_name = decode_html($adb->query_result($acc_result, 0, 'accountname'));
     $account_no = decode_html($adb->query_result($acc_result, 0, 'account_no'));
@@ -166,7 +170,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         $buyer_reference = $account_no;
     }
     $account_email = decode_html($adb->query_result($acc_result, 0, 'email1'));
-    $siccode = decode_html($adb->query_result($acc_result, 0, 'siccode'));
+    $siccode = trim(decode_html((string) $adb->query_result($acc_result, 0, 'siccode')));
 
     $invoice_no = $focus->column_fields['invoice_no'];
     $storedDeliveryDate = $focus->column_fields['deliveryperiod'] ?? '';
@@ -219,6 +223,19 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
 
     // credit note?
     $invoice_status = $focus->column_fields["invoicestatus"];
+    $isSelfBilledInvoice = $invoice_status === Invoice::STATUS_SELF_BILLED;
+    $isCreditDocument = $isSelfBilledInvoice || $invoice_status === 'Credit Invoice';
+    $showPaymentQr = $qr_feature && !$isSelfBilledInvoice;
+    if ($isSelfBilledInvoice) {
+        $requestedEInvoice = $purpose === 'ExportXML' || in_array($format, ['xrechnung', 'zugferd'], true);
+        if ($requestedEInvoice && !$eInvoice) {
+            throw new RuntimeException('The installed horstoeko e-invoice library is required.');
+        }
+        $eInvoice = $requestedEInvoice;
+        if ($eInvoice) {
+            require_once 'modules/Invoice/models/SelfBilling.php';
+        }
+    }
     // set pdf information
     if ($invoice_status == 'Credit Invoice') {
         $doc_name = 'CREDIT';
@@ -226,8 +243,8 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         $invoiceReferenceNo = $focus->column_fields["inv_no_reference"]; // reference to original invoice number TT1452
         $signMultiplier = -1;
     } else {
-        $doc_name = 'FACTURE';
-        $invoiceTypeCode = 380;
+        $doc_name = $isSelfBilledInvoice ? 'SELF_BILLED' : 'FACTURE';
+        $invoiceTypeCode = $isSelfBilledInvoice ? 389 : 380;
         $invoiceReferenceNo = '';
         $signMultiplier = 1;
     }
@@ -447,15 +464,11 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     }
     // ************************ END POPULATE DATA ***************************
 
+    $selfBillingIban = '';
     if ($eInvoice) {
-        if (trim((string)$bank_iban) === '') {
+        if (!$isSelfBilledInvoice && trim((string)$bank_iban) === '') {
             throw new RuntimeException('E-invoice SEPA payment requires the organization IBAN (bankiban).');
         }
-        // get country ISO code from country name
-        $org_country_iso = getCountryISOCode($org_country);
-        // get bill country ISO code from bill country name
-        $bill_country_iso = getCountryISOCode($bill_country);
-
         if ($purpose == 'ExportXML' || $format === 'xrechnung') {
             $eInvoiceDocument = horstoeko\zugferd\ZugferdDocumentBuilder::CreateNew(horstoeko\zugferd\ZugferdProfiles::PROFILE_XRECHNUNG_3);
         } elseif ($format === 'zugferd' || ($format === null && $default_export_e_invoice == "zugferd")) {
@@ -472,34 +485,59 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         $eInvoiceDocument->setDocumentInformation(
             $invoice_no,
             $invoiceTypeCode,
-            \DateTime::createFromFormat('d.m.Y', $invoice_date),
-            "EUR" // BT-5 invoice currency
+            $isSelfBilledInvoice ? Invoice_SelfBilling::date((string) $focus->column_fields['invoicedate'], 'Invoice Date') : \DateTime::createFromFormat('d.m.Y', $invoice_date),
+            $isSelfBilledInvoice ? Invoice_SelfBilling::currency((string) $currency_code) : 'EUR'
         );
 
         if (trim($description) !== '') {
             $eInvoiceDocument->addDocumentNote($description); // BT-22 invoice note
         }
 
-        $eInvoiceDocument
-            ->addDocumentNote($org_name . ' | ' . $org_address . ' | ' . $org_code . ' ' . $org_city . ' | ' . $org_country . ' | ' . $org_management . ' | ' . $org_taxid, null, 'REG')
-            ->setDocumentSupplyChainEvent(\DateTime::createFromFormat('d.m.Y', $invoice_date))
-            ->setDocumentSeller($org_name, $org_taxid)
-            ->addDocumentSellerGlobalId($org_taxid, "0088") // ! should be german HRB number instead of $org_taxid
-            // ->addDocumentSellerGlobalId($HRB, "9930") // ! should be german HRB number instead of $org_taxid
-            ->addDocumentSellerTaxRegistration("VA", $org_vatid)
-            ->addDocumentPaymentTerm($conditions, \DateTime::createFromFormat('d.m.Y', $valid_till))
-            ->setDocumentSellerAddress($org_address, "", "", $org_code, $org_city, $org_country_iso)
-            // ->setDocumentSellerContact($owner_firstname . ' ' . $owner_lastname, "", $org_phone, $org_fax, $owner_mail) // CII-SR-236: FaxUniversalCommunication should not be present
-            ->setDocumentSellerContact($owner_firstname . ' ' . $owner_lastname, "", $org_phone, '', $owner_mail)
-            // ->setDocumentBuyer($contact_salutation . " " . $contact_firstname . " " . $contact_lastname, $account_no)
-            ->setDocumentBuyer($account_name, $account_no)
-            ->setDocumentBuyerReference($buyer_reference)
-            ->setDocumentSellerCommunication('EM', $owner_mail)
-            ->setDocumentBuyerCommunication('EM', $account_email)
-            ->setDocumentBuyerOrderReferencedDocument($invoice_buyer_purchaseorder_no, null)
-            ->setDocumentBuyerAddress($bill_street, "", "", $bill_code, $bill_city, $bill_country_iso)
-            // ->addDocumentTax("S", "VAT", $price_subtotal, ($price_total - $price_subtotal), number_format($group_total_tax_percent, 0), null, null, $price_subtotal)
-            ->addDocumentPaymentMean(horstoeko\zugferd\codelists\ZugferdPaymentMeans::UNTDID_4461_58, null, null, null, null, null, $bank_iban, null, null, null);
+        if ($isSelfBilledInvoice) {
+            $selfBillingIban = Invoice_SelfBilling::populateParties(
+                $eInvoiceDocument,
+                $focus->column_fields['account_id'],
+                [
+                    'name' => $account_name, 'street' => $bill_street, 'postcode' => $bill_code,
+                    'city' => $bill_city, 'country' => $bill_country, 'tax' => $siccode,
+                    'email' => $account_email, 'phone' => $adb->query_result($acc_result, 0, 'phone'),
+                ],
+                $organizationDetails,
+                (string) $owner_mail,
+                $invoice_no,
+                (string) $invoice_buyer_purchaseorder_no
+            );
+            $selfBillingDueDate = trim((string) $focus->column_fields['duedate']);
+            if ($selfBillingDueDate !== '' || trim($conditions) !== '') {
+                $eInvoiceDocument->addDocumentPaymentTerm(
+                    trim($conditions) ?: null,
+                    $selfBillingDueDate === '' ? null : Invoice_SelfBilling::date($selfBillingDueDate, 'Due Date')
+                );
+            }
+        } else {
+            $org_country_iso = getCountryISOCode($org_country);
+            $bill_country_iso = getCountryISOCode($bill_country);
+            $eInvoiceDocument
+                ->addDocumentNote($org_name . ' | ' . $org_address . ' | ' . $org_code . ' ' . $org_city . ' | ' . $org_country . ' | ' . $org_management . ' | ' . $org_taxid, null, 'REG')
+                ->setDocumentSupplyChainEvent(\DateTime::createFromFormat('d.m.Y', $invoice_date))
+                ->setDocumentSeller($org_name, $org_taxid)
+                ->addDocumentSellerGlobalId($org_taxid, "0088") // ! should be german HRB number instead of $org_taxid
+                // ->addDocumentSellerGlobalId($HRB, "9930") // ! should be german HRB number instead of $org_taxid
+                ->addDocumentSellerTaxRegistration("VA", $org_vatid)
+                ->addDocumentPaymentTerm($conditions, \DateTime::createFromFormat('d.m.Y', $valid_till))
+                ->setDocumentSellerAddress($org_address, "", "", $org_code, $org_city, $org_country_iso)
+                // ->setDocumentSellerContact($owner_firstname . ' ' . $owner_lastname, "", $org_phone, $org_fax, $owner_mail) // CII-SR-236: FaxUniversalCommunication should not be present
+                ->setDocumentSellerContact($owner_firstname . ' ' . $owner_lastname, "", $org_phone, '', $owner_mail)
+                // ->setDocumentBuyer($contact_salutation . " " . $contact_firstname . " " . $contact_lastname, $account_no)
+                ->setDocumentBuyer($account_name, $account_no)
+                ->setDocumentBuyerReference($buyer_reference)
+                ->setDocumentSellerCommunication('EM', $owner_mail)
+                ->setDocumentBuyerCommunication('EM', $account_email)
+                ->setDocumentBuyerOrderReferencedDocument($invoice_buyer_purchaseorder_no, null)
+                ->setDocumentBuyerAddress($bill_street, "", "", $bill_code, $bill_city, $bill_country_iso)
+                // ->addDocumentTax("S", "VAT", $price_subtotal, ($price_total - $price_subtotal), number_format($group_total_tax_percent, 0), null, null, $price_subtotal)
+                ->addDocumentPaymentMean(horstoeko\zugferd\codelists\ZugferdPaymentMeans::UNTDID_4461_58, null, null, null, null, null, $bank_iban, null, null, null);
+        }
         // ->addDocumentPaymentTerm($description);
 
         if (!empty($invoiceReferenceNo)) {
@@ -672,6 +710,9 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
             if ($final_details['taxtype'] == 'group') {
                 $thisItemTaxPercent = $group_total_tax_percent;
             }
+            if ($isSelfBilledInvoice && ((float) $thisItemTaxPercent <= 0 || $eQuantity <= 0 || $unitPriceNetBT146 < 0)) {
+                throw new RuntimeException(vtranslate('LBL_SELF_BILLING_LINE_DATA', 'Invoice'));
+            }
             if ($thisItemTaxPercent == 0.00) {
                 $vatCatCode = 'E'; // exempt
                 $exemptionReason = 'VAT-exempt supply';
@@ -728,6 +769,9 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         }
         if ($eCharge != 0) {
             $shippingRate = (float)$sh_tax_percent;
+            if ($isSelfBilledInvoice && $shippingRate <= 0) {
+                throw new RuntimeException(vtranslate('LBL_SELF_BILLING_LINE_DATA', 'Invoice'));
+            }
             $shippingCategory = $shippingRate == 0 ? 'E' : 'S';
             $key = $shippingCategory . ':' . (string)$shippingRate;
             if (!isset($eVatBuckets[$key])) $eVatBuckets[$key] = ['category'=>$shippingCategory, 'rate'=>$shippingRate, 'basis'=>0.0];
@@ -742,12 +786,18 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         }
         $eTaxBasis = round($eLineSum - $eAllowance + $eCharge, 2);
         $eGrandTotal = round($eTaxBasis + $totalTaxAmmount, 2);
-        $eStoredGrandTotal = round(abs((float)$price_total), 2);
+        $eStoredGrandTotal = round($isSelfBilledInvoice ? (float) $focus->column_fields['hdnGrandTotal'] : abs((float) $price_total), 2);
         if (!is_finite($eGrandTotal) || !is_finite($eStoredGrandTotal) || abs($eGrandTotal - $eStoredGrandTotal) > 0.005) {
             throw new RuntimeException('E-invoice totals do not reconcile with the stored invoice total. Unrepresented adjustments or mixed-sign lines require correction or normal PDF output.');
         }
         $ePrepaid = round(abs((float)$invoice_received), 2);
         $ePayable = round($eGrandTotal - $ePrepaid, 2);
+        if ($isSelfBilledInvoice && ($invoice_received < 0 || $ePayable < 0)) {
+            throw new RuntimeException(vtranslate('LBL_SELF_BILLING_PAYMENT_AMOUNT', 'Invoice'));
+        }
+        if ($isSelfBilledInvoice && $ePayable > 0 && $selfBillingDueDate === '' && trim($conditions) === '') {
+            throw new RuntimeException(vtranslate('LBL_SELF_BILLING_PAYMENT_TERM', 'Invoice'));
+        }
         $eInvoiceDocument->setDocumentSummation(
             $eGrandTotal,
             $ePayable,
@@ -814,7 +864,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
 
 
 
-    if ($qr_feature == true) {
+    if ($showPaymentQr) {
         //$bank_iban
         // 		//Function for generating a random IBAN
         // 		function generateUniqueIBAN() {
@@ -914,6 +964,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     // create new PDF document
     //$pdf = new PDF( 'P', 'mm', 'A4' );
     $pdf = berli_invoicePdfObject($format !== null);
+    $pdf->showCompanyBankDetails = $selfBillingIban === '';
     if ($purpose == 'printsn' or $purpose == 'savesn') {
         $doc_name = 'SALESNOTE';
     }
@@ -937,7 +988,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     $export_org = strtolower($account_name);
     $export_org = sanitizeUploadFileName($export_org, $upload_badext);
 
-    if ($qr_feature) {
+    if ($showPaymentQr) {
         $pdf->AddPage();
         $imagewidth = 50;
         $imageheight = 50;
@@ -978,6 +1029,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
 
     $createdOutputPdfName = '';
     $createdOutputPdfPath = '';
+    $isDownload = $purpose === 'print' || $purpose === 'printsn';
     if ($purpose == 'save' || $purpose == 'savesn') {
         // save PDF file at Invoice
         if ($purpose == 'savesn') {
@@ -989,22 +1041,22 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         }
     }
     // issue pdf
-    elseif ($purpose == 'print' || $purpose == 'printsn') {
-        // option: push pdf to the browser
-        if ($purpose == 'printsn') {
+    elseif ($isDownload) {
+        if (ob_get_level() > 0) {
             ob_end_clean();
-            $createdOutputPdfName = sanitizeUploadFileName(
-                $invoice_no . '_' . $export_org . '_' . $pdf_strings['SALESNOTE'] . '_' . $date_issued . '.pdf',
-                []
-            );
-            $createdOutputPdfPath = sys_get_temp_dir() . '/' . $createdOutputPdfName;
-        } else {
-            ob_end_clean();
-            $createdOutputPdfName = sanitizeUploadFileName(
-                $invoice_no . '_' . $export_org . '_' . $pdf_strings['FACTURE'] . '_' . $date_issued . '.pdf',
-                []
-            );
-            $createdOutputPdfPath = sys_get_temp_dir() . '/' . $createdOutputPdfName;
+        }
+        $downloadType = $purpose === 'printsn' ? 'SALESNOTE' : 'FACTURE';
+        $downloadLabel = $pdf_strings[$downloadType];
+        if ($isSelfBilledInvoice && $purpose === 'print') {
+            $downloadLabel = $pdf_strings['SELF_BILLED_FILE'] . ($eInvoice ? '_ZUGFeRD' : '');
+        }
+        $createdOutputPdfName = sanitizeUploadFileName(
+            $invoice_no . '_' . $export_org . '_' . $downloadLabel . '_' . $date_issued . '.pdf',
+            []
+        );
+        $createdOutputPdfPath = tempnam(sys_get_temp_dir(), 'berli-invoice-pdf-');
+        if ($createdOutputPdfPath === false) {
+            throw new RuntimeException('Cannot allocate an invoice PDF temporary file.');
         }
     } elseif ($purpose == 'send') {
         // option: send pdf with mail
@@ -1016,34 +1068,47 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
         $createdOutputPdfPath = $path . $createdOutputPdfName;
     }
 
-    $pdf->Output($createdOutputPdfPath, 'F'); // create PDF to file
-
-    //
-    // * do only if it is an e-invoice
-    //
-    if ($eInvoice) {
-        $mergeToPdf = $eInvoiceXmlFile . '.pdf';
-        if (!file_exists($eInvoiceXmlFile) || !file_exists($createdOutputPdfPath)) {
-            throw new \Exception("XML and/or PDF does not exist");
+    try {
+        if ($isDownload) {
+            // Write to the allocated file directly so TCPDF cannot change its basename.
+            $pdfData = $pdf->Output('', 'S');
+            if ($pdfData === '' || file_put_contents($createdOutputPdfPath, $pdfData) !== strlen($pdfData)) {
+                throw new RuntimeException('Cannot write the invoice PDF temporary file.');
+            }
+            unset($pdfData);
+        } else {
+            $pdf->Output($createdOutputPdfPath, 'F');
         }
-        (new horstoeko\zugferd\ZugferdDocumentPdfMerger($eInvoiceXmlFile, $createdOutputPdfPath))->generateDocument()->saveDocument($mergeToPdf);
-        if (!rename($mergeToPdf, $createdOutputPdfPath)) {
-            throw new RuntimeException('Cannot store the merged e-invoice PDF.');
+
+        if ($eInvoice) {
+            $mergeToPdf = $eInvoiceXmlFile . '.pdf';
+            if (!is_file($eInvoiceXmlFile) || !is_file($createdOutputPdfPath)) {
+                throw new RuntimeException('XML and/or PDF does not exist');
+            }
+            (new horstoeko\zugferd\ZugferdDocumentPdfMerger($eInvoiceXmlFile, $createdOutputPdfPath))->generateDocument()->saveDocument($mergeToPdf);
+            if (!rename($mergeToPdf, $createdOutputPdfPath)) {
+                throw new RuntimeException('Cannot store the merged e-invoice PDF.');
+            }
+        }
+
+        if ($isDownload) {
+            header("Content-type:application/pdf");
+            header("Content-Disposition:attachment;filename=\"" . basename($createdOutputPdfName) . "\"");
+            readfile($createdOutputPdfPath);
+        } elseif ($purpose === 'save' || $purpose === 'savesn') {
+            return $createdOutputPdfName;
+        }
+    } finally {
+        if ($isDownload) {
+            unlink($createdOutputPdfPath);
         }
     }
 
-    if ($purpose == 'print' || $purpose == 'printsn') {
-        // push to browser
-        header("Content-type:application/pdf");
-        header("Content-Disposition:attachment;filename=\"" . basename($createdOutputPdfName) . "\"");
+    if ($isDownload) {
         if ($eInvoiceXmlFile !== null && is_file($eInvoiceXmlFile)) {
             unlink($eInvoiceXmlFile);
         }
-        readfile($createdOutputPdfPath);
-        unlink($createdOutputPdfPath); // delete file after download
         exit;
-    } elseif ($purpose == 'save' || $purpose == 'savesn') {
-        return $createdOutputPdfName;
     }
 }
 

@@ -185,7 +185,9 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 		$scannerLatestInfo = new Vtiger_MailScannerInfo(false, false);
 		$fieldsList = $this->getModule()->getFields();
 		foreach ($fieldsList as $fieldName => $fieldModel) {
-			$scannerLatestInfo->$fieldName = html_entity_decode($this->get($fieldName));
+			if (property_exists($scannerLatestInfo, $fieldName)) {
+				$scannerLatestInfo->$fieldName = html_entity_decode($this->get($fieldName));
+			}
 		}
 		$scannerId = $this->getId();
 		if (!empty($scannerId)) {
@@ -210,15 +212,21 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 		if(!$scannerOldInfo->compare($scannerLatestInfo)) {
             vimport('~~modules/Settings/MailConverter/handlers/MailBox.php');
 			$mailBox = new Vtiger_MailBox($scannerLatestInfo);
-			$isConnected = $mailBox->connect();
+			try {
+				$isConnected = $mailBox->connect();
+			} catch (Exception $exception) {
+				return "notMailBoxConnect";
+			}
 
 			if(!$isConnected){
 				return "notMailBoxConnect";
 			}
 
+			$scannerLatestInfo->connecturl = $mailBox->_imapurl;
+		} else {
+			$scannerLatestInfo->connecturl = $scannerOldInfo->connecturl;
 		}
 		if($isConnected) {
-			$scannerLatestInfo->connecturl = $mailBox->_imapurl;
 			//$scannerLatestInfo->isvalid = $scannerOldInfo->isvalid = $isConnected;
             if(!empty($scannerId)){
                 $scannerOldInfo->scannerid = $scannerId;

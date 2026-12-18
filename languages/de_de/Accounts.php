@@ -9,6 +9,7 @@
  * Reviewed by crm-now GmbH
  ************************************************************************************/
 $languageStrings = array(
+	'LBL_SELF_BILLING_IBAN' => 'IBAN für Gutschriften',
 	'Account Name' => 'Organisationsname',
 	'Account No' => 'Organisations Nr.',
 	'Accounts' => 'Organisationen',

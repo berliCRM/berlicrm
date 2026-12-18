@@ -2,6 +2,24 @@
 /** Shared availability and verification of regular CRM record-change auditing. @package berliCRM */
 class BerliCRM_Record_Audit {
     /**
+     * Older inventory saves could record the creation snapshot as an update
+     * because the line items had already written their own tracker entry.
+     */
+    public static function isLegacyCreation($createdTime, $creator, $actor, array $details): bool {
+        if (!$createdTime || (int) $creator !== (int) $actor) {
+            return false;
+        }
+        foreach ($details as $detail) {
+            if ($detail['fieldname'] === 'createdtime'
+                && ($detail['prevalue'] ?? '') === ''
+                && ($detail['postvalue'] ?? '') === $createdTime) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * @param Vtiger_Module_Model $module Entity module.
      * @param PearDatabase|null $db Current CRM connection.
      * @return bool Enabled module tracking and an active final-save audit handler.

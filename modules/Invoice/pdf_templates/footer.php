@@ -11,6 +11,8 @@ require_once 'include/InventoryPdfGenerator.php';
 
 class MYPDF extends InventoryPdfDocument
 {
+	public bool $showCompanyBankDetails = true;
+
 	//modifiy tcpdf class footer
 	public function Footer()
 	{
@@ -67,22 +69,24 @@ class MYPDF extends InventoryPdfDocument
 			$x = PDF_MARGIN_LEFT + 83;
 			$this->Line($x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 9, $x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 23);
 
-			//third column
-			$this->SetXY(PDF_MARGIN_LEFT + 85, -PDF_MARGIN_FOOTER + 8);
-			$this->Cell($this->GetStringWidth($bank_name), $this->getFontSize(), decode_html($bank_name), 0, 0, 'L');
-			$this->SetXY(PDF_MARGIN_LEFT + 85, -PDF_MARGIN_FOOTER + 12);
-			$this->Cell($this->GetStringWidth($pdf_strings['ACCOUNT_NUMBER'] . " " . $bank_account), $this->getFontSize(), $pdf_strings['ACCOUNT_NUMBER'] . " " . $bank_account, 0, 0, 'L');
-			$this->SetXY(PDF_MARGIN_LEFT + 85, -PDF_MARGIN_FOOTER + 16);
-			$this->Cell($this->GetStringWidth($pdf_strings['ROUTING_NUMBER'] . " " . $bank_routing), $this->getFontSize(), $pdf_strings['ROUTING_NUMBER'] . " " . $bank_routing, 0, 0, 'L');
-			//draw line
-			$x = PDF_MARGIN_LEFT + 130;
-			$this->Line($x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 9, $x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 23);
+			if ($this->showCompanyBankDetails) {
+				//third column
+				$this->SetXY(PDF_MARGIN_LEFT + 85, -PDF_MARGIN_FOOTER + 8);
+				$this->Cell($this->GetStringWidth($bank_name), $this->getFontSize(), decode_html($bank_name), 0, 0, 'L');
+				$this->SetXY(PDF_MARGIN_LEFT + 85, -PDF_MARGIN_FOOTER + 12);
+				$this->Cell($this->GetStringWidth($pdf_strings['ACCOUNT_NUMBER'] . " " . $bank_account), $this->getFontSize(), $pdf_strings['ACCOUNT_NUMBER'] . " " . $bank_account, 0, 0, 'L');
+				$this->SetXY(PDF_MARGIN_LEFT + 85, -PDF_MARGIN_FOOTER + 16);
+				$this->Cell($this->GetStringWidth($pdf_strings['ROUTING_NUMBER'] . " " . $bank_routing), $this->getFontSize(), $pdf_strings['ROUTING_NUMBER'] . " " . $bank_routing, 0, 0, 'L');
+				//draw line
+				$x = PDF_MARGIN_LEFT + 130;
+				$this->Line($x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 9, $x, $this->getPageHeight() - PDF_MARGIN_FOOTER + 23);
 
-			//fourth column
-			$this->SetXY(PDF_MARGIN_LEFT + 132, -PDF_MARGIN_FOOTER + 8);
-			$this->Cell($this->GetStringWidth($pdf_strings['SWIFT_NUMBER'] . " " . $bank_swift), $this->getFontSize(), $pdf_strings['SWIFT_NUMBER'] . " " . $bank_swift, 0, 0, 'L');
-			$this->SetXY(PDF_MARGIN_LEFT + 132, -PDF_MARGIN_FOOTER + 12);
-			$this->Cell($this->GetStringWidth($pdf_strings['IBAN_NUMBER'] . " " . $bank_iban), $this->getFontSize(), $pdf_strings['IBAN_NUMBER'] . " " . $bank_iban, 0, 0, 'L');
+				//fourth column
+				$this->SetXY(PDF_MARGIN_LEFT + 132, -PDF_MARGIN_FOOTER + 8);
+				$this->Cell($this->GetStringWidth($pdf_strings['SWIFT_NUMBER'] . " " . $bank_swift), $this->getFontSize(), $pdf_strings['SWIFT_NUMBER'] . " " . $bank_swift, 0, 0, 'L');
+				$this->SetXY(PDF_MARGIN_LEFT + 132, -PDF_MARGIN_FOOTER + 12);
+				$this->Cell($this->GetStringWidth($pdf_strings['IBAN_NUMBER'] . " " . $bank_iban), $this->getFontSize(), $pdf_strings['IBAN_NUMBER'] . " " . $bank_iban, 0, 0, 'L');
+			}
 			$this->SetXY(PDF_MARGIN_LEFT + 132, -PDF_MARGIN_FOOTER + 16);
 			$this->Cell($this->GetStringWidth($org_website), $this->getFontSize(), $org_website, 0, 0, 'L');
 		}
@@ -91,7 +95,7 @@ class MYPDF extends InventoryPdfDocument
 			$this->SetTextColor(0, 0, 0);
 			//Print page number with quote id
 			$this->SetXY(PDF_MARGIN_LEFT, -PDF_MARGIN_FOOTER + 22);
-			if ($invoice_status == 'Credit Invoice')
+			if ($invoice_status === 'Credit Invoice' || $invoice_status === Invoice::STATUS_SELF_BILLED)
 				$this->Cell(0, 10, $pdf_strings['CREDITNUMBER'] . ' ' . $invoice_no . ', ' . $pdf_strings['VAR_PAGE'] . ' ' . $this->PageNo() . ' ' . $pdf_strings['VAR_OF'] . ' ' . $this->getAliasNbPages(), 0, 0, 'C');
 			else
 				$this->Cell(0, 10, $pdf_strings['NUM_FACTURE_NAME'] . ' ' . $invoice_no . ', ' . $pdf_strings['VAR_PAGE'] . ' ' . $this->PageNo() . ' ' . $pdf_strings['VAR_OF'] . ' ' . $this->getAliasNbPages(), 0, 0, 'C');

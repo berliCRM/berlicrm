@@ -22,6 +22,8 @@
  ********************************************************************************/
 
 class Invoice extends CRMEntity {
+	const STATUS_SELF_BILLED = 'Self-Billed Invoice';
+
 	var $db;
 
 	var $table_name = "vtiger_invoice";

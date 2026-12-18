@@ -1,6 +1,7 @@
 <?php
 /** Permission-filtered, bounded, chronological reader for large Home histories. */
 require_once __DIR__.'/../../../include/utils/HomeHistory.php';
+require_once __DIR__.'/../../../include/utils/RecordAudit.php';
 class Home_ActivityHistory_Model {
     const BATCH=100;
     const SCAN_LIMIT=500;
@@ -31,7 +32,13 @@ class Home_ActivityHistory_Model {
         $key=$module.':'.$name;
         if (!array_key_exists($key,$this->fields)) {
             $model=$this->module($module); $field=$model ? $model->getField($name) : null;
-            $this->fields[$key]=$field && $field->isViewableInDetailView() && !in_array($field->getFieldDataType(),array('password'),true) ? $field : null;
+            $this->fields[$key] = null;
+            if ($field && $field->getFieldDataType() !== 'password'
+                && ($field->isViewableInDetailView()
+                    || ($field->get('table') === 'vtiger_inventoryproductrel'
+                        && (int) $field->getDisplayType() === 5 && $field->isViewable()))) {
+                $this->fields[$key] = $field;
+            }
         }
         return $this->fields[$key];
     }
@@ -153,13 +160,16 @@ class Home_ActivityHistory_Model {
         foreach ($rows as $row) { if (!(int)$row['source']) { $ids[]=(int)$row['id']; $commentIds[]=(int)$row['id']; } }
         if ($ids) {
             foreach ($ids as $id) { if (!array_key_exists($id,$this->entities)) { $this->entities[$id]=null; } }
-            foreach ($this->rows('SELECT crmid,setype,smownerid,label,deleted FROM vtiger_crmentity WHERE crmid IN ('.implode(',',array_fill(0,count($ids),'?')).')',$ids) as $row) { $this->entities[(int)$row['crmid']]=$row; }
+            foreach ($this->rows('SELECT crmid,setype,smownerid,smcreatorid,createdtime,label,deleted FROM vtiger_crmentity WHERE crmid IN ('.implode(',',array_fill(0,count($ids),'?')).')',$ids) as $row) { $this->entities[(int)$row['crmid']]=$row; }
         }
         $ids=array(); foreach ($rows as $row) { if ((int)$row['source']===1) { $ids[]=(int)$row['id']; } }
         $details=array(); $relations=array();
         if ($ids) {
             $where=' WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).')';
-            $values=$full?'SUBSTRING(prevalue,1,20000) AS prevalue,SUBSTRING(postvalue,1,20000) AS postvalue':'NULL AS prevalue,NULL AS postvalue';
+            $values = $full
+                ? 'SUBSTRING(prevalue,1,20000) AS prevalue,SUBSTRING(postvalue,1,20000) AS postvalue'
+                : "CASE WHEN fieldname = 'createdtime' THEN SUBSTRING(prevalue,1,1) END AS prevalue,
+                    CASE WHEN fieldname = 'createdtime' THEN SUBSTRING(postvalue,1,20) END AS postvalue";
             foreach ($this->rows('SELECT id,fieldname,'.$values.' FROM vtiger_modtracker_detail'.$where,$ids) as $row) { $details[(int)$row['id']][]=$row; }
             foreach ($this->rows('SELECT id,targetid,targetmodule FROM vtiger_modtracker_relations'.$where,$ids) as $row) { $relations[(int)$row['id']]=$row; }
         }
@@ -171,7 +181,7 @@ class Home_ActivityHistory_Model {
     }
     private function entity($id,$expected=null) {
         $id=(int)$id;
-        if (!array_key_exists($id,$this->entities)) { $rows=$this->rows('SELECT crmid,setype,smownerid,label,deleted FROM vtiger_crmentity WHERE crmid=?',array($id)); $this->entities[$id]=$rows[0] ?? null; }
+        if (!array_key_exists($id,$this->entities)) { $rows=$this->rows('SELECT crmid,setype,smownerid,smcreatorid,createdtime,label,deleted FROM vtiger_crmentity WHERE crmid=?',array($id)); $this->entities[$id]=$rows[0] ?? null; }
         $row=$this->entities[$id];
         if (!$row || $row['deleted'] || ($expected!==null && $expected!==$row['setype']) || !$this->module($row['setype'])) { return null; }
         if (!array_key_exists($id,$this->permissions)) { $this->permissions[$id]=Users_Privileges_Model::isPermitted($row['setype'],'DetailView',$id); }
@@ -194,6 +204,7 @@ class Home_ActivityHistory_Model {
     private function value($field,$value) {
         // Native line-item tracking appends product metadata; it is not the field value.
         if (is_string($value) && strpos($value,'|#KAY#|')!==false) { $value=explode('|#KAY#|',$value,2)[0]; }
+        if ($value === null || $value === '') { return ''; }
         if ($field->isReferenceField()) {
             if (!$value) { return ''; }
             if (!ctype_digit((string)$value)) { return vtranslate('LBL_HISTORY_UNAVAILABLE','Home'); }
@@ -227,7 +238,13 @@ class Home_ActivityHistory_Model {
         } else {
             $kind=array(0=>'update',2=>'create',3=>'restore',4=>'relation',5=>'relation')[(int)$row['status']] ?? null;
             if (!$kind) { return null; }
-            foreach ($details[(int)$row['id']] ?? array() as $detail) {
+            $recordDetails = $details[(int) $row['id']] ?? array();
+            if ($kind === 'update' && BerliCRM_Record_Audit::isLegacyCreation(
+                $entity['createdtime'], $entity['smcreatorid'], $actor, $recordDetails
+            )) {
+                $kind = 'create';
+            }
+            foreach ($recordDetails as $detail) {
                 $field=$this->field($module,$detail['fieldname']); if (!$field) { continue; }
                 $change=array('field'=>vtranslate($field->get('label'),$module));
                 if ($full) {

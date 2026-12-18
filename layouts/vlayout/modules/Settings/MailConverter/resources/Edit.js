@@ -8,53 +8,54 @@
  *************************************************************************************/
 jQuery.Class("Settings_MailConverter_Edit_Js",{
 	
-	firstStep : function(e) {
-		jQuery('form[name="step1"]').on('submit',function(e) {
-			e.preventDefault();
-			var validationEngineOptions = app.validationEngineOptions;
-			validationEngineOptions['promptPosition'] = 'bottomRight',
-			validationEngineOptions['onValidationComplete'] = function(form, isValid) {
-				if(isValid){
-					Settings_MailConverter_Edit_Js.saveMailBox();
-				} else {
-					return false;
+	firstStep : function() {
+		jQuery('form[name="step1"]').validationEngine(jQuery.extend({}, app.validationEngineOptions, {
+			promptPosition: 'bottomRight',
+			onValidationComplete: function(form, isValid) {
+				if (isValid) {
+					Settings_MailConverter_Edit_Js.saveMailBox(form);
 				}
+				return false;
 			}
-			var container = jQuery(e.currentTarget);
-			container.validationEngine('attach',validationEngineOptions);
-		});
+		}));
 	},
     
-	saveMailBox : function() {
-		jQuery('form[name="step1"]').off('submit');
+	saveMailBox : function(form) {
+		var submitButton = form.find('button[type="submit"]');
+		if (submitButton.prop('disabled')) {
+			return;
+		}
+		submitButton.prop('disabled', true);
 		var progressInstance = jQuery.progressIndicator({
 			'position' : 'html',
 			'blockInfo' : {
 				'enabled' : true
 			}
 		});
-		data = jQuery('form[name="step1"]').serialize();
-		data.scannername = jQuery('input[name="scannername"]').val();
-		data = data + '&module=' +app.getModuleName()+ '&parent=' + app.getParentModuleName()+ '&action=SaveMailBox';
+		var showError = function(message) {
+			progressInstance.progressIndicator({'mode': 'hide'});
+			submitButton.prop('disabled', false);
+			Vtiger_Helper_Js.showPnotify({
+				title: app.vtranslate('JS_MESSAGE'),
+				text: message || app.vtranslate('JS_FAILED_TO_SAVE'),
+				animation: 'show',
+				type: 'error'
+			});
+		};
+		var data = form.serialize() + '&module=' + app.getModuleName() + '&parent=' + app.getParentModuleName() + '&action=SaveMailBox';
 		AppConnector.request(data).then(
 			function(response){
-				if(typeof response.result != 'undefined'){					
+				if (response && response.result && response.result.id) {
 					var create = jQuery("#create").val();
 					window.location.href = "index.php?module="+app.getModuleName()+"&parent="+app.getParentModuleName()+"&view=Edit&mode=step2&create="+create+"&record="+response.result.id;
 				} else {
-					progressInstance.progressIndicator({
-						'mode' : 'hide'
-					});
-					var params = {
-						title : app.vtranslate('JS_MESSAGE'),
-						text: response.error.message,
-						animation: 'show',
-						type: 'error'
-					};
-					Vtiger_Helper_Js.showPnotify(params);
+					showError(response && response.error && response.error.message);
 				}
+			},
+			function() {
+				showError();
 			}
-			);  
+		);
 	},
     
 	secondStep : function(e) {
@@ -139,80 +140,88 @@ jQuery.Class("Settings_MailConverter_Edit_Js",{
        jQuery('#'+step).addClass('active');
 	},
 	
-	registerButtonEvents : function(){
-		var refreshTokenButton = jQuery('#refresh_token_button');
-		var refreshTokenStatus = jQuery('#refresh_token_exists');
-		if (refreshTokenButton) {
-			if (refreshTokenStatus && refreshTokenStatus.val() == 1) {
-				var txt = 'Token existiert';
-				var title = 'Token erneuern?';
-			} else {
-				var txt = 'Token existiert NICHT';
-				var title = 'Token erstellen?';
-			}
-			refreshTokenButton.prop('title', title);
-			refreshTokenButton.html('<strong>'+txt+'</strong>');
-			
-			refreshTokenButton.click(function(e) {
-				e.preventDefault();
-				e.stopPropagation();
-				var progressIndicatorElement = jQuery.progressIndicator({
-					'position' : 'html',
-					'blockInfo' : {
-						'enabled' : true
-					}
-				});
-				
-				
-				var fields = ['tenant_id', 'client_id', 'client_secret'];
-				var empty = [];
-				var data = {};
-				jQuery.each(fields, function(key, value) {
-					var tmp = jQuery('#'+value);
-					if (!tmp || tmp.val() == '') {
-						empty.push(value);
-					}
-					data[value] = tmp.val();
-				});
-				if (jQuery(empty).length > 0) {
-					alert('Folgende Werte dürfen nicht leer sein: '+empty.join(', '));
-				} else {
-					var id = jQuery("#oauthId").val();
-					if (!id) {
-						id = '1';
-					}
-					data.module = 'Vtiger';
-					data.parent = 'Settings';
-					data.action = 'CreateoAuthLink';
-					data.provider = jQuery('select[name="oauth_type"]').val();
-					data.type = 'mailscanner_'+id;
-					AppConnector.request(data).then(
-						function(data){
-							progressIndicatorElement.progressIndicator({'mode':'hide'});
-							if (data.success) {
-								if (data.success) {
-									window.open(data.result, '_blank').focus();
-								}
-							} else {
-								alert(data.error.message);
-							}
-						},
-						function(error, err) {
-							progressIndicatorElement.progressIndicator({'mode':'hide'});
-							alert(error);
-						}
-					);
-				}
-			});
+	registerAuthenticationEvents : function() {
+		var form = jQuery('form[name="step1"]');
+		if (!form.length) {
+			return;
 		}
+
+		var method = form.find('input[name="oauth_type"]');
+		var passwordControls = form.find('[data-mailbox-auth="password"]');
+		var oauthControls = form.find('[data-mailbox-auth="oauth"]');
+		var oauthFields = oauthControls.find('input');
+		var connectButton = oauthControls.find('#refresh_token_button');
+
+		var updateAuthenticationFields = function() {
+			var useOAuth = method.filter(':checked').val() === 'Office 365';
+			passwordControls.prop('hidden', useOAuth).find('input').prop('disabled', useOAuth);
+			oauthControls.prop('hidden', !useOAuth).find(':input').prop('disabled', !useOAuth);
+			(useOAuth ? passwordControls : oauthControls).find('input').validationEngine('hide');
+		};
+		method.on('change', updateAuthenticationFields);
+		updateAuthenticationFields();
+
+		oauthFields.on('input', function() {
+			jQuery(this).validationEngine('hide').removeAttr('aria-invalid');
+		});
+
+		connectButton.on('click', function() {
+			var missing = oauthFields.filter(function() {
+				return !this.value.trim();
+			});
+			if (missing.length) {
+				missing.each(function() {
+					jQuery(this).attr('aria-invalid', 'true').validationEngine(
+						'showPrompt', jQuery.validationEngineLanguage.allRules.required.alertText, 'error'
+					);
+				});
+				missing.first().trigger('focus');
+				return;
+			}
+
+			var data = {
+				module: 'Vtiger',
+				parent: 'Settings',
+				action: 'CreateoAuthLink',
+				provider: method.filter(':checked').val(),
+				type: 'mailscanner_' + form.find('#oauthId').val()
+			};
+			oauthFields.each(function() {
+				data[this.name] = this.value;
+			});
+
+			var progressIndicator = jQuery.progressIndicator({
+				position: 'html',
+				blockInfo: {enabled: true}
+			});
+			AppConnector.request(data).then(function(response) {
+				if (response && response.success && response.result) {
+					window.open(response.result, '_blank', 'noopener');
+				} else {
+					Vtiger_Helper_Js.showPnotify({
+						title: app.vtranslate('JS_MESSAGE'),
+						text: response && response.error ? response.error.message : app.vtranslate('JS_FAILED_TO_SAVE'),
+						type: 'error'
+					});
+				}
+			}, function() {
+				Vtiger_Helper_Js.showPnotify({
+					title: app.vtranslate('JS_MESSAGE'),
+					text: app.vtranslate('JS_FAILED_TO_SAVE'),
+					type: 'error'
+				});
+			}).always(function() {
+				progressIndicator.progressIndicator({mode: 'hide'});
+			});
+		});
 	}
-	
+
+
 },
 {	
 	registerEvents : function() {
 		Settings_MailConverter_Edit_Js.firstStep();
 		Settings_MailConverter_Edit_Js.activateHeader();
-		Settings_MailConverter_Edit_Js.registerButtonEvents();
-		jQuery('form[name="step1"]').validationEngine(app.validationEngineOptions);
+		Settings_MailConverter_Edit_Js.registerAuthenticationEvents();
 	}
 });

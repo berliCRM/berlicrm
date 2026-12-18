@@ -384,6 +384,17 @@ foreach (['first_footer_height_mm', 'continuation_footer_height_mm', 'first_top_
 }
 echo "<br>\n Install global PDF letterhead configuration END ";
 
+try {
+    Install_InitSchema_Model::installSelfBilledInvoiceStatus();
+    Install_InitSchema_Model::installSelfBillingIban();
+} catch (Throwable $exception) {
+    $updateStatuses['crm']['state'] = 'error';
+    $updateStatuses['crm']['message'] = 'Self-billing setup failed.';
+    echo PHP_EOL . $exception->getMessage() . PHP_EOL;
+    $renderUpdatePage('Supplier or partner settlement settings could not be installed.', 'error');
+    return;
+}
+
 if ($installedtag == $current_release_tag) {
     $moduleReport = berli_updateModulePackages($updateStatuses, $renderUpdatePage);
     if ($moduleReport === null) { return; }

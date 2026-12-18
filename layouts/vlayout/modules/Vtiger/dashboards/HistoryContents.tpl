@@ -150,7 +150,7 @@
 		{if $NEXTPAGE}
 			<div class="row-fluid">
 				<div class="span12">
-					<a href="javascript:;" class="load-more" data-page="{$PAGE}" data-nextpage="{$NEXTPAGE}" data-nextcursor="{$NEXTCURSOR}">{vtranslate('LBL_MORE')}...</a>
+					<a href="javascript:;" class="load-more" data-page="{$PAGE}" data-nextpage="{$NEXTPAGE}" data-nextcursor="{$NEXTCURSOR|escape:'html'}">{vtranslate('LBL_MORE')}...</a>
 				</div>
 			</div>
 		{/if}

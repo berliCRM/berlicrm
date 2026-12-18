@@ -22,15 +22,8 @@ $line_distance_products = 4;
 //write the headline
 $pdf->SetXY(PDF_MARGIN_LEFT, $ymargin__below_header);
 $pdf->SetFont($default_font, "B", $font_size_body + 2);
-//decide whether this an invoice or credit note
-
-if ($invoice_status == 'Credit Invoice' and ($purpose != 'printsn' and $purpose != 'savesn')) {
-    $pdf->Cell($pdf->GetStringWidth($pdf_strings['CREDIT']), $pdf->getFontSize(), $pdf_strings['CREDIT'], 0, 1);
-} elseif ($purpose == 'printsn' or $purpose == 'savesn') {
-    $pdf->Cell($pdf->GetStringWidth($pdf_strings['SALESNOTE']), $pdf->getFontSize(), $pdf_strings['SALESNOTE'], 0, 1);
-} else {
-    $pdf->Cell($pdf->GetStringWidth($pdf_strings['FACTURE']), $pdf->getFontSize(), $pdf_strings['FACTURE'], 0, 1);
-}
+$headline = $pdf_strings[$doc_name];
+$pdf->Cell($pdf->GetStringWidth($headline), $pdf->getFontSize(), $headline, 0, 1);
 $pdf->SetFont($default_font, "", $font_size_body);
 //insert empty line below headline
 for ($l = 0;$l < $space_headline;$l++) {
