@@ -65,9 +65,7 @@ class Settings_Vtiger_CreateoAuthLink_Action extends Settings_Vtiger_Basic_Actio
 						$settingsoAuth = Settings_Vtiger_oAuth::getInstance($type);
 						$settingsoAuth->save($request);
 						$oAuthDetails = $settingsoAuth->getData();
-						$scopes = ['offline_access',
-						   'https://outlook.office.com/SMTP.Send'
-						];
+							$scopes = $settingsoAuth->getMicrosoftMailScopes();
 						$provider = new Azure([
 						'clientId'               => $oAuthDetails['client_id'],
 						'clientSecret'           => $oAuthDetails['client_secret'],

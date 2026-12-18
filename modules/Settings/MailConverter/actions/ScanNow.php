@@ -23,17 +23,25 @@ class Settings_MailConverter_ScanNow_Action extends Settings_Vtiger_Index_Action
 		$recordId = $request->get('record');
 		$qualifiedModuleName = $request->getModule(false);
 
-		$recordModel = Settings_MailConverter_Record_Model::getInstanceById($recordId);
-		$status = $recordModel->scanNow();
-
 		$response = new Vtiger_Response();
+		ob_start();
+		try {
+			$recordModel = Settings_MailConverter_Record_Model::getInstanceById($recordId);
+			$status = $recordModel ? $recordModel->scanNow() : 'LBL_SCAN_FAILED';
+		} catch (Throwable $exception) {
+			error_log(sprintf('Mail scanner %d: %s in %s:%d', (int)$recordId, get_class($exception),
+				basename($exception->getFile()), $exception->getLine()));
+			$status = 'LBL_SCAN_FAILED';
+		} finally {
+			ob_end_clean();
+		}
 		if (is_bool($status) && $status) {
 			$result = array('message'=> vtranslate('LBL_SCANNED_SUCCESSFULLY', $qualifiedModuleName));
             $result['id'] = $recordModel->getId();
 			$response->setResult($result);
-		} else if($status) {
-                        $response->setError($status);
-                } else {
+		} elseif (is_string($status)) {
+			$response->setError(vtranslate($status, $qualifiedModuleName));
+		} else {
 			$response->setError(vtranslate($request->getModule(), $qualifiedModuleName). ' ' .vtranslate('LBL_IS_IN_RUNNING_STATE', $qualifiedModuleName));
 		}
 		$response->emit();

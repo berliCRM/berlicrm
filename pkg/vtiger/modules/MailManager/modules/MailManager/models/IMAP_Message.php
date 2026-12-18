@@ -69,16 +69,9 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 		$this->_from = $sender ? [htmlentities($sender->full)] : [];
 		$this->_fromname = $sender->personal ?? '';
 		$this->_to = array(htmlentities($header->to->toString()));
-		$cc = $header->cc;
-		if ($cc) {
-			// $cc = $cc->toString();
-		}
-		$this->_cc = $cc;
-		$bcc = $header->bcc;
-		if ($bcc) {
-			// $bcc = $bcc->toString();
-		}
-		$this->_bcc = $bcc;
+		$emailAddress = static fn(\Webklex\PHPIMAP\Address $address): string => $address->mail;
+		$this->_cc = array_map($emailAddress, $header->cc->all());
+		$this->_bcc = array_map($emailAddress, $header->bcc->all());
 
 		$this->_date = $header->date->toDate()->timestamp;
 

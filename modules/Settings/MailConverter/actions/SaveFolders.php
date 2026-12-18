@@ -14,14 +14,17 @@ class Settings_MailConverter_SaveFolders_Action extends Settings_Vtiger_Index_Ac
         $recordId = $request->get('record');
         $qualifiedModuleName = $request->getModule(false);
         $checkedFolders = $request->get('folders');
-        $folders = explode(',', $checkedFolders);
-        Settings_MailConverter_Module_Model::updateFolders($recordId, $folders);
-
         $response = new Vtiger_Response();
-
-        $result = array('message' => vtranslate('LBL_SAVED_SUCCESSFULLY', $qualifiedModuleName));
-        $result['id'] = $recordId;
-        $response->setResult($result);
+        $folders = is_array($checkedFolders) ? $checkedFolders : explode(',', (string)$checkedFolders);
+        try {
+            Settings_MailConverter_Module_Model::updateFolders($recordId, $folders);
+            $response->setResult([
+                'message' => vtranslate('LBL_SAVED_SUCCESSFULLY', $qualifiedModuleName),
+                'id' => $recordId,
+            ]);
+        } catch (Throwable $exception) {
+            $response->setError(vtranslate('LBL_SCAN_FOLDERS_SAVE_FAILED', $qualifiedModuleName));
+        }
 
         $response->emit();
         }

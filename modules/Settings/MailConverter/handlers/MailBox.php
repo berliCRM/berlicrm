@@ -95,22 +95,14 @@ class Vtiger_MailBox {
 		$type = strtolower($this->_scannerinfo->oauth_type);
 
 		if ($type == 'office 365') {
-			$scannerId = $this->_scannerinfo->scannerid;
-			if (empty($scannerId)) {
-				global $dbconfig;
-				$adb = PearDatabase::getInstance();
-				// we need to get the next insert somehow
-				$query = "SELECT auto_increment FROM INFORMATION_SCHEMA.TABLES
-						  WHERE table_name = 'vtiger_mailscanner' AND table_schema = ?;";
-				$res = $adb->pquery($query, [$dbconfig['db_name']]);
-				$row = $adb->getNextRow($res, false);
-				$scannerId = $row['auto_increment'];
-			}
-			$identifier = 'mailscanner_'.$scannerId;
-			
 			require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
-			
-			$settingsoAuth = Settings_Vtiger_oAuth::getInstance($identifier);
+			$scannerId = $this->_scannerinfo->scannerid;
+			$settingsoAuth = $scannerId
+				? Settings_Vtiger_oAuth::findMailScanner($scannerId)
+				: Settings_Vtiger_oAuth::findMailScannerDraft($this->_scannerinfo->oauthDraft);
+			if (!$settingsoAuth) {
+				throw new RuntimeException('Connect the Microsoft account before opening the mailbox');
+			}
 			$oAuthDetails = $settingsoAuth->getData();
 			$access_token = $oAuthDetails['hidden_access_token'];
 			$refresh_token = $oAuthDetails['hidden_refresh_token'];
@@ -118,16 +110,7 @@ class Vtiger_MailBox {
 			// refresh access_token if necessary
 			if (empty($access_token) || $access_token_expire <= time()) {
 				if (!empty($refresh_token)) {
-					require_once('modules/Settings/Vtiger/actions/RefreshoAuthToken.php');
-					$action = new Settings_Vtiger_RefreshoAuthToken_Action();
-					$request = new Vtiger_Request(array('provider' => 'AZURE', 'type' => $identifier));
-					$tmp = ob_get_contents();
-					$action->process($request);
-					ob_end_clean();
-					
-					$settingsoAuth->load();
-					$oAuthDetails = $settingsoAuth->getData();
-					$access_token = $oAuthDetails['hidden_access_token'];
+					$access_token = $settingsoAuth->refreshMicrosoftImapToken();
 				} else {
 					throw new Exception("Couldn't refresh access_token");
 				}

@@ -89,19 +89,35 @@ jQuery.Class("Settings_MailConverter_Edit_Js",{
 		});
 		var create = jQuery("#create").val();
 		var id = jQuery("#recordId").val();
-		var data = 'index.php?module='+app.getModuleName()+'&parent='+app.getParentModuleName()+'&action=SaveFolders&folders='+selectedFolders+'&create='+create+"&record="+id;
-		AppConnector.request(data).then(
-			function(response){
-				progressIndicatorElement.progressIndicator({
-					'mode' : 'hide'
-				});
-				if(typeof response.result != 'undefined'){
-					if(create=="new") 
-						window.location.href = "index.php?module="+app.getModuleName()+"&parent="+app.getParentModuleName()+"&view=Edit&mode=step3&create="+create+"&record="+response.result.id;
-					else
-						window.location.href = "index.php?parent="+app.getParentModuleName()+"&module="+app.getModuleName()+"&view=List&record="+response.result.id;
-				}
+		var data = {
+			module: app.getModuleName(),
+			parent: app.getParentModuleName(),
+			action: 'SaveFolders',
+			folders: JSON.stringify(selectedFolders),
+			record: id
+		};
+		var showError = function(message) {
+			Vtiger_Helper_Js.showPnotify({
+				title: app.vtranslate('JS_MESSAGE'),
+				text: message || app.vtranslate('JS_FAILED_TO_SAVE'),
+				type: 'error'
 			});
+		};
+		AppConnector.request(data).then(function(response) {
+			if (!response || !response.result || !response.result.id) {
+				showError(response && response.error && response.error.message);
+				return;
+			}
+			if (create === 'new') {
+				window.location.href = "index.php?module="+app.getModuleName()+"&parent="+app.getParentModuleName()+"&view=Edit&mode=step3&create="+create+"&record="+response.result.id;
+			} else {
+				window.location.href = "index.php?parent="+app.getParentModuleName()+"&module="+app.getModuleName()+"&view=List&record="+response.result.id;
+			}
+		}, function() {
+			showError();
+		}).always(function() {
+			progressIndicatorElement.progressIndicator({mode: 'hide'});
+		});
 	},
     
 	thirdStep : function(e) {
