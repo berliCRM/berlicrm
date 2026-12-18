@@ -85,7 +85,7 @@
                         <label class="displayInlineBlock"><strong>{vtranslate('LBL_CC',$MODULE)} :&nbsp;</strong></label>
                         <span id="_mailopen_cc">
                             {foreach item=CC from=$MAIL->cc() name="CC"}
-                            {if $smarty.foreach.CC.index > 0}, {/if}{$CC}
+                            {if $smarty.foreach.CC.index > 0}, {/if}{$CC|escape:'html'}
                         {/foreach}
                     </span><br>
                 {/if}
@@ -94,7 +94,7 @@
                     <label class="displayInlineBlock"><strong>{vtranslate('LBL_BCC',$MODULE)} :&nbsp;</strong></label>
                     <span id="_mailopen_cc">
                         {foreach item=BCC from=$MAIL->bcc() name="BCC"}
-                        {if $smarty.foreach.BCC.index > 0}, {/if}{$BCC}
+                        {if $smarty.foreach.BCC.index > 0}, {/if}{$BCC|escape:'html'}
                     {/foreach}
                 </span><br>
             {/if}

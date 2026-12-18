@@ -18,6 +18,7 @@ class Settings_MailConverter_SaveMailBox_Action extends Settings_Vtiger_Index_Ac
 			$recordModel = Settings_MailConverter_Record_Model::getInstanceById($recordId);
 		} else {
 			$recordModel = Settings_MailConverter_Record_Model::getCleanInstance();
+			$recordModel->set('oauthDraft', $request->get('oauthDraft'));
 		}
 
 		$recordModel->set('scannerOldName', $request->get('scannerOldName'));

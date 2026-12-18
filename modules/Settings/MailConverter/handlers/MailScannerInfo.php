@@ -39,6 +39,7 @@ class Vtiger_MailScannerInfo {
 	// server time_zone
 	var $time_zone = false;
 	var $oauth_type = '';
+	var $oauthDraft = '';
 
 	// is the scannered enabled?
 	var $isvalid   = false;
@@ -51,6 +52,7 @@ class Vtiger_MailScannerInfo {
 
 	// Rules associated with this mail scanner
 	var $rules = false;
+	var $debug = false;
 
 	/**
 	 * Constructor
@@ -76,7 +78,19 @@ class Vtiger_MailScannerInfo {
 	function initialize($scannername) {
 		global $adb;
 		$result = $adb->pquery("SELECT * FROM vtiger_mailscanner WHERE scannername=?", Array($scannername));
+		$this->initializeFromResult($result);
+	}
 
+	public static function getInstanceById($scannerId): self {
+		global $adb;
+		$result = $adb->pquery('SELECT * FROM vtiger_mailscanner WHERE scannerid=?', [$scannerId]);
+		$scanner = new self(false, false);
+		$scanner->initializeFromResult($result);
+		return $scanner;
+	}
+
+	private function initializeFromResult($result): void {
+		global $adb;
 		if($adb->num_rows($result)) {
 			$this->scannerid  = $adb->query_result($result, 0, 'scannerid');
 			$this->scannername= $adb->query_result($result, 0, 'scannername');
@@ -92,6 +106,10 @@ class Vtiger_MailScannerInfo {
 			$this->markas     = $adb->query_result($result, 0, 'markas');
 			$this->isvalid    = $adb->query_result($result, 0, 'isvalid');
 			$this->time_zone   = $adb->query_result($result, 0, 'time_zone');
+
+			require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
+			$oauth = Settings_Vtiger_oAuth::findMailScanner($this->scannerid);
+			$this->oauth_type = $oauth ? $oauth->getMailScannerAuthType() : '';
 
 			$this->initializeFolderInfo();
 			$this->initializeRules();
@@ -344,7 +362,7 @@ class Vtiger_MailScannerInfo {
 	 * Compare this instance with give instance
 	 */
 	function compare($otherInstance) {
-		$checkkeys = Array('server', 'scannername', 'protocol', 'username', 'password', 'ssltype', 'sslmethod', 'searchfor', 'markas');
+		$checkkeys = Array('server', 'scannername', 'protocol', 'username', 'password', 'ssltype', 'sslmethod', 'searchfor', 'markas', 'oauth_type');
 		foreach($checkkeys as $key) {
 			if($this->$key != $otherInstance->$key) return false;
 		}
@@ -383,18 +401,23 @@ class Vtiger_MailScannerInfo {
 
 		global $adb;
 		if($this->scannerid == false) {
-            $adb->pquery("INSERT INTO vtiger_mailscanner(scannername,server,protocol,username,password,ssltype,
+            $saved = $adb->pquery("INSERT INTO vtiger_mailscanner(scannername,server,protocol,username,password,ssltype,
 				sslmethod,connecturl,searchfor,markas,isvalid,time_zone) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
 				Array($this->scannername,$this->server, $this->protocol, $this->username, $usepassword,
 				$this->ssltype, $this->sslmethod, $this->connecturl, $this->searchfor, $this->markas, $useisvalid, $this->time_zone));
-			$this->scannerid = $adb->database->Insert_ID();
+			if ($saved) {
+				$this->scannerid = $adb->database->Insert_ID();
+			}
         } else { //this record is exist in the data
-			$adb->pquery("UPDATE vtiger_mailscanner SET scannername=?,server=?,protocol=?,username=?,password=?,ssltype=?,
+			$saved = $adb->pquery("UPDATE vtiger_mailscanner SET scannername=?,server=?,protocol=?,username=?,password=?,ssltype=?,
 				sslmethod=?,connecturl=?,searchfor=?,markas=?,isvalid=?, time_zone=? WHERE scannerid=?",
 				Array($this->scannername,$this->server,$this->protocol, $this->username, $usepassword, $this->ssltype,
 				$this->sslmethod, $this->connecturl,$this->searchfor, $this->markas,$useisvalid, $this->time_zone, $this->scannerid));
         }
 
+		if (!$saved) {
+			throw new RuntimeException('Unable to save the mail scanner');
+		}
 		return $mailServerChanged;
 	}
 
@@ -433,10 +456,10 @@ class Vtiger_MailScannerInfo {
 		$scanners = array();
 
 		global $adb;
-		$result = $adb->pquery("SELECT scannername FROM vtiger_mailscanner WHERE isvalid != 0", array());
+		$result = $adb->pquery("SELECT scannerid FROM vtiger_mailscanner WHERE isvalid != 0", array());
 		if($result && $adb->num_rows($result)) {
 			while($resultrow = $adb->fetch_array($result)) {
-				$scanners[] = new self( decode_html($resultrow['scannername'] ));
+				$scanners[] = self::getInstanceById($resultrow['scannerid']);
 			}
 		}
 		return $scanners;

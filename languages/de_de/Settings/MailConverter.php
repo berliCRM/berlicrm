@@ -57,9 +57,20 @@ $languageStrings = array(
 	'LBL_FINISH' => 'Speichern',
 	'LBL_FOLDERS_INFO_IS_EMPTY' => 'Verzeichnis ist leer',
 	'LBL_FOLDERS_SCANNED' => 'Verzeichnis gescannt',
+	'LBL_SCAN_ENABLED_FOLDERS' => 'Aktivierte Verzeichnisse',
+	'LBL_SCAN_NO_FOLDERS_SELECTED' => 'Keine ausgewählt',
+	'LBL_LAST_SCAN_AT' => 'Letzter Lauf des Zeitplans',
 	'LBL_FROM' => 'Absender',
 	'LBL_I_DONT_KNOW' => "ich weiß nicht",
 	'LBL_IS_IN_RUNNING_STATE' => 'läuft gerade',
+	'LBL_SCAN_DISABLED' => 'Dieses Postfach ist für den E-Mail-Konverter deaktiviert.',
+	'LBL_SCAN_NO_RULES' => 'Für dieses Postfach ist noch keine Regel eingerichtet.',
+	'LBL_SCAN_NO_FOLDERS' => 'Für dieses Postfach ist kein Verzeichnis zum Scannen aktiviert.',
+	'LBL_SCAN_FOLDERS_UNAVAILABLE' => 'Die ausgewählten Verzeichnisse wurden im Postfach nicht gefunden.',
+	'LBL_SCAN_MAILBOX_UNAVAILABLE' => 'Das Postfach oder seine Verzeichnisse konnten nicht geöffnet werden.',
+	'LBL_SCAN_START_FAILED' => 'Der Scan konnte nicht gestartet werden.',
+	'LBL_SCAN_FAILED' => 'Der Scan wurde wegen eines Fehlers abgebrochen.',
+	'LBL_SCAN_FOLDERS_SAVE_FAILED' => 'Die Verzeichnisauswahl konnte nicht gespeichert werden.',
 	'LBL_MAILBOX' => 'Mail Box',
 	'LBL_MAILCONVERTER_DESCRIPTION' => "Der E-Mail Konverter kann Inhalte von Mail Boxen scannen und entprechend der Vorgaben automatisch CRM Einträge anlegen.<br />E-Mails werden immer automatisch gescannt, es sei denn, Sie deaktivieren die Scan-Aufgabe im Zeitplaner-Menü.<br /><br /><br />",
 	'LBL_MARK_MESSAGE_AS' => 'markiere Nachricht als',
@@ -132,6 +143,7 @@ $languageStrings = array(
 );
 
 $jsLanguageStrings = array(
+	'JS_SCAN_FAILED' => 'Der Scan wurde abgebrochen oder der Server hat nicht geantwortet.',
 	'JS_MAILBOX_DELETED_SUCCESSFULLY' => 'Mailbox erfolgreich gelöscht',
 	'JS_MAILBOX_LOADED_SUCCESSFULLY' => 'Mailbox erfolgreich geladen',
 );

@@ -43,7 +43,7 @@ if (Settings_Vtiger_OutgoingServerOAuth_Model::isSmtpState($csrfState)) {
     exit;
 }
 
-// Existing Microsoft callback for MailManager and previously issued states.
+// Microsoft callback for MailManager, MailScanner and previously issued states.
 if (!empty($csrfState)) {
 	if (!empty($code)) {
 		try {
@@ -52,9 +52,7 @@ if (!empty($csrfState)) {
 			$settingsoAuth = Settings_Vtiger_oAuth::getInstance('callback', $csrfState);
 			$oAuthDetails = $settingsoAuth->getData();
 
-			$scopes = ['offline_access',
-					   'https://outlook.office.com/SMTP.Send'
-					  ];
+			$scopes = $settingsoAuth->getMicrosoftMailScopes();
 		
 			$provider = new Azure([
 				'clientId'               => $oAuthDetails['client_id'],

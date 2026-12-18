@@ -9,9 +9,6 @@
  * All Rights Reserved.
  ************************************************************************************/
  
-use TheNetworg\OAuth2\Client\Provider\Azure;
-use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
-
 class Settings_Vtiger_RefreshoAuthToken_Action extends Settings_Vtiger_Basic_Action {
     
     public function process(Vtiger_Request $request) {
@@ -27,28 +24,7 @@ class Settings_Vtiger_RefreshoAuthToken_Action extends Settings_Vtiger_Basic_Act
 				if (class_exists('TheNetworg\OAuth2\Client\Provider\Azure')) {
 					require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
 					$settingsoAuth = Settings_Vtiger_oAuth::getInstance($type);
-					$oAuthDetails = $settingsoAuth->getData();
-					$scopes = [
-						'offline_access',
-						'https://outlook.office.com/IMAP.AccessAsUser.All'
-					];
-					$provider = new Azure([
-						'clientId'               => $oAuthDetails['client_id'],
-						'clientSecret'           => $oAuthDetails['client_secret'],
-						'tenant'                 => $oAuthDetails['tenant_id'],
-						'defaultEndPointVersion' => Azure::ENDPOINT_VERSION_2_0,
-						'scopes'                 => $scopes,
-					]);
-					$token = $provider->getAccessToken('refresh_token', [
-						'refresh_token' => $oAuthDetails['hidden_refresh_token'],
-						'scope'         => implode(' ', $scopes),
-					]);
-					$accessToken = (string)$token->getToken();
-					$expires = $token->getExpires();
-					$request = new Vtiger_Request(array('hidden_access_token' => $accessToken, 'hidden_access_token_expire' => $expires));
-					$settingsoAuth->save($request);
-					
-					$response->setResult($accessToken);
+					$response->setResult($settingsoAuth->refreshMicrosoftImapToken());
 				}
 			} else {
 				$response->setError("Unknown provider '$provider'");

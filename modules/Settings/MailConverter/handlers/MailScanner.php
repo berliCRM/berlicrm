@@ -57,33 +57,40 @@ class Vtiger_MailScanner {
 
 		if (empty($this->_scannerinfo->rules)) {
 			$this->log("No rules setup for scanner [" . $this->_scannerinfo->scannername . "] SKIPPING\n");
-			return;
+			return 'LBL_SCAN_NO_RULES';
 		}
 
 		$parameters = [$this->_scannerinfo->scannerid];
 		$lockName = "SHA2(CONCAT(DATABASE(), ':berli-mailscanner:', ?), 256)";
 		$lock = $adb->pquery("SELECT GET_LOCK($lockName, 0) AS acquired", $parameters);
-		if (!$lock || (int) $adb->query_result($lock, 0, 'acquired') !== 1) {
+		$acquired = $lock ? $adb->query_result($lock, 0, 'acquired') : null;
+		if (!in_array((string)$acquired, ['0', '1'], true)) {
+			return 'LBL_SCAN_START_FAILED';
+		}
+		if ((int)$acquired !== 1) {
 			return false;
 		}
 
 		$mailbox = null;
 		try {
 			$this->_scannerinfo->initializeFolderInfo();
+			$folderInfo = array_filter($this->_scannerinfo->getFolderInfo() ?: [], static fn($folder) => !empty($folder['enabled']));
+			if (!$folderInfo) {
+				return 'LBL_SCAN_NO_FOLDERS';
+			}
 			$mailbox = $this->getMailBox();
 			if (!$mailbox->connect()) {
-				return false;
+				return 'LBL_SCAN_MAILBOX_UNAVAILABLE';
 			}
 			$folders = $mailbox->getFolders();
 			if (!is_array($folders)) {
-				return false;
+				return 'LBL_SCAN_MAILBOX_UNAVAILABLE';
 			}
-			$folderInfo = $this->_scannerinfo->getFolderInfo();
+			$folders = array_intersect($folders, array_keys($folderInfo));
+			if (!$folders) {
+				return 'LBL_SCAN_FOLDERS_UNAVAILABLE';
+			}
 			foreach ($folders as $folder) {
-				if (empty($folderInfo[$folder]['enabled'])) {
-					continue;
-				}
-
 				$state = $folderInfo[$folder];
 				$scanDate = $this->_scannerinfo->dateBasedOnMailServerTimezone('d-M-Y');
 				$candidates = $mailbox->findScanCandidates($folder, $state);
