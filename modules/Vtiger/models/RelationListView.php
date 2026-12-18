@@ -321,7 +321,7 @@ class Vtiger_RelationListView_Model extends Vtiger_Base_Model {
 			foreach($row as $col=>$val){
 				if(array_key_exists($col,$relatedColumnFields)){
 					$rawValue = $val;
-                   if ($relationModuleName == 'Documents' && $col == 'filename') {
+                   if ($relationModuleName == 'Documents' && $col == 'filename' && !$this->get('rawDocumentFilename')) {
                         $fileName = $db->query_result($result, $i, 'filename');
                         $downloadType = $db->query_result($result, $i, 'filelocationtype');
                         $status = $db->query_result($result, $i, 'filestatus');

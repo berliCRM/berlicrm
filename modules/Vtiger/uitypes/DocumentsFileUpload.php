@@ -33,7 +33,7 @@ class Vtiger_DocumentsFileUpload_UIType extends Vtiger_Base_UIType {
 					if($recordModel->isDownloadAvailable()) {
 						$downloadUrl = parent::getDisplayValue($recordModel->getDownloadFileURL());
 						$downloadTitle = parent::getDisplayValue(vtranslate('LBL_DOWNLOAD_FILE', 'Documents'));
-						return '<a href="'.$downloadUrl.'" title="'.$downloadTitle.'">'.$displayValue.'</a>';
+						return '<a href="'.$downloadUrl.'" title="'.$downloadTitle.'" class="pdf-link" data-pdf-preview="'.$downloadUrl.'">'.$displayValue.'</a>';
 					}
 
 					$notAvailableTitle = parent::getDisplayValue(vtranslate('LBL_FILE_NOT_AVAILABLE', 'Documents'));

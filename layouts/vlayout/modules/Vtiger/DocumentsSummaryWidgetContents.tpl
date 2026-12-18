@@ -21,9 +21,6 @@
 		</span>
 	</div>
 	{foreach item=RELATED_RECORD from=$RELATED_RECORDS}
-		{assign var=DOWNLOAD_FILE_URL value=$RELATED_RECORD->getDownloadFileURL()}
-		{assign var=DOWNLOAD_STATUS value=$RELATED_RECORD->get('filestatus')}
-		{assign var=DOWNLOAD_LOCATION_TYPE value=$RELATED_RECORD->get('filelocationtype')}
 		<div class="recentActivitiesContainer" id="relatedDocuments">
 			<ul class="unstyled">
 				<li>
@@ -34,11 +31,7 @@
 							</a>
 						</span>
 						<span class="span5 textOverflowEllipsis" id="DownloadableLink">
-							{if $DOWNLOAD_STATUS eq 1}
-								{$RELATED_RECORD->getDisplayValue('filename', $RELATED_RECORD->getId(), $RELATED_RECORD)}
-							{else}
-								{$RELATED_RECORD->get('filename')} 
-							{/if}
+							{$RELATED_RECORD->getDisplayValue('filename')}
 						</span>
 					</div>
 				</li>
