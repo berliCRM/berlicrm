@@ -501,7 +501,7 @@ class Settings_Profiles_Record_Model extends Settings_Vtiger_Record_Model {
 		$actionPermissions = array();
 		$actionPermissions = $permissions['actions'];
 		$actionEnabled = false;
-		$specialHandling = ['Reports', 'Emails'];
+		$specialHandling = ['Reports'];
 		if($moduleModel->isEntityModule() || $moduleModel->isUtilityActionEnabled()) {
 			if($actionPermissions || $moduleModel->isUtilityActionEnabled()) {
 				$actionIdsList = Vtiger_Action_Model::$standardActions;
