@@ -271,7 +271,11 @@ class Vtiger_MailBox {
 				continue;
 			}
 			$fallback = 'imap-' . hash('sha256', $this->_imapfolder . ':' . $uid . ':' . $headers[$uid]);
-			$records[$uid] = MailManager_IMAPMessage_Model::fromScannerHeader(new Header($headers[$uid], $config), $fallback);
+			$header = new Header($headers[$uid], $config);
+			$record = MailManager_IMAPMessage_Model::fromScannerHeader($header, $fallback);
+			$senderEmail = trim($header->from[0]->mail ?? '');
+			$record->_from = $senderEmail === '' ? [] : [$senderEmail];
+			$records[$uid] = $record;
 		}
 		return $records;
 	}

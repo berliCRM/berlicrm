@@ -236,23 +236,26 @@ class Vtiger_MailScanner {
 	 */
 	function LookupContact($email) {
 		global $adb;
-		if($this->_cachedContactIds[$email]) {
+		$email = trim((string)$email);
+		if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+			return false;
+		}
+		if (isset($this->_cachedContactIds[$email])) {
 			$this->log("Reusing Cached Contact Id for email: $email");
 			return $this->_cachedContactIds[$email];
 		}
-		$contactid = false;
 		$contactres = $adb->pquery(
 			"SELECT contactid FROM vtiger_contactdetails
 			 INNER JOIN vtiger_crmentity ON crmid = contactid
 			 WHERE setype = ? AND (email = ? OR secondaryemail = ?) AND deleted = ?",
 			array('Contacts', $email, $email, 0)
 		);
-		if($adb->num_rows($contactres)) {
-			$deleted = $adb->query_result($contactres, 0, 'deleted');
-			if ($deleted != 1) {
-				$contactid = $adb->query_result($contactres, 0, 'contactid');
-			}
+		if (!$contactres) {
+			throw new RuntimeException('Cannot look up the mail sender as a contact.');
 		}
+		$contactid = $adb->num_rows($contactres)
+			? $adb->query_result($contactres, 0, 'contactid')
+			: false;
 		if($contactid) {
 			$this->log("Caching Contact Id found for email: $email");
 			$this->_cachedContactIds[$email] = $contactid;
