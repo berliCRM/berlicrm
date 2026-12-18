@@ -408,6 +408,15 @@ try {
 if ($installedtag == $current_release_tag) {
     $moduleReport = berli_updateModulePackages($updateStatuses, $renderUpdatePage);
     if ($moduleReport === null) { return; }
+    try {
+        Install_InitSchema_Model::installDatev();
+    } catch (Throwable $exception) {
+        $updateStatuses['crm']['state'] = 'error';
+        $updateStatuses['crm']['message'] = 'DATEV export setup failed.';
+        echo PHP_EOL . $exception->getMessage() . PHP_EOL;
+        $renderUpdatePage('DATEV export could not be installed.', 'error');
+        return;
+    }
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'The installed release is already current.';
     $renderUpdatePage($moduleReport['changed']
@@ -1743,8 +1752,7 @@ echo "<br>\n Install Outlook Add-in menu and webservices END ";
 // Outlook add-in update END
 
 echo "<br>\n Install DATEV export START ";
-require_once 'modules/Settings/Datev/models/Module.php';
-Settings_Datev_Module_Model::registerAll();
+Install_InitSchema_Model::installDatev();
 echo "<br>\n Install DATEV export END ";
 
 // Older CRM releases finish their schema migrations before installing/upgrading module packages.

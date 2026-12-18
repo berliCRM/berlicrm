@@ -863,6 +863,8 @@ class Install_InitSchema_Model
         berli_outlookAddinUpdate();
         // Office add-ins installation END
 
+        self::installDatev();
+
         //last step, set info this system was installed
         $path = Install_Utils_Model::INSTALL_FINISHED;
         $fh = fopen($path, 'a+');
@@ -895,6 +897,12 @@ class Install_InitSchema_Model
     {
         require_once 'modules/Settings/Vtiger/models/inactiveUserData.php';
         Settings_Vtiger_inactiveUserData_Model::registerSettingsMenu();
+    }
+
+    public static function installDatev(): void
+    {
+        require_once 'modules/Settings/Datev/models/Module.php';
+        Settings_Datev_Module_Model::registerAll();
     }
 
     public static function installSelfBilledInvoiceStatus(): void
