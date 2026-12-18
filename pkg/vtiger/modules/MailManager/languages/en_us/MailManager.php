@@ -57,6 +57,7 @@ $languageStrings = Array (
     'LBL_MAILMANAGER_ADD_ModComments' => 'Add Comment',
 	'LBL_Mail_Server'     => 'Mail Server Name or IP',
 	'LBL_Mark_As_Unread'  => 'Mark as unread',
+	'LBL_UNREAD' => 'Unread',
 	'LBL_MODULE_DENIED' => 'module denied!',
 	'LBL_MODULE_DESCRIPTION' => "Mail Manager is an integrated email client that allows users to perform CRM related actions on incoming email. It helps you create Leads, Contacts, Organizations, Trouble Tickets and To Dos from the emails that you receive in your inbox. Should sender's email id match with a record in vtiger CRM, you can perform more actions like, Attaching email, Adding To do, Comment and Ticket. Additionally, you can manage composing, replying, forwarding emails etc.",
 	'LBL_MOVE_TO'=>'Move To...',

@@ -7,6 +7,22 @@
  * All Rights Reserved.
  ************************************************************************************/-->*}
 
+<style>
+	.mm-unread-indicator {
+		display: inline-block;
+		width: 10px;
+		height: 10px;
+		margin-inline-end: 8px;
+		border-radius: 50%;
+		background-color: #1264b5;
+		vertical-align: middle;
+		visibility: hidden;
+	}
+
+	.fontBold .mm-unread-indicator {
+		visibility: visible;
+	}
+</style>
 {strip}
 	<div class="listViewPageDiv" id="email_con" name="email_con">
 		<div class="row-fluid">
@@ -98,7 +114,10 @@
 									<tr class="listViewEntries {if $MAIL->isRead()}mm_normal{else}fontBold{/if} mm_clickable"
 										id="_mailrow_{$MAIL->msgNo()}" onmouseover='MailManager.highLightListMail(this);' onmouseout='MailManager.unHighLightListMail(this);'>
 										<td width="3%" class="narrowWidthType"><input type='checkbox' value = "{$MAIL->msgNo()}" name = 'mc_box' onclick='MailManager.toggleSelectMail(this.checked, this);'></td>
-										<td width="27%" class="narrowWidthType" onclick="MailManager.mail_open('{$FOLDER->name()}', {$MAIL->msgNo()});">{vtranslate('LBL_TO', $MODULE)}: {$MAIL->to()}</td>
+										<td width="27%" class="narrowWidthType" onclick="MailManager.mail_open('{$FOLDER->name()}', {$MAIL->msgNo()});">
+											<span class="mm-unread-indicator" role="img" aria-label="{vtranslate('LBL_UNREAD', $MODULE)}" title="{vtranslate('LBL_UNREAD', $MODULE)}"></span>
+											{vtranslate('LBL_TO', $MODULE)}: {$MAIL->to()}
+										</td>
 										<td class="narrowWidthType" onclick="MailManager.mail_open('{$FOLDER->name()}', {$MAIL->msgNo()});">{$MAIL->subject()}</td>
 										<td width="17%" class="narrowWidthType" align="right" onclick="MailManager.mail_open('{$FOLDER->name()}', {$MAIL->msgNo()});">{$MAIL->date(true)}</td>
 									</tr>
@@ -108,7 +127,10 @@
 									<tr class="listViewEntries {if $MAIL->isRead()}mm_normal{else}fontBold{/if} mm_clickable"
 										id="_mailrow_{$MAIL->msgNo()}" onmouseover='MailManager.highLightListMail(this);' onmouseout='MailManager.unHighLightListMail(this);'>
 										<td width="3%" class="narrowWidthType"><input type='checkbox' value = "{$MAIL->msgNo()}" name = 'mc_box' onclick='MailManager.toggleSelectMail(this.checked, this);'></td>
-										<td width="27%" class="narrowWidthType" onclick="MailManager.mail_open('{$FOLDER->name()}', {$MAIL->msgNo()});">{$MAIL->from(30)}</td>
+										<td width="27%" class="narrowWidthType" onclick="MailManager.mail_open('{$FOLDER->name()}', {$MAIL->msgNo()});">
+											<span class="mm-unread-indicator" role="img" aria-label="{vtranslate('LBL_UNREAD', $MODULE)}" title="{vtranslate('LBL_UNREAD', $MODULE)}"></span>
+											{$MAIL->from(30)}
+										</td>
 										<td class="narrowWidthType" onclick="MailManager.mail_open('{$FOLDER->name()}', {$MAIL->msgNo()});">{$MAIL->subject()}</td>
 										<td width="17%" class="narrowWidthType" align="right" onclick="MailManager.mail_open('{$FOLDER->name()}', {$MAIL->msgNo()});">{$MAIL->date(true)}</td>
 									</tr>

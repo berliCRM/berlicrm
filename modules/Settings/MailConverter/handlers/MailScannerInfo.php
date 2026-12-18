@@ -186,6 +186,23 @@ class Vtiger_MailScannerInfo {
 		$this->rescan[$folderName] = $needRescan;
 	}
 
+	/** Save the scan date and its UID snapshot only after the folder was processed. */
+	function completeFolderScan(array $state, string $scanDate, array $checkpoint): void {
+		global $adb;
+		$query = 'UPDATE vtiger_mailscanner_folders SET lastscan=?, rescan=0';
+		$parameters = [$scanDate];
+		if ($state['uidcheckpoint']) {
+			$query .= ', uidvalidity=?, lastuid=?';
+			array_push($parameters, $checkpoint['uidvalidity'], $checkpoint['lastuid']);
+		}
+		$query .= ' WHERE folderid=? AND scannerid=?';
+		array_push($parameters, $state['folderid'], $this->scannerid);
+		$result = $adb->pquery($query, $parameters);
+		if (!$result) {
+			throw new RuntimeException('Cannot save the mail scanner checkpoint. Run the CRM database update.');
+		}
+	}
+
 	/**
 	 * Get lastscan of the folder.
 	 */
@@ -238,7 +255,12 @@ class Vtiger_MailScannerInfo {
 					$lastscan   = $adb->query_result($fldres, $index, 'lastscan');
 					$rescan     = $adb->query_result($fldres, $index, 'rescan');
 					$enabled    = $adb->query_result($fldres, $index, 'enabled');
-					$folderinfo[$foldername] = Array ('folderid'=>$folderid, 'lastscan'=>$lastscan, 'rescan'=> $rescan, 'enabled'=>$enabled);
+					$row = $adb->query_result_rowdata($fldres, $index);
+					$folderinfo[$foldername] = [
+						'folderid' => $folderid, 'lastscan' => $lastscan, 'rescan' => $rescan, 'enabled' => $enabled,
+						'uidvalidity' => $row['uidvalidity'] ?? null, 'lastuid' => $row['lastuid'] ?? null,
+						'uidcheckpoint' => array_key_exists('uidvalidity', $row) && array_key_exists('lastuid', $row),
+					];
 				}
 			}
 		}
@@ -252,9 +274,15 @@ class Vtiger_MailScannerInfo {
 		if($this->scannerid && !empty($foldernames)) {
 			global $adb;
 			$qmarks = Array();
+			$existingFolders = $this->getFolderInfo();
 			foreach($foldernames as $foldername) {
 				$qmarks[] = '?';
-				$this->updateLastscan($foldername, $rescanFolder);
+				if (!isset($existingFolders[$foldername])) {
+					$this->updateLastscan($foldername, $rescanFolder);
+				}
+			}
+			if ($rescanFolder) {
+				$this->updateAllFolderRescan(true);
 			}
 			// Delete the folder that is no longer present
 			$adb->pquery("DELETE FROM vtiger_mailscanner_folders WHERE scannerid=? AND foldername NOT IN

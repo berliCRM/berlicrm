@@ -13,7 +13,8 @@ use TheNetworg\OAuth2\Client\Provider\Azure;
 use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 
 use Webklex\PHPIMAP\ClientManager;
-use Webklex\PHPIMAP\Client;
+use Webklex\PHPIMAP\Header;
+use Webklex\PHPIMAP\IMAP;
 
 require_once('modules/Settings/MailConverter/handlers/MailScannerInfo.php');
 require_once('modules/MailManager/models/IMAP_Message.php');
@@ -209,45 +210,55 @@ class Vtiger_MailBox {
 		return $isconnected;
 	}
 
-	/**
-	 * Get the mails based on searchquery.
-	 * @param $folder Folder in which mails to be read.
-	 * @param $searchQuery IMAP query, (default false: fetches mails newer from lastscan)
-	 * @return imap_search records or false
-	 */
-	function search($folder, $searchQuery=false) {
-		if($this->open($folder)) {
-			$this->log("Searching mailbox[$folder] using query: $searchQuery");
-			$query = $this->_folderObject->query();
-			
-			if(!$searchQuery) {
-				$lastscanOn = $this->_scannerinfo->getLastscan($folder);
-				$searchfor = $this->_scannerinfo->searchfor;
-
-				if($searchfor && $lastscanOn) {
-					if($searchfor == 'ALL') {
-						$searchQuery = "SINCE $lastscanOn";
-						$query->since($lastscanOn);
-					} else {
-						$searchQuery = "$searchfor SINCE $lastscanOn";
-						$query->text($searchfor)->since($lastscanOn);
-					}
-				} else {
-					$searchQuery = $lastscanOn ? "SINCE $lastscanOn" : "BEFORE ". $this->_scannerinfo->dateBasedOnMailServerTimezone('d-M-Y');
-					if ($lastscanOn) {
-						$query->since($lastscanOn);
-					} else {
-						$query->before($this->_scannerinfo->dateBasedOnMailServerTimezone('d-M-Y'));
-					}
-				}
-			} else {
-				syslog(LOG_DEBUG, __FILE__.': '.serialize($searchQuery));
-				return false;
-			}
-			
-			return $query->get();
+	/** Find scan candidates within a snapshot of the selected folder. */
+	function findScanCandidates(string $folder, array $state): array {
+		if (!$this->open($folder)) {
+			throw new RuntimeException('Cannot open mail scanner folder.');
 		}
-		return false;
+
+		$status = $this->_imap->openFolder($this->_folderObject->path, true);
+		$uidValidity = (int) ($status['uidvalidity'] ?? 0);
+		$uidNext = (int) ($status['uidnext'] ?? 0);
+		$lastUid = $uidNext - 1;
+		$unseenOnly = strtoupper((string) $this->_scannerinfo->searchfor) === 'UNSEEN';
+		$canCheckpoint = !$unseenOnly && $uidValidity > 0 && $uidNext > 0;
+		$incremental = $canCheckpoint && empty($state['rescan'])
+			&& ($state['lastuid'] ?? null) !== null
+			&& (int) ($state['uidvalidity'] ?? 0) === $uidValidity
+			&& (int) $state['lastuid'] <= $lastUid;
+		$firstUid = $incremental ? (int) $state['lastuid'] + 1 : 1;
+		$uids = [];
+
+		if ((int) ($status['exists'] ?? 0) > 0 && ($uidNext <= 0 || $firstUid <= $lastUid)) {
+			$terms = [];
+			if ($unseenOnly) {
+				$terms[] = 'UNSEEN';
+			}
+			if (!$incremental && !empty($state['lastscan'])) {
+				$date = DateTimeImmutable::createFromFormat('!d-M-Y', $state['lastscan']);
+				if (!$date || $date->format('d-M-Y') !== $state['lastscan']) {
+					throw new RuntimeException('Invalid mail scanner last-scan date.');
+				}
+				$terms[] = 'SINCE ' . $date->format('d-M-Y');
+			}
+			if ($uidNext > 0) {
+				$terms[] = "UID $firstUid:$lastUid";
+			}
+
+			$uids = $this->_imap->getConnection()
+				->search([implode(' ', $terms) ?: 'ALL'], IMAP::ST_UID)
+				->validatedData();
+			$uids = array_values(array_filter(array_map('intval', $uids), static function ($uid) use ($firstUid, $lastUid, $uidNext) {
+				return $uid >= $firstUid && ($uidNext <= 0 || $uid <= $lastUid);
+			}));
+			sort($uids, SORT_NUMERIC);
+		}
+
+		return [
+			'uids' => $uids,
+			'uidvalidity' => $canCheckpoint ? $uidValidity : null,
+			'lastuid' => $canCheckpoint ? $lastUid : null,
+		];
 	}
 
 	/**
@@ -266,33 +277,36 @@ class Vtiger_MailBox {
 		return $folders;
 	}
 
-	/**
-	 * Fetch the email based on the messageid.
-	 * @param $msgNo msgNo of the email
-	 * @param $fetchbody set to false to defer fetching the body, (default: true)
-	 */
-	function getMessage($message, $fetchbody=true) {
-		$model = new MailManager_IMAPMessage_Model($message, true);
-		if ($message) {
-			$model->setMsgNo($msgNo);
-			$message->setFlag('Seen');
+	/** Fetch raw headers for a bounded set of UIDs in the selected folder. */
+	function scanHeaders(array $uids): array {
+		$headers = $this->_imap->getConnection()->headers($uids)->validatedData();
+		$records = [];
+		$config = $this->_imap->getConfig();
+		foreach ($uids as $uid) {
+			if (!isset($headers[$uid])) {
+				// A message may have been expunged after the UID search.
+				continue;
+			}
+			$fallback = 'imap-' . hash('sha256', $this->_imapfolder . ':' . $uid . ':' . $headers[$uid]);
+			$records[$uid] = MailManager_IMAPMessage_Model::fromScannerHeader(new Header($headers[$uid], $config), $fallback);
 		}
-		return new MailManager_IMAPMessage_Model($message, $fetchbody);
+		return $records;
 	}
 
-	/**
-	 * Mark the message in the mailbox.
-	 */
-	function markMessage($messageid) {
-		// $markas = $this->_scannerinfo->markas;
-		// if ($this->_imap && $markas) {
-		    // if (strtoupper($markas) == 'SEEN') {
-				// $markas = "\\Seen";
-				// imap_setflag_full($this->_imap, $messageid, $markas);
-		    // } else if (strtoupper($markas) == 'UNSEEN') {
-				// imap_clearflag_full($this->_imap, $messageid, "\\Seen");
-		    // }
-		// }
+	function fetchMessageBody($mailrecord, int $uid): void {
+		if (!$mailrecord->_bodyparsed) {
+			$message = $this->_folderObject->query()->getMessageByUid($uid);
+			$mailrecord->__parseBody($message);
+		}
+	}
+
+	function markMessage(int $uid): void {
+		$mark = strtoupper((string) $this->_scannerinfo->markas);
+		if ($mark === 'SEEN' || $mark === 'UNSEEN') {
+			$this->_imap->getConnection()
+				->store(['\\Seen'], $uid, $uid, $mark === 'SEEN' ? '+' : '-', true, IMAP::ST_UID)
+				->validatedData();
+		}
 	}
 
 	/**

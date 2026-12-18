@@ -53,92 +53,73 @@ class Vtiger_MailScanner {
 	 * Start Scanning.
 	 */
 	function performScanNow() {
-		// Check if rules exists to proceed
-		$rules = $this->_scannerinfo->rules;
+		global $adb;
 
-		if(empty($rules)) {
-			$this->log("No rules setup for scanner [". $this->_scannerinfo->scannername . "] SKIPING\n");
+		if (empty($this->_scannerinfo->rules)) {
+			$this->log("No rules setup for scanner [" . $this->_scannerinfo->scannername . "] SKIPPING\n");
 			return;
 		}
 
-		// Get mailbox instance to work with
-		$mailbox = $this->getMailBox();
-		$mailbox->connect();
-
-		/** Loop through all the folders. */
-		$folders = $mailbox->getFolders();
-		if(!is_array($folders)) {
-			return $folders;
+		$parameters = [$this->_scannerinfo->scannerid];
+		$lockName = "SHA2(CONCAT(DATABASE(), ':berli-mailscanner:', ?), 256)";
+		$lock = $adb->pquery("SELECT GET_LOCK($lockName, 0) AS acquired", $parameters);
+		if (!$lock || (int) $adb->query_result($lock, 0, 'acquired') !== 1) {
+			return false;
 		}
 
-		// Build ignore folder list
-		$ignoreFolders = Array();
-		$folderinfoList = $this->_scannerinfo->getFolderInfo();
-		$allFolders = array_keys($folderinfoList);
-		foreach ($folders as $folder) {
-			if (!in_array($folder, $allFolders))
-				$ignoreFolders[] = $folder;
-		}
-
-		if ($folders)
-			$this->log("Folders found: " . implode(',', $folders) . "\n");
-
-		foreach($folders as $lookAtFolder) {
-			// Skip folder scanning?
-			if(in_array($lookAtFolder, $ignoreFolders)) {
-				$this->log("\nIgnoring Folder: $lookAtFolder\n");
-				continue;
+		$mailbox = null;
+		try {
+			$this->_scannerinfo->initializeFolderInfo();
+			$mailbox = $this->getMailBox();
+			if (!$mailbox->connect()) {
+				return false;
 			}
-			// If a new folder has been added we should avoid scanning it
-			if(!isset($folderinfoList[$lookAtFolder])) {
-				$this->log("\nSkipping New Folder: $lookAtFolder\n");
-				continue;
+			$folders = $mailbox->getFolders();
+			if (!is_array($folders)) {
+				return false;
 			}
-
-			// Search for mail in the folder
-			$mailsearch = $mailbox->search($lookAtFolder);
-			$this->log($mailsearch? "Total Mails Found in [$lookAtFolder]: " . count($mailsearch) : "No Mails Found in [$lookAtFolder]");
-
-			// No emails? Continue with next folder
-			if(empty($mailsearch)) continue;
-
-			// Loop through each of the email searched
-			foreach($mailsearch as $messageid) {
-				// Fetch only header part first, based on account lookup fetch the body.
-				$mailrecord = $mailbox->getMessage($messageid, false);
-				$mailrecord->debug = $mailbox->debug;
-				$mailrecord->log();
-
-				// If the email is already scanned & rescanning is not set, skip it
-				if($this->isMessageScanned($mailrecord, $lookAtFolder)) {
-					$this->log("\nMessage already scanned [$mailrecord->_subject], IGNORING...\n");
-					unset($mailrecord);
+			$folderInfo = $this->_scannerinfo->getFolderInfo();
+			foreach ($folders as $folder) {
+				if (empty($folderInfo[$folder]['enabled'])) {
 					continue;
 				}
 
-				// Apply rules configured for the mailbox
-				$crmid = false;
-				foreach($rules as $mailscannerrule) {
-					$crmid = $this->applyRule($mailscannerrule, $mailrecord, $mailbox, $messageid);
-					if($crmid) {
-						break; // Rule was successfully applied and action taken
+				$state = $folderInfo[$folder];
+				$scanDate = $this->_scannerinfo->dateBasedOnMailServerTimezone('d-M-Y');
+				$candidates = $mailbox->findScanCandidates($folder, $state);
+				$this->log("Total Mails Found in [$folder]: " . count($candidates['uids']));
+				foreach (array_chunk($candidates['uids'], 100) as $uids) {
+					foreach ($mailbox->scanHeaders($uids) as $uid => $mailrecord) {
+						$mailrecord->debug = $mailbox->debug;
+						$mailrecord->log();
+
+						if ($this->isMessageScanned($mailrecord, $folder)) {
+							continue;
+						}
+
+						$crmid = false;
+						foreach ($this->_scannerinfo->rules as $rule) {
+							$crmid = $this->applyRule($rule, $mailrecord, $mailbox, $uid);
+							if ($crmid) {
+								break;
+							}
+						}
+						$this->markMessageScanned($mailrecord, $crmid);
+						$mailbox->markMessage($uid);
 					}
 				}
-				// Mark the email message as scanned
-				$this->markMessageScanned($mailrecord, $crmid);
-				$mailbox->markMessage($messageid);
-
-				/** Free the resources consumed. */
-				unset($mailrecord);
+				$this->_scannerinfo->completeFolderScan($state, $scanDate, $candidates);
 			}
-			/* Update lastscan for this folder and reset rescan flag */
-			// TODO: Update lastscan only if all the mail searched was parsed successfully?
-			$rescanFolderFlag = false;
-			$this->updateLastScan($lookAtFolder, $rescanFolderFlag);
+			return true;
+		} finally {
+			try {
+				if ($mailbox !== null) {
+					$mailbox->close();
+				}
+			} finally {
+				$adb->pquery("SELECT RELEASE_LOCK($lockName)", $parameters);
+			}
 		}
-		// Close the mailbox at end
-		$mailbox->close();
-		return true;
 	}
 
 	/**
@@ -153,7 +134,7 @@ class Vtiger_MailScanner {
 
 		if($bodyrule) {
 			// We need the body part for rule evaluation
-			$mailrecord->fetchBody($mailbox->_imap, $messageid);
+			$mailbox->fetchMessageBody($mailrecord, $messageid);
 		}
 
 		// Apply rule to check if record matches the criteria
@@ -162,7 +143,7 @@ class Vtiger_MailScanner {
 		// If record matches the conditions fetch body to take action.
 		$crmid = false;
 		if($matchresult) {
-			$mailrecord->fetchBody($mailbox->_imap, $messageid);
+			$mailbox->fetchMessageBody($mailrecord, $messageid);
 			$crmid = $mailscannerrule->takeAction($this, $mailrecord, $matchresult);
 		}
 		// Return the CRMID
@@ -176,8 +157,11 @@ class Vtiger_MailScanner {
 		global $adb;
 		if($crmid === false) $crmid = null;
 		// TODO Make sure we have unique entry
-		$adb->pquery("INSERT INTO vtiger_mailscanner_ids(scannerid, messageid, crmid) VALUES(?,?,?)",
+		$saved = $adb->pquery("INSERT INTO vtiger_mailscanner_ids(scannerid, messageid, crmid) VALUES(?,?,?)",
 			Array($this->_scannerinfo->scannerid, $mailrecord->_uniqueid, $crmid));
+		if (!$saved) {
+			throw new RuntimeException('Cannot record the scanned message.');
+		}
 	}
 
 	/**
@@ -185,8 +169,11 @@ class Vtiger_MailScanner {
 	 */
 	function isMessageScanned($mailrecord, $lookAtFolder) {
 		global $adb;
-		$messages = $adb->pquery("SELECT 1 FROM vtiger_mailscanner_ids WHERE scannerid=? AND messageid=?",
+		$messages = $adb->pquery("SELECT MAX(crmid) AS crmid FROM vtiger_mailscanner_ids WHERE scannerid=? AND messageid=? GROUP BY scannerid",
 			Array($this->_scannerinfo->scannerid, $mailrecord->_uniqueid));
+		if (!$messages) {
+			throw new RuntimeException('Cannot check whether the message has already been scanned.');
+		}
 
 		$folderRescan = $this->_scannerinfo->needRescan($lookAtFolder);
 		$isScanned = false;

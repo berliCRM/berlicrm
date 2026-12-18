@@ -395,6 +395,16 @@ try {
     return;
 }
 
+try {
+    Install_InitSchema_Model::installMailScannerCheckpoints();
+} catch (Throwable $exception) {
+    $updateStatuses['crm']['state'] = 'error';
+    $updateStatuses['crm']['message'] = 'Mail scanner checkpoint setup failed.';
+    echo PHP_EOL . $exception->getMessage() . PHP_EOL;
+    $renderUpdatePage('Mail scanner checkpoints could not be installed.', 'error');
+    return;
+}
+
 if ($installedtag == $current_release_tag) {
     $moduleReport = berli_updateModulePackages($updateStatuses, $renderUpdatePage);
     if ($moduleReport === null) { return; }

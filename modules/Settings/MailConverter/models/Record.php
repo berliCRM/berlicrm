@@ -237,7 +237,7 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
             }
 
 			$rescanFolder = false;
-			if ($this->get('searchfor') === 'all') {
+			if (strtoupper((string) $this->get('searchfor')) === 'ALL') {
 				$rescanFolder = true;
 			}
 			$scannerOldInfo->updateAllFolderRescan($rescanFolder);

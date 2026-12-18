@@ -836,6 +836,7 @@ class Install_InitSchema_Model
         self::addUITypes();
         self::installSelfBilledInvoiceStatus();
         self::installSelfBillingIban();
+        self::installMailScannerCheckpoints();
         self::addNewWebservices();
         self::addNewRelatedLists();
         self::addNewConfigEditSettingTables();
@@ -990,6 +991,13 @@ class Install_InitSchema_Model
         if (!Vtiger_Field::getInstance($fieldName, $accounts)
             || !in_array($fieldName, PearDatabase::getInstance()->getColumnNames('vtiger_account'), true)) {
             throw new RuntimeException('The organization IBAN field for self-billing could not be installed.');
+        }
+    }
+
+    public static function installMailScannerCheckpoints(): void
+    {
+        foreach (['uidvalidity', 'lastuid'] as $column) {
+            Vtiger_Utils::AddColumn('vtiger_mailscanner_folders', $column, 'BIGINT UNSIGNED DEFAULT NULL');
         }
     }
 

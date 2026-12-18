@@ -57,6 +57,7 @@ $languageStrings = Array (
     'LBL_MAILMANAGER_ADD_ModComments' => 'Kommentar hinzufügen',
 	'LBL_Mail_Server'     => 'Mail Server Name oder IP',
 	'LBL_Mark_As_Unread'  => 'als ungelesen markieren',
+	'LBL_UNREAD' => 'Ungelesen',
 	'LBL_MODULE_DENIED' => 'Modul nicht zugängig!',
 	'LBL_MODULE_DESCRIPTION' => "Der Mail Manager ist ein integriertes E-Mail Programm mit dem Nutzer für E-Mails CRM bezogenen Aktionen ausführen können. Sie können z.B. Leads, Personen, Organisationen oder Aufgaben erstellen. Wenn das CRM einen Absender an Hand der E-Mail Adresse erkennen kann, stehen weitere Aktionen, wie z.B. E-Mail Speicherung beim entsprechenden Kontakt, Erstellen von Aufgaben oder von Tickets zur Verfügung. Darüber hinaus können natürlich E-Mails beantwortet, weitergeleitet usw. werden.",
 	'LBL_MOVE_TO'=>'Verschiebe zu...',

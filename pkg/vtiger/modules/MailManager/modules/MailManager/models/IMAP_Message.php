@@ -45,12 +45,6 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 	public function __construct($message = false, $fetchbody=false) {
 		
 		if ($message) {
-			// $this->mBox = $mBox;
-			// $this->mMsgNo = $msgno;
-			// $loaded = false;
-
-			// // Unique ID based on sequence number
-			$this->mUid = $message->message_id->toString();
 			$this->__parseHeader($message);
 			$this->__parseBody($message);
 			if ($fetchbody) {
@@ -68,14 +62,12 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 	 * @access private
 	 */
 	function __parseHeader($message, $messageid = '') {
-		$this->_from = Array();
-		$this->_to = Array();
-
+		$header = $message instanceof \Webklex\PHPIMAP\Header ? $message : $message->getHeader();
+		$this->mUid = $header->message_id->toString();
 		$this->_uniqueid = $this->mUid;
-		$header = $message->getHeader();
-
-		$this->_from = array(htmlentities($header->from[0]->full));
-        $this->_fromname = $header->from[0]->personal;
+		$sender = $header->from[0] ?? null;
+		$this->_from = $sender ? [htmlentities($sender->full)] : [];
+		$this->_fromname = $sender->personal ?? '';
 		$this->_to = array(htmlentities($header->to->toString()));
 		$cc = $header->cc;
 		if ($cc) {
@@ -96,6 +88,15 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 		}
 	}
 	
+	public static function fromScannerHeader(\Webklex\PHPIMAP\Header $header, string $fallbackMessageId): self {
+		$record = new self();
+		$record->__parseHeader($header);
+		if ($record->_uniqueid === '') {
+			$record->_uniqueid = $fallbackMessageId;
+		}
+		return $record;
+	}
+
 	function __parseBody($message, $messageid = '') {
 		$this->_plainmessage = '';
 		$this->_htmlmessage = '';
@@ -640,14 +641,15 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 	 * @param Object $result
 	 * @return self
 	 */
-	public static function parseOverview($result) {
+	public static function parseOverview($header, int $messageNumber, bool $seen) {
 		$instance = new self();
-		$instance->setSubject($result->subject);
-		$instance->setFrom(htmlentities($result->from[0]->full));
-		$instance->setDate($result->date->toDate()->timestamp);
-		$instance->setRead($result->seen);
-		$instance->setMsgNo($result->get('msgn'));
-        $instance->setTo($result->to);
+		$instance->setSubject($header->subject->toString());
+		$sender = $header->from[0] ?? null;
+		$instance->setFrom(htmlentities($sender->full ?? ''));
+		$instance->setDate($header->date->toDate()->timestamp);
+		$instance->setRead($seen);
+		$instance->setMsgNo($messageNumber);
+		$instance->setTo($header->to);
 		return $instance;
 	}
 
