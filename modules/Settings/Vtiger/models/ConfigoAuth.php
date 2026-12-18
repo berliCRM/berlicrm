@@ -128,7 +128,7 @@ class Settings_Vtiger_oAuth extends Vtiger_Base_Model {
 
 	public function getMicrosoftMailScopes(): array {
 		$key = (string)($this->get('config_key') ?: self::CONFIG_KEY.'_'.$this->type);
-		$scope = preg_match('/^oauth_mailscanner_(?:[0-9]+|draft_[a-f0-9]{32})(?:_[0-9]+)?$/D', $key)
+		$scope = preg_match('/^oauth_(?:mailmanager|mailscanner_(?:[0-9]+|draft_[a-f0-9]{32}))(?:_[0-9]+)?$/D', $key)
 			? 'IMAP.AccessAsUser.All' : 'SMTP.Send';
 		return ['offline_access', 'https://outlook.office.com/'.$scope];
 	}

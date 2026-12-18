@@ -97,26 +97,14 @@ class MailManager_Connector_IMAPConnector {
 					// refresh access_token if necessary
 					if (empty($access_token) || $access_token_expire <= time()) {
 						if (!empty($refresh_token)) {
-							require_once('modules/Settings/Vtiger/actions/RefreshoAuthToken.php');
-							$action = new Settings_Vtiger_RefreshoAuthToken_Action();
-							$request = new Vtiger_Request(array('provider' => 'AZURE', 'type' => 'mailmanager'));
-							$tmp = ob_get_contents();
-							$action->process($request);
-							ob_end_clean();
-							
-							$settingsoAuth->load();
-							$oAuthDetails = $settingsoAuth->getData();
-							$access_token = $oAuthDetails['hidden_access_token'];
+							$access_token = $settingsoAuth->refreshMicrosoftImapToken();
 						} else {
 							throw new Exception("Couldn't refresh access_token");
 						}
 					}
 					$cm = new ClientManager($options = []);
-					if (empty($url)) {
-						$url = 'outlook.office365.com';
-					}
 					$client = $cm->make([
-						'host'          => $url,
+						'host'          => MailManager_Mailbox_Model::MICROSOFT_IMAP_HOST,
 						'port'          => 993,
 						'encryption'    => 'ssl',
 						'validate_cert' => true,
