@@ -191,8 +191,8 @@ Vtiger_RelatedList_Js("Verteiler_RelatedList_Js",{
 	},
     
     registerRemoveEntriesEvent : function() {
-        jQuery('#removeEntries').off();
-        jQuery('#removeEntries').on("click",function() {
+        jQuery('#removeEntries').off('click.verteilerRemoveEntries').on('click.verteilerRemoveEntries', function(event) {
+            event.preventDefault();
             var entries = [];
             // collect selected entries and their respective userid
             jQuery('.listViewEntriesCheckBox:checked').each(function() {
@@ -215,37 +215,76 @@ Vtiger_RelatedList_Js("Verteiler_RelatedList_Js",{
                     params['related_module'] = 'Contacts';
                     params['src_record'] = jQuery('#recordId').val();
                     params['related_records'] = JSON.stringify(entries);
-                    AppConnector.request(params).then(function(responseData) {
-                        if(!responseData.success) {
-						var params = {
-							text: responseData.error.message,
-							type: 'error'
-						};
-						Vtiger_Helper_Js.showMessage(params);
-                        }
-                        else 
-                        Vtiger_Detail_Js.reloadRelatedList()
+                    const progress = jQuery.progressIndicator({position: 'html', blockInfo: {enabled: true}});
+                    const notifyError = description => Vtiger_Helper_Js.showMessage({
+                        text: description || app.vtranslate('JS_LBL_REMOVE_ENTRIES_FAILED'),
+                        type: 'error'
                     });
+                    AppConnector.request(params).always(function() {
+                        progress.progressIndicator({mode: 'hide'});
+                    }).then(function(responseData) {
+                        if (responseData?.success) {
+                            Vtiger_Detail_Js.reloadRelatedList();
+                        } else {
+                            notifyError(responseData?.error?.message);
+                        }
+                    }, () => notifyError());
                 });
         });
     },
 	
     registerFindDuplicatesEvent : function() {
-        jQuery('#findDuplicates').off();
-        jQuery('#findDuplicates').on("click",function() {
-            var url = "index.php?module=Verteiler&view=findDuplicatesMenuAjax&record=" + jQuery('#recordId').val();
-            AppConnector.request(url).then(
-            function(data){
-                app.showModalWindow(data, function(data){
-                    if(typeof callbackFunction == 'function' && jQuery('#transferPopupScroll').height() > 400){
-                        callbackFunction(data);
-                    }
-                });
-            }
-        );
+        jQuery('#findDuplicates').off('click.verteilerDuplicates').on('click.verteilerDuplicates', function(event) {
+            event.preventDefault();
+            AppConnector.request({
+                module: 'Verteiler',
+                view: 'findDuplicatesMenuAjax',
+                record: jQuery('#recordId').val()
+            }).then(function(html) {
+                app.showModalWindow(html, function(modal) {
+                    const form = modal.find('#dupForm');
+                    const feedback = form.find('.duplicateFeedback');
+                    const checks = form.find('input[type="checkbox"]');
+                    const manual = form.find('[name=autodelete][value="0"]');
+                    const buttons = form.find('[name=autodelete]');
+                    const genericError = app.vtranslate('JS_DUPLICATES_FAILED');
+                    const updateManual = () => manual.prop('disabled', !checks.is(':checked'));
+                    const showError = message => feedback.text(message || genericError).removeClass('hide').trigger('focus');
+                    checks.on('change', updateManual);
+
+                    form.on('submit', function(submit) {
+                        submit.preventDefault();
+                        const button = submit.originalEvent?.submitter;
+                        if (!button || button.disabled) return;
+
+                        feedback.addClass('hide').empty();
+                        const params = form.serializeFormData();
+                        Object.assign(params, {module: 'Verteiler', action: 'deleteDuplicates', autodelete: button.value});
+                        buttons.prop('disabled', true);
+                        const spinner = jQuery('<img>', {src: app.vimage_path('loading.gif'), alt: ''})
+                            .css({width: '16px', height: '16px', marginRight: '6px'}).prependTo(button);
+                        form.attr('aria-busy', 'true');
+                        AppConnector.request(params).then(function(response) {
+                            if (response?.success) {
+                                app.hideModalWindow();
+                                Vtiger_Detail_Js.reloadRelatedList();
+                            } else {
+                                showError(response?.error?.message);
+                            }
+                        }, () => showError()).always(function() {
+                            spinner.remove();
+                            form.removeAttr('aria-busy');
+                            buttons.prop('disabled', false);
+                            updateManual();
+                        });
+                    });
+                }, {width: 'min(70rem, calc(100vw - 32px))'});
+            }, function() {
+                Vtiger_Helper_Js.showMessage({type: 'error', text: app.vtranslate('JS_DUPLICATES_FAILED')});
+            });
         });
     },
-    
+
 	registerEvents : function(){
 		this.changeCustomFilterElementView();
 		this.changeLoadVerteilerElementView();

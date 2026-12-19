@@ -41,8 +41,13 @@ $languageStrings = array(
     'LBL_EMAILS' => 'E-Mails',
     'LBL_DUPLICATE_SEARCH' => 'Duplikatssuche',
     'LBL_NO_DUPLICATES' => 'Dieser Verteiler enthält keine Duplikate.',
-    'LBL_DUPLICATES_COMMENT' => 'Hier werden Ihnen die Kontakte angezeigt, welche in dem gesamten Verteiler mehrfach vorhanden sind. Sie können diese automatisch entfernen lassen oder individuell auswählen.<br>
-Wenn Sie alle automatisch entfernen, bleibt der zuletzt hinzugefügte Kontakt aus einem Duplikat erhalten.',
+    'LBL_DUPLICATES_CRITERIA' => 'Die Suche prüft den gesamten Verteiler. Als Duplikate gelten Personen mit derselben Haupt-E-Mail-Adresse sowie mehrere Zuordnungen derselben Person. Groß- und Kleinschreibung und Leerzeichen am Rand der Adresse werden ignoriert. Leere E-Mail-Adressen allein gelten nicht als Übereinstimmung.',
+    'LBL_DUPLICATES_COMMENT' => 'Beim automatischen Entfernen bleibt je Gruppe der zuletzt hinzugefügte Eintrag erhalten. Bei älteren Zuordnungen ohne erfassten Zeitpunkt ist der Eintrag, der erhalten bleibt, ebenfalls markiert.',
+    'LBL_DUPLICATES_SAME_CONTACT' => 'Dieselbe Person mehrfach im Verteiler',
+    'LBL_DUPLICATES_SAME_EMAIL' => 'Gleiche Haupt-E-Mail-Adresse',
+    'LBL_DUPLICATES_KEEP_MARKER' => 'Bleibt beim automatischen Entfernen erhalten',
+    'LBL_DUPLICATES_KEEP_ONE' => 'Lassen Sie in jeder Gruppe mindestens ein Löschkästchen frei, damit ein Eintrag erhalten bleibt.',
+    'LBL_DUPLICATES_FAILED' => 'Die Duplikatssuche oder Bereinigung konnte nicht abgeschlossen werden.',
     'LBL_FIRSTNAME' => 'Vorname',
     'LBL_LASTNAME' => 'Nachname',
     'LBL_ORG' => 'Organisation',
@@ -92,5 +97,7 @@ $jsLanguageStrings = array(
 	'JS_INTERNAL_ERROR_MESSAGE1' => 'der Auftrag konnte nicht bearbeitet werden',
 	'JS_INTERNAL_ERROR_MESSAGE2' => 'Interner Fehler, bitte den CRM Administrator informieren',
     'JS_LBL_EMAIL_ERROR' => 'Kein E-Mail Check möglich',
+    'JS_DUPLICATES_FAILED' => 'Die Duplikatssuche oder Bereinigung konnte nicht abgeschlossen werden.',
+    'JS_LBL_REMOVE_ENTRIES_FAILED' => 'Die ausgewählten Einträge konnten nicht aus dem Verteiler entfernt werden.',
     'JS_LBL_NO_EMAIL' => 'Es sind keine E-Mails vorhanden',
   );

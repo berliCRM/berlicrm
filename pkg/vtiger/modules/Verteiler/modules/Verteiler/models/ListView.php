@@ -43,11 +43,12 @@ class Verteiler_ListView_Model extends Vtiger_ListView_Model {
 		}
 
         
-        $orderBy = $this->getForSql('orderby');
+        $orderBy = $this->get('orderby') === vtranslate('LBL_ENTRIES', $moduleName)
+            ? 'totalrelated' : $this->getForSql('orderby');
 		$sortOrder = $this->getForSql('sortorder');
 
         // sort by alias'd column in combined customview
-        if (strpos($orderBy,".")>0) {
+        if ($orderBy && $orderBy !== 'vtiger_crmentity.modifiedtime' && strpos($orderBy, ".") > 0) {
             $orderBy = str_replace(".","",$orderBy);
         }
 
@@ -63,8 +64,8 @@ class Verteiler_ListView_Model extends Vtiger_ListView_Model {
 
         if(!empty($orderBy)){
             $columnFieldMapping = $moduleModel->getColumnFieldMapping();
-            $orderByFieldName = $columnFieldMapping[$orderBy];
-            $orderByFieldModel = $moduleModel->getField($orderByFieldName);
+            $orderByFieldName = $columnFieldMapping[$orderBy] ?? null;
+            $orderByFieldModel = $orderByFieldName !== null ? $moduleModel->getField($orderByFieldName) : false;
             if($orderByFieldModel && $orderByFieldModel->getFieldDataType() == Vtiger_Field_Model::REFERENCE_TYPE){
                 //IF it is reference add it in the where fields so that from clause will be having join of the table
                 $queryGenerator = $this->get('query_generator');
@@ -80,7 +81,7 @@ class Verteiler_ListView_Model extends Vtiger_ListView_Model {
         $queryFrom = $queryGenerator->getFromClause();
         $queryWhere = $queryGenerator->getWhereClause();
 
-        $listQuery = "SELECT $queryColumns, COUNT(vtiger_verteilercontrel.contactid) AS totalrelated $queryFrom 
+        $listQuery = "SELECT $queryColumns, COUNT(ent2.crmid) AS totalrelated $queryFrom
         LEFT JOIN vtiger_verteilercontrel 
             ON vtiger_verteilercontrel.verteilerid = vtiger_verteiler.verteilerid 
         LEFT JOIN vtiger_crmentity AS ent2 
@@ -134,13 +135,6 @@ class Verteiler_ListView_Model extends Vtiger_ListView_Model {
             }
 		}
 
-        // Problem, REQUEST have only the translated string.  $moduleName = 'Verteiler'
-        $translated = vtranslate('LBL_ENTRIES', $moduleName);
-        if ($_REQUEST['orderby'] == $translated || $_REQUEST['orderby'] == 'totalrelated'){  //|| $_REQUEST['orderby'] == 'Einträge' || $_REQUEST['orderby'] == 'Entries' ) {
-            $listQuery .= " ORDER BY totalrelated $sortOrder";
-        }
-
-        
 		$viewid = ListViewSession::getCurrentView($moduleName);
 		if(empty($viewid)) {
             $viewid = $pagingModel->get('viewid');

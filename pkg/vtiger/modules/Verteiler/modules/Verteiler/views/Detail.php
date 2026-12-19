@@ -28,6 +28,10 @@ class Verteiler_Detail_View extends Vtiger_Detail_View {
 		);
 
 		$jsScriptInstances = $this->checkAndConvertJsScripts($jsFileNames);
+		$relatedScript = $headerScriptInstances["modules.$moduleName.resources.RelatedList"] ?? null;
+		if ($relatedScript) {
+			$relatedScript->set('version', filemtime($relatedScript->getSrc()));
+		}
 		$headerScriptInstances = array_merge($headerScriptInstances, $jsScriptInstances);
 		return $headerScriptInstances;
 	}

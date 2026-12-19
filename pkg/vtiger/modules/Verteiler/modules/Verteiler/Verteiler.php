@@ -84,15 +84,10 @@ class Verteiler extends Vtiger_CRMEntity {
 	}
     
     /**
-    * Function to get Campaign related Contacts
-    * @param  integer   $id      - campaignid
-    * returns related Contacts record in array format
+    * Builds the query for contacts related to this Verteiler.
+    * @param int $id Verteiler record ID
     */
 	function get_contacts($id, $cur_tab_id, $rel_tab_id, $actions=false) {
-		global $singlepane_view,$currentModule;
-		$this_module = $currentModule;
-        
-        
         $userNameSql = getSqlForNameInDisplayFormat(array('first_name'=>
 							'vtiger_users.first_name', 'last_name' => 'vtiger_users.last_name'), 'Users');
 		$query = "SELECT vtiger_contactdetails.accountid, vtiger_account.accountname,
@@ -114,8 +109,7 @@ class Verteiler extends Vtiger_CRMEntity {
                 LEFT JOIN vtiger_users AS users2 ON users2.id = vtiger_verteilercontrel.addedbyuserid
 				WHERE vtiger_verteilercontrel.verteilerid = ".$id." AND vtiger_crmentity.deleted=0";
 
-		$return_value = GetRelatedList($this_module, $related_module, $other, $query, $button, $returnset);
-		return $return_value;
+		return array('query' => $query, 'entries' => array());
     }
     
     // function to display the usage of trees
@@ -166,24 +160,24 @@ class Verteiler extends Vtiger_CRMEntity {
         $listname="";
         
         // get name of parent list/verteiler if applicable
-        if ($_REQUEST["relatedModule"]=="Contacts" && !empty($_REQUEST["viewId"])) {
+        if ($with_module === "Contacts" && !empty($_REQUEST["viewId"])) {
             $vid = (int) $_REQUEST["viewId"];
             $q = "SELECT viewname FROM vtiger_customview WHERE cvid =?";
             $res = $adb->pquery($q,array($vid));
-            $listname = decode_html($adb->query_result($res,"viewname"));
+            $listname = $res ? decode_html($adb->query_result($res, 0, "viewname")) : "";
         }
         
-        if ($_REQUEST["mode"]=="addRelationsFromOtherVerteiler") {
+        if (($_REQUEST["mode"] ?? "") === "addRelationsFromOtherVerteiler" && !empty($_REQUEST["verteilerId"])) {
             $vid = (int) $_REQUEST["verteilerId"];
             $q = "SELECT verteilername FROM vtiger_verteiler WHERE verteilerid =?";
             $res = $adb->pquery($q,array($vid));
-            $listname = decode_html($adb->query_result($res,"verteilername"));
+            $listname = $res ? decode_html($adb->query_result($res, 0, "verteilername")) : "";
         }
         
 		if(!is_array($with_crmids)) $with_crmids = Array($with_crmids);
 		foreach($with_crmids as $with_crmid) {
 			if($with_module == 'Contacts') {
-				$sql = 'INSERT INTO vtiger_verteilercontrel SET verteilerid=?,contactid=?,addedbyuserid=?,parent=? ON DUPLICATE KEY UPDATE contactid=contactid';
+				$sql = 'INSERT INTO vtiger_verteilercontrel SET verteilerid=?,contactid=?,addedbyuserid=?,parent=?,addedon=CURRENT_TIMESTAMP(6) ON DUPLICATE KEY UPDATE contactid=contactid';
 				$adb->pquery($sql, array($crmid, $with_crmid, $current_user->id,$listname));
 			} else {
 				parent::save_related_module($module, $crmid, $with_module, $with_crmid);

@@ -9,41 +9,34 @@
  *************************************************************************************/
 
 class Verteiler_deleteDuplicates_Action extends Vtiger_Action_Controller {
-
-	function checkPermission(Vtiger_Request $request) {
-		$moduleName = $request->getModule();
-		$record = $request->get('record');
-
-		$currentUserPrivilegesModel = Users_Privileges_Model::getCurrentUserPrivilegesModel();
-		if(!$currentUserPrivilegesModel->isPermitted($moduleName, 'Delete', $record)) {
-			throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
-		}
-	}
-
-	public function process(Vtiger_Request $request) {
-        global $adb;
-        $record = $request->get('record');
-        
-        if ($request->get('autodelete') == 1) {
-            $q = "SELECT contactid, COUNT(*) as c FROM vtiger_verteilercontrel WHERE verteilerid = ? GROUP BY contactid HAVING c > 1";
-            $res = $adb->pquery($q,array($record));
-            $duplicateContactIDs = array();
-            while ($row = $adb->fetchByAssoc($res,-1,false)) {
-                $q2 = "DELETE from vtiger_verteilercontrel WHERE verteilerid = ? AND contactid = ? LIMIT ?";
-                $adb->pquery($q2,array($record,$row["contactid"],$row["c"]-1));
-            }
+    public function checkPermission(Vtiger_Request $request) {
+        $user = Users_Privileges_Model::getCurrentUserPrivilegesModel();
+        if (!$user->isPermitted('Verteiler', 'Delete', $request->get('record'))) {
+            throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
         }
-        else {            
-            $del = $request->get('del');
-            foreach ($del as $contactid => $users) {
-                $userids = array_keys($users);
-                foreach ($userids as $userid) {
-                    $q2 = "DELETE from vtiger_verteilercontrel WHERE verteilerid = ? AND contactid = ? AND addedbyuserid = ?";
-                    $adb->pquery($q2,array($record,$contactid,$userid));
-                }
-            }
-        }
+    }
 
-        header("location: index.php?module=Verteiler&relatedModule=Contacts&view=Detail&record=$record&mode=showRelatedList&tab_label=Contacts");
+    public function validateRequest(Vtiger_Request $request): bool {
+        return $request->validateWriteAccess();
+    }
+
+    public function process(Vtiger_Request $request) {
+        $recordId = (int) $request->get('record');
+        $automatic = (string) $request->get('autodelete') === '1';
+        $selected = $request->get('del');
+        $response = new Vtiger_Response();
+        try {
+            $list = Vtiger_Record_Model::getInstanceById($recordId, 'Verteiler');
+            $deleted = $list->removeDuplicates($automatic, is_array($selected) ? $selected : []);
+            if (!$request->isAjax()) {
+                header('Location: index.php?module=Verteiler&relatedModule=Contacts&view=Detail&record='
+                    . $recordId . '&mode=showRelatedList&tab_label=Contacts');
+                return;
+            }
+            $response->setResult(['removed' => $deleted]);
+        } catch (AppException $error) {
+            $response->setError($error->getMessage());
+        }
+        $response->emit();
     }
 }
