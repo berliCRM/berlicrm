@@ -28,6 +28,7 @@ public function process(Vtiger_Request $request) {
 		$data = $moduleModel->getPotentialsPipelinedAmountPerSalesPerson();
         $listViewUrl = $moduleModel->getListViewUrlWithAllFilter();
         for($i = 0;$i<count($data);$i++){
+            $data[$i]["sales_stage_label"] = vtranslate($data[$i]["sales_stage"], $moduleName);
             $data[$i]["links"] = $listViewUrl.$this->getSearchParams($data[$i]["last_name"],$data[$i]["sales_stage"]);
         }
 
