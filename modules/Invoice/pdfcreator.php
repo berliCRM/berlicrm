@@ -430,7 +430,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     $price_shipping_formated = number_format($sh_amount, $decimal_precision, $decimals_separator, $thousands_separator);
 
     //S&H taxes
-    $sh_tax_details = $final_details['sh_taxes'];
+    $sh_tax_details = $final_details['sh_taxes'] ?? [];    
     $sh_tax_percent = '0.00';
     for ($i = 0; $i < count($sh_tax_details); $i++) {
         $sh_tax_percent = $sh_tax_percent + $sh_tax_details[$i]['percentage'];
