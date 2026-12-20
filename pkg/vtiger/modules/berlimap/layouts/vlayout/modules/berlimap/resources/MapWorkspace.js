@@ -1,6 +1,6 @@
 /**
  * Accessible berlimap workspace: native CRM lists, stored-coordinate area searches and result navigation.
- * @file List.js
+ * @file MapWorkspace.js
  * @package berlimap
  */
 Vtiger_List_Js('berlimap_List_Js', {
@@ -13,10 +13,12 @@ Vtiger_List_Js('berlimap_List_Js', {
         this.area = null;
         this.center = null;
         this.locations = [];
+        this.exportSelection = null;
         this.mapLocations = [];
         this.features = {};
         this.requestVersion = 0;
         this.centerVersion = 0;
+        this.mapInteractionVersion = 0;
         this.distanceAscending = true;
         this.mapDataReady = false;
         this.locationViewportActive = false;
@@ -182,6 +184,7 @@ Vtiger_List_Js('berlimap_List_Js', {
     showMap: function () {
         var self = this;
         this.markerSource = new ol.source.Vector();
+        this.positionSource = new ol.source.Vector();
         this.clusterSource = new ol.source.Cluster({ distance: 40, source: this.markerSource });
         this.vectorLayer = new ol.layer.Vector({ source: this.clusterSource, style: function (feature) {
             var members = feature.get('features'), location = self.renderedLocation(feature);
@@ -195,8 +198,14 @@ Vtiger_List_Js('berlimap_List_Js', {
             style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#17617a', width: 2 }), fill: new ol.style.Fill({ color: 'rgba(23,97,122,0.12)' }) })
         });
         this.overlay = new ol.Overlay({ element: document.getElementById('popup'), autoPan: { animation: { duration: 200 } } });
+        const positionLayer = new ol.layer.Vector({ source: this.positionSource, style: new ol.style.Style({
+            image: new ol.style.Circle({ radius: 7, fill: new ol.style.Fill({ color: '#1466cc' }), stroke: new ol.style.Stroke({ color: '#fff', width: 2 }) })
+        }) });
         this.map = new ol.Map({
-            target: 'map', layers: [new ol.layer.Tile({ source: new ol.source.OSM() }), this.areaLayer, this.vectorLayer, this.highlightLayer],
+            target: 'map', layers: [new ol.layer.Tile({ source: new ol.source.OSM() }), this.areaLayer, this.vectorLayer, this.highlightLayer, positionLayer],
+            controls: ol.control.defaults.defaults({ zoomOptions: {
+                zoomInLabel: '+', zoomOutLabel: '−', zoomInTipLabel: this.message('ZOOM_IN'), zoomOutTipLabel: this.message('ZOOM_OUT')
+            } }),
             overlays: [this.overlay], view: new ol.View({ center: ol.proj.fromLonLat([10.45, 51.16]), zoom: 6 })
         });
         this.map.on('postrender', function () {
@@ -206,7 +215,10 @@ Vtiger_List_Js('berlimap_List_Js', {
             // OpenLayers may consume wheel events before they reach a bubbling jQuery listener.
             document.getElementById('map').addEventListener(name, function () {
                 self.userMapMove = !self.draw && !self.pickCenter;
-                if (self.userMapMove) { clearTimeout(self.viewportRefreshTimer); }
+                if (self.userMapMove) {
+                    ++self.mapInteractionVersion;
+                    clearTimeout(self.viewportRefreshTimer);
+                }
             }, true);
         });
         this.map.on('moveend', function () {
@@ -246,11 +258,29 @@ Vtiger_List_Js('berlimap_List_Js', {
     /** Register native list display and module-selection changes once. */
     registerShowButton: function () {
         var self = this;
-        jQuery('#showButton').on('click.berlimap', function (event) { event.preventDefault(); self.resetArea(false); self.loadLocations(false); });
+        jQuery('#showButton').on('click.berlimap', function (event) {
+            event.preventDefault();
+            self.resetArea(false);
+            self.loadLocations(false);
+            if (event.originalEvent && !self.positionSource.getFeatures().length) {
+                const requestVersion = self.requestVersion;
+                const centerVersion = self.centerVersion;
+                const mapInteractionVersion = self.mapInteractionVersion;
+                self.requestLocation(coordinates => {
+                    if (self.centerVersion !== centerVersion) return;
+                    self.showOwnLocation(coordinates);
+                    if (requestVersion === self.requestVersion && mapInteractionVersion === self.mapInteractionVersion
+                        && !self.loading && self.resultSummary) {
+                        self.fitLocations(false);
+                    }
+                });
+            }
+        });
         jQuery('#modulefilter').on('change.berlimap', function () {
             clearTimeout(self.viewportRefreshTimer);
             ++self.requestVersion;
             self.locations = [];
+            self.exportSelection = null;
             self.mapLocations = [];
             self.mapDataReady = false;
             self.resultSummary = null;
@@ -291,6 +321,7 @@ Vtiger_List_Js('berlimap_List_Js', {
             if (self.locationViewportActive) { self.loadLocations(self.lastSpatialMode, null, true); }
             else { self.fitLocations(true); }
         });
+        jQuery('#berliExportButtons').on('click.berlimap', 'button[data-format]', event => self.downloadResults(event.currentTarget.dataset.format));
         jQuery('#berliDistanceSort').on('click.berlimap', function () {
             self.distanceAscending = !self.distanceAscending;
             self.renderResults();
@@ -466,18 +497,36 @@ Vtiger_List_Js('berlimap_List_Js', {
         });
     },
 
-    /** Use browser location only after an explicit user click. */
+    /** Ask the browser for the current coordinates after a user action. */
+    requestLocation: function (onFound, onFailure = () => {}) {
+        if (!window.isSecureContext) { onFailure('LOCATION_SECURE_CONTEXT'); return; }
+        if (!navigator.geolocation) { onFailure('LOCATION_FAILED'); return; }
+        navigator.geolocation.getCurrentPosition(position => {
+            onFound([position.coords.longitude, position.coords.latitude]);
+        }, error => {
+            onFailure(error.code === 1 ? 'LOCATION_DENIED' : 'LOCATION_FAILED');
+        }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+    },
+
+    /** Show the current position separately from CRM records and selected search areas. */
+    showOwnLocation: function (coordinates) {
+        this.positionSource.clear();
+        this.positionSource.addFeature(new ol.Feature(new ol.geom.Point(ol.proj.fromLonLat(coordinates))));
+        jQuery('#berliOwnLocationLegend').prop('hidden', false);
+    },
+
+    /** Use the current position as the radius centre when explicitly requested. */
     locate: function () {
-        var self = this;
-        if (!navigator.geolocation) { this.status(this.message('LOCATION_FAILED'), 'warning'); return; }
-        var version = ++this.centerVersion;
+        const version = ++this.centerVersion;
         this.status(this.message('LOCATING'));
-        navigator.geolocation.getCurrentPosition(function (position) {
-            if (version !== self.centerVersion) { return; }
-            self.setCenter([position.coords.longitude, position.coords.latitude]);
-            if (self.area) { self.fitExtent(self.areaSource.getExtent(), 15); }
-            self.status(self.message('LOCATION_FOUND'));
-        }, function () { if (version === self.centerVersion) { self.status(self.message('LOCATION_FAILED'), 'warning'); } }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+        this.requestLocation(coordinates => {
+            if (version !== this.centerVersion) return;
+            this.showOwnLocation(coordinates);
+            this.setCenter(coordinates);
+            this.status(this.message('LOCATION_FOUND'));
+        }, reason => {
+            if (version === this.centerVersion) this.status(this.message(reason), 'warning');
+        });
     },
 
     /** Discard responses and results belonging to a previous geographic selection. */
@@ -487,6 +536,7 @@ Vtiger_List_Js('berlimap_List_Js', {
         this.locationViewportActive = false;
         ++this.requestVersion;
         this.locations = [];
+        this.exportSelection = null;
         this.mapLocations = [];
         this.features = {};
         this.resultSummary = null;
@@ -506,6 +556,7 @@ Vtiger_List_Js('berlimap_List_Js', {
         jQuery('#showButton').prop('disabled', active);
         jQuery('#berliSearchButton').prop('disabled', active || !this.area);
         jQuery('.berli-results').toggleClass('is-stale', active).attr('aria-busy', active ? 'true' : 'false');
+        this.updateExportButtons();
         if (!active && this.resizeReloadPending) {
             this.resizeReloadPending = false;
             var self = this;
@@ -523,6 +574,7 @@ Vtiger_List_Js('berlimap_List_Js', {
         var version = ++this.requestVersion;
         var params = { module: 'berlimap', targetModule: module, vid: selected.val(), action: spatial ? 'SpatialSearch' : 'ListAjax', mode: spatial ? 'search' : 'getGeoData' };
         if (spatial) { params.area = JSON.stringify(this.area); }
+        const exportSelection = {targetModule: module, vid: params.vid, area: spatial && this.area.type === 'radius' ? params.area : null};
         if (viewport) { params.viewport = JSON.stringify(viewport); }
         clearTimeout(this.viewportRefreshTimer);
         this.userMapMove = false;
@@ -532,16 +584,21 @@ Vtiger_List_Js('berlimap_List_Js', {
         this.status(this.message(spatial || viewport ? 'SEARCHING' : 'LOADING'));
         AppConnector.request(params).then(function (response) {
             if (version !== self.requestVersion) { return; }
-            self.busy(false);
-            if (!response.success) { self.status(self.errorText(response), 'error'); return; }
+            if (!response.success) {
+                self.busy(false);
+                self.status(self.errorText(response), 'error');
+                return;
+            }
             var result = response.result;
             self.mapDataReady = result.mapData === true;
             self.groupedLocations = result.grouped === true;
             self.locationViewportActive = result.viewport === true;
             self.lastSpatialMode = spatial;
             self.showMapOverlay(result.locations || {}, result.records);
-            self.renderResults();
+            self.exportSelection = exportSelection;
             self.resultSummary = { result: result, spatial: spatial };
+            self.renderResults();
+            self.busy(false);
             self.updateResultStatus();
             jQuery('#berliResultScope').text(self.message(result.viewport ? 'SCOPE_VIEWPORT' : (spatial ? 'SCOPE_AREA' : 'SCOPE_LIST')));
             if (!viewport && (!spatial || showAll)) { self.fitLocations(!!showAll); }
@@ -719,9 +776,13 @@ Vtiger_List_Js('berlimap_List_Js', {
         var weight = function (items) { return items.reduce(function (sum,item) { return sum+(item.count || 1); },0); };
         var distant = weight(this.mapLocations)-weight(locations);
         jQuery('#berliFocusNote').prop('hidden', !distant).text(distant ? this.message('FOCUS_NOTICE', { count: distant }) : '');
-        if (!locations.length) { return; }
         var self = this;
         var coordinates = locations.map(function (item) { return self.features[item.id].getGeometry().getCoordinates(); });
+        if (!this.lastSpatialMode) {
+            const position = this.positionSource.getFeatures()[0];
+            if (position) coordinates.push(position.getGeometry().getCoordinates());
+        }
+        if (!coordinates.length) { return; }
         var extent = ol.extent.boundingExtent(coordinates);
         locations.forEach(function (item) { if (item.cluster) { ol.extent.extend(extent,ol.proj.transformExtent(item.bounds,'EPSG:4326','EPSG:3857')); } });
         this.fitExtent(extent,16);
@@ -732,12 +793,64 @@ Vtiger_List_Js('berlimap_List_Js', {
         return Number(value).toLocaleString(document.documentElement.lang || undefined, { maximumFractionDigits: digits });
     },
 
+    /** Share the current result order between the table and export. */
+    resultRows: function () {
+        const rows = this.locations.slice();
+        if (rows.some(item => Number.isFinite(item.distance))) {
+            const direction = this.distanceAscending ? 1 : -1;
+            rows.sort((a, b) => direction * (a.distance - b.distance || a.id - b.id));
+        }
+        return rows;
+    },
+
+    updateExportButtons: function () {
+        const hasResults = this.locations.length > 0;
+        jQuery('#berliExportButtons button').prop('disabled', !hasResults || !!this.loading || !!this.exportingResults);
+        jQuery('#berliExportHint').prop('hidden', hasResults || !!this.loading);
+        jQuery('#berliExportProgress').prop('hidden', !this.exportingResults);
+    },
+
+    /** Export the visible rows in route order after server-side permission checks. */
+    downloadResults: async function (format) {
+        if (!this.exportSelection || !this.locations.length || this.loading || this.exportingResults) return;
+        const {targetModule, vid, area} = this.exportSelection;
+        const params = new URLSearchParams({
+            module: 'berlimap', action: 'ExportResults', format,
+            targetModule, vid,
+            recordIds: JSON.stringify(this.resultRows().map(row => row.id)),
+            [csrfMagicName]: csrfMagicToken
+        });
+        if (area) { params.set('area', area); }
+        this.exportingResults = true;
+        this.updateExportButtons();
+        try {
+            const response = await fetch('index.php', {method: 'POST', credentials: 'same-origin', body: params});
+            const mimeType = format === 'gpx' ? 'application/gpx+xml' : 'application/pdf';
+            if (!response.ok || !response.headers.get('Content-Type')?.startsWith(mimeType)) {
+                throw new Error(this.message('EXPORT_FAILED'));
+            }
+            const url = URL.createObjectURL(await response.blob());
+            const download = document.createElement('a');
+            download.href = url;
+            download.download = 'karten-trefferliste.' + format;
+            document.body.append(download);
+            download.click();
+            download.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        } catch {
+            Vtiger_Helper_Js.showPnotify({text: this.message('EXPORT_FAILED'), type: 'error'});
+        } finally {
+            this.exportingResults = false;
+            this.updateExportButtons();
+        }
+    },
+
     /** Render all response values through text nodes; radius results default to nearest-first order. */
     renderResults: function () {
         var self = this;
-        var rows = this.locations.slice();
+        var rows = this.resultRows();
         var hasDistance = rows.some(function (item) { return Number.isFinite(item.distance); });
-        if (hasDistance) { rows.sort(function (a, b) { return (self.distanceAscending ? 1 : -1) * (a.distance - b.distance || a.id - b.id); }); }
+        this.updateExportButtons();
         var body = jQuery('#berliResultsBody').empty();
         jQuery('#berliCount').text(rows.length);
         jQuery('#berliDistanceSort').prop('disabled', !hasDistance).closest('th').attr('aria-sort', hasDistance ? (this.distanceAscending ? 'ascending' : 'descending') : 'none');
@@ -800,6 +913,10 @@ Vtiger_List_Js('berlimap_List_Js', {
         this.berliReady = true;
         this._super();
         this.init();
+        const menu = document.getElementById('nav-inner');
+        if (menu) {
+            document.getElementById('berlimapApp').style.setProperty('--berli-menu-background', getComputedStyle(menu).backgroundColor);
+        }
         this.showMap();
         this.registerMapSize();
         this.registerShowButton();

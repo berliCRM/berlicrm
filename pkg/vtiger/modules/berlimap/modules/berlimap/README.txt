@@ -1,9 +1,9 @@
-berlimap 3.6.0 – Core-Version
+berlimap 3.6.1.5 – Core-Version
 ==========================
 
 Installation / Aktualisierung
 -----------------------------
-Das Paket build/berlimap-3.6.0.zip über den Modulmanager manuell installieren
+Das Paket berlimap-3.6.1.5.zip über den Modulmanager manuell installieren
 beziehungsweise das vorhandene Modul damit aktualisieren. Identischer
 Paketstand: packages/vtiger/optional/berlimap.zip.
 Nach dem Update die CRM-Seite mit geleertem Browsercache neu laden.
@@ -116,3 +116,17 @@ verwendet. Mit „Vollbild verlassen“ oder Esc zur normalen Ansicht zurückkeh
 Mittelpunkt, Zoom, Suchbereich und Listenauswahl bleiben erhalten. Bei
 großen Treffermengen wird der größere sichtbare Bereich mit gespeicherten
 Positionen nachgeladen. Die Größenänderung ermittelt keine neuen Geodaten.
+
+Standort und Routenexport ab berlimap 3.6.1
+------------------------------------------
+Bei „Liste anzeigen“ kann der Browser den eigenen Standort freigeben.
+Die Karte kennzeichnet diesen Standort separat. „Mein Standort“ kann
+ihn als Mittelpunkt einer Umkreissuche übernehmen.
+
+Die Trefferliste zeigt „Route als PDF“ und „Navi-Daten (GPX)“ auch vor
+dem Laden einer Liste. Sobald Treffer vorliegen, sind die Exporte verfügbar.
+Beide Dateien enthalten die sichtbaren Treffer in einer offenen Route
+nach Luftlinienentfernungen. Ein einzelner GPX-Treffer ist ein Wegpunkt.
+Bei einer Umkreissuche enthält das PDF auch die Luftlinienentfernung zum
+Suchmittelpunkt. Das PDF nennt den Mittelpunkt mit Koordinaten und Radius.
+Es zeigt außerdem das Firmenlogo, den Erstellzeitpunkt und Seitenzahlen.

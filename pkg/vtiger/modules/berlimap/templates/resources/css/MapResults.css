@@ -1,0 +1,17 @@
+.berlimap-page .berli-results-actions,
+.berlimap-page #berliExportButtons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.berlimap-page .berli-results-actions {
+    gap: .75rem;
+}
+.berlimap-page #berliExportButtons {
+    gap: .5rem;
+}
+.berlimap-page #berliResultScope,
+.berlimap-page #berliExportHint,
+.berlimap-page #berliExportProgress {
+    color: var(--berli-muted);
+}
