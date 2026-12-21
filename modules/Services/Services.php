@@ -188,6 +188,7 @@ class Services extends CRMEntity {
 		}
 
 		$service_base_conv_rate = getBaseConversionRateForProduct($this->id, $this->mode,$module);
+		$requestPrice = CurrencyField::convertToDBFormat($_REQUEST['unit_price'] ?? '', null, true);
 
 		//Save the Product - Currency relationship if corresponding currency check box is enabled
 		for($i=0;$i<count($currency_details);$i++)
@@ -196,20 +197,20 @@ class Services extends CRMEntity {
 			$curname = $currency_details[$i]['currencylabel'];
 			$cur_checkname = 'cur_' . $curid . '_check';
 			$cur_valuename = 'curname' . $curid;
-			$base_currency_check = 'base_currency' . $curid;
-			$requestPrice = CurrencyField::convertToDBFormat($_REQUEST['unit_price'], null, true);
-			$actualPrice = CurrencyField::convertToDBFormat($_REQUEST[$cur_valuename], null, true);
-			if($_REQUEST[$cur_checkname] == 'on' || $_REQUEST[$cur_checkname] == 1)
+			$currencySelected = $_REQUEST[$cur_checkname] ?? '';
+			if($currencySelected == 'on' || $currencySelected == 1)
 			{
+				$actualPrice = CurrencyField::convertToDBFormat($_REQUEST[$cur_valuename] ?? '', null, true);
+				$actualPrice = $actualPrice === '' ? null : $actualPrice;
 				$conversion_rate = $currency_details[$i]['conversionrate'];
 				$actual_conversion_rate = $service_base_conv_rate * $conversion_rate;
-				$converted_price = $actual_conversion_rate * $requestPrice;
+				$converted_price = $requestPrice === '' ? null : CurrencyField::convertFromMasterCurrency($requestPrice, $actual_conversion_rate);
 
 				$query = "insert into vtiger_productcurrencyrel values(?,?,?,?)";
 				$adb->pquery($query, array($this->id,$curid,$converted_price,$actualPrice));
 
 				// Update the Product information with Base Currency choosen by the User.
-				if ($_REQUEST['base_currency'] == $cur_valuename) {
+				if (($_REQUEST['base_currency'] ?? '') === $cur_valuename) {
 					$adb->pquery("update vtiger_service set currency_id=?, unit_price=? where serviceid=?", array($curid, $actualPrice, $this->id));
 				}
 			}else{
@@ -221,15 +222,14 @@ class Services extends CRMEntity {
 
 	function updateUnitPrice() {
 		$prod_res = $this->db->pquery("select unit_price, currency_id from vtiger_service where serviceid=?", array($this->id));
-		$prod_unit_price = $this->db->query_result($prod_res, 0, 'unit_price');
-		$prod_base_currency = $this->db->query_result($prod_res, 0, 'currency_id');
+		$service = $this->db->raw_query_result_rowdata($prod_res);
 
 		$query = "UPDATE vtiger_productcurrencyrel 
 		INNER JOIN vtiger_crmentity 
 		ON vtiger_crmentity.crmid = vtiger_productcurrencyrel.productid 
 		SET actual_price = ? , vtiger_crmentity.modifiedtime = '".(date('Y-m-d H:i:s'))."' 
 		WHERE productid = ? AND currencyid = ?";
-		$params = array($prod_unit_price, $this->id, $prod_base_currency);
+		$params = array($service['unit_price'], $this->id, $service['currency_id']);
 		$this->db->pquery($query, $params);
 	}
 
@@ -785,7 +785,7 @@ class Services extends CRMEntity {
 
 		$computeCount = $_REQUEST['withCount'];
 		if(PerformancePrefs::getBoolean('LISTVIEW_COMPUTE_PAGE_COUNT', false) === true ||
-				((boolean) $computeCount) == true){
+				((bool) $computeCount) == true){
 			$noofrows = $adb->query_result($adb->query(Vtiger_Functions::mkCountQuery($query)),0,'count');
 		}else{
 			$noofrows = null;
