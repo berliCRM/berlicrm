@@ -438,14 +438,7 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
     $sh_tax_amount = $signMultiplier * $final_details['shtax_totalamount'];
     $price_shipping_tax = number_format($sh_tax_amount, $decimal_precision, $decimals_separator, $thousands_separator);
 
-    //to calculate the individuel tax amounts included we should get all available taxes and then retrieve the corresponding tax values
-    $tax_details = getAllTaxes('available');
-    $numer_of_tax_types = count($tax_details);
-    for ($tax_count = 0; $tax_count < count($tax_details); $tax_count++) {
-        $taxtype_listings['taxname' . $tax_count] = $tax_details[$tax_count]['taxname'];
-        $taxtype_listings['percentage' . $tax_count] = $tax_details[$tax_count]['percentage'];
-        $taxtype_listings['value' . $tax_count] = '0';
-    }
+    $individualTaxTotals = [];
 
     //Population of current date
     $addyear = strtotime("+0 year");
@@ -609,22 +602,19 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
 
 
         if ($focus->column_fields["hdnTaxType"] == "individual") {
-            $total_tax_percent = '0.00';
-            //This loop is to get all tax percentage and then calculate the total of all taxes
-            for ($tax_count = 0; $tax_count < count($associated_products[$i]['taxes']); $tax_count++) {
-                $tax_percent = $associated_products[$i]['taxes'][$tax_count]['percentage'];
-                $total_tax_percent = $total_tax_percent + $tax_percent;
-                $tax_amount = (($taxable_total * $tax_percent) / 100);
-                //calculate the tax amount for any available tax percentage
-                $detected_tax = substr(array_search($total_tax_percent, $taxtype_listings), -1);
-                $taxtype_listings['value' . $detected_tax] = $taxtype_listings['value' . $detected_tax] + $tax_amount;
-                $total_taxes = $total_taxes + $tax_amount;
+            $total_tax_percent = 0.0;
+            foreach ($associated_products[$i]['taxes'] as $tax) {
+                $taxPercent = (float) $tax['percentage'];
+                $taxAmount = $taxable_total * $taxPercent / 100;
+                $total_tax_percent += $taxPercent;
+                $total_taxes += $taxAmount;
+
+                // Use the stored line rate, including rates that differ from current defaults.
+                $rateKey = (string) $taxPercent;
+                $individualTaxTotals[$rateKey] = ($individualTaxTotals[$rateKey] ?? 0.0) + $taxAmount;
             }
             $producttotal = $taxable_total + $total_taxes;
             $product_line[$j][$pdf_strings['Tax']] = " ($total_tax_percent %) " . number_format($total_taxes, $decimal_precision, $decimals_separator, $thousands_separator);
-            // combine product name, description and comment to one field based on settings
-            $totalTaxesPercArr[$total_tax_percent] += $total_taxes;
-
             $allItemsTaxTotal += $total_taxes;
             if (abs($total_taxes) != 0) {
                 $allItemsBaseAmountTotalS += $taxable_total * $signMultiplier;

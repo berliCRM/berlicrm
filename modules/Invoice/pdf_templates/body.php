@@ -206,6 +206,13 @@ if ($summaryradio == 'true') {
             $summaryHeight += 2 * $line_distance + 4;
         }
     }
+    $individualTaxTotals = array_filter(
+        $individualTaxTotals,
+        static fn (float $amount): bool => round($amount, $decimal_precision) !== 0.0
+    );
+    krsort($individualTaxTotals, SORT_NUMERIC);
+    $taxSummaryLineHeight = 4;
+    $summaryHeight = max($summaryHeight, 5 + count($individualTaxTotals) * $taxSummaryLineHeight);
     $newpage = $pdf->CheckPageBreakSummary($summaryHeight);
     //set y-margin if new page
     if ($newpage == true) {
@@ -214,18 +221,15 @@ if ($summaryradio == 'true') {
         $pdf->SetXY(PDF_MARGIN_LEFT, $line_y_location + 5);
     }
     $line_y_location = $pdf->GetY();
-    if ($focus->column_fields["hdnTaxType"] == "individual") {
-        //************** populate VAT listing for individual tax only **************************************************
-        $line_y_tax = $line_y_location;
-        for ($tax_count = 0;$tax_count < count($tax_details);$tax_count++) {
-            $VATLISTING = number_format($taxtype_listings ['percentage'.$tax_count], $decimal_precision, $decimals_separator, $thousands_separator).' '.$pdf_strings['Tax_NAME'].' '.number_format($taxtype_listings ['value'.$tax_count], $decimal_precision, $decimals_separator, $thousands_separator).' '.$currency_symbol.' '.$pdf_strings['INCLUDE_NAME'];
-            if ($taxtype_listings ['value'.$tax_count] != "0.00") {
-                $pdf->SetXY(PDF_MARGIN_LEFT, $line_y_tax);
-                $pdf->SetFont($default_font, "", $font_size_body);
-                $pdf->Cell($pdf->GetStringWidth($VATLISTING), $pdf->getFontSize(), decode_html($VATLISTING), 0, 0, 'L');
-                $line_y_tax = $line_y_tax + 4;
-            }
-        }
+    $line_y_tax = $line_y_location;
+    $pdf->SetFont($default_font, '', $font_size_body);
+    foreach ($individualTaxTotals as $taxRate => $taxAmount) {
+        $formattedRate = number_format((float) $taxRate, $decimal_precision, $decimals_separator, $thousands_separator);
+        $formattedTax = number_format($taxAmount, $decimal_precision, $decimals_separator, $thousands_separator);
+        $taxLine = decode_html("$formattedRate {$pdf_strings['Tax_NAME']} $formattedTax $currency_symbol {$pdf_strings['INCLUDE_NAME']}");
+        $pdf->SetXY(PDF_MARGIN_LEFT, $line_y_tax);
+        $pdf->Cell($pdf->GetStringWidth($taxLine), $pdf->getFontSize(), $taxLine, 0, 0, 'L');
+        $line_y_tax += $taxSummaryLineHeight;
     }
     //************** populate summary **************************************************
     //if taxtype is not individual ie., group tax
@@ -396,6 +400,7 @@ if ($summaryradio == 'true') {
         $line_y_location = $pdf->GetY();
     }
 
+    $line_y_location = max($line_y_location, $line_y_tax);
 }
 /* ************** End Totals *********************** */
 
