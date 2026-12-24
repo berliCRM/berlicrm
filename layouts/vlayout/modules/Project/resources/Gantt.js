@@ -142,7 +142,7 @@
         });
         this.calendarPanel.append($('<label class="pg-calendar-toggle">').append(this.calendarToggle, document.createTextNode(this.label('calendar_show'))), this.calendarSummary, legend,
             $('<p class="pg-help">').text(this.label('calendar_hint')), $('<strong>').text(this.label('calendar_resource_period')), resourceControls, this.calendarRange);
-        this.timelineScroll.before(this.calendarPanel);
+        this.canvas.after(this.calendarPanel);
         this.analysisToggle = $('<input type="checkbox" checked>'); this.analysisSummary = $('<p role="status" aria-live="polite">');
         this.analysisControls = $('<div class="pg-analysis-controls">').append($('<label class="pg-calendar-toggle">').append(this.analysisToggle, document.createTextNode(this.label('analysis_highlight'))), this.analysisSummary);
         this.timelineScroll.before(this.analysisControls);
