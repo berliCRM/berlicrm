@@ -12,6 +12,7 @@
  * Module packages are discovered from the deployment and reconciled by manifest
  * version, including missing modules and installations with an already current CRM release.
  * Standard related lists are repaired after all packages, even at current versions.
+ * Console updates also migrate the legacy production error-reporting statement.
  *
  * @package berliCRM
  */
@@ -29,6 +30,7 @@ global $adb;
 $updatePageRendered = false;
 $installedVersionLabel = 'Unknown installation';
 $updateStatuses = array(
+    'config' => array('title' => 'PHP configuration', 'state' => 'pending', 'message' => 'Waiting to check the tenant configuration.'),
     'composer' => array('title' => 'Composer dependencies', 'state' => 'pending', 'message' => 'Waiting for dependency installation.'),
     'pbx' => array('title' => 'PBXManager cleanup', 'state' => 'pending', 'message' => 'Waiting for cleanup.'),
     'modules' => array('title' => 'Core module packages', 'state' => 'pending', 'message' => 'Waiting for package verification.'),
@@ -48,6 +50,8 @@ $renderUpdatePage = function ($title, $outcome) use (
         return;
     }
     $technicalLog = ob_get_level() > 0 ? ob_get_clean() : '';
+    $technicalLog = 'PHP configuration: ' . $updateStatuses['config']['message']
+        . PHP_EOL . PHP_EOL . $technicalLog;
     $updatePageRendered = true;
     BerliCRM_Update_Page::render(
         $installedVersionLabel,
@@ -74,6 +78,25 @@ register_shutdown_function(function () use (&$updatePageRendered, &$updateStatus
         $renderUpdatePage('The update stopped because of a fatal PHP error.', 'error');
     }
 });
+
+// Core's browser updater does not authenticate administrators. Only the CLI may rewrite tenant settings.
+if (PHP_SAPI === 'cli') {
+    require_once __DIR__ . '/include/utils/LegacyConfigUpdate.php';
+    try {
+        $configUpdated = BerliCRM_Legacy_Config_Update::migrateErrorReporting(__DIR__ . '/config.inc.php');
+        $updateStatuses['config']['state'] = $configUpdated ? 'success' : 'skipped';
+        $updateStatuses['config']['message'] = $configUpdated
+            ? 'Updated the legacy error-reporting statement in config.inc.php.'
+            : 'No legacy production error-reporting statement found.';
+    } catch (RuntimeException $exception) {
+        $updateStatuses['config']['state'] = 'error';
+        $updateStatuses['config']['message'] = $exception->getMessage()
+            . ' The PHP configuration was not changed by the updater.';
+    }
+} else {
+    $updateStatuses['config']['state'] = 'skipped';
+    $updateStatuses['config']['message'] = 'Run php db_update.php from the CRM directory to migrate a legacy production configuration.';
+}
 
 // Install locked dependencies and prepare TCPDF fonts before loading CRM code.
 $updateStatuses['composer']['state'] = 'running';

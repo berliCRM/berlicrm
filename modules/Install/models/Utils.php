@@ -97,7 +97,8 @@ class Install_Utils_Model {
 		'max_execution_time' => '3600',
 		'memory_limit' => '512M',
 		'short_open_tag' => 'Off',
-        'max_input_vars' => 8192
+        'max_input_vars' => 8192,
+        'error_reporting' => 'E_ALL & ~E_DEPRECATED',
 	);
 
 	/**
@@ -105,12 +106,6 @@ class Install_Utils_Model {
 	 * @return type
 	 */
 	public static function getRecommendedDirectives(){
-            if(version_compare(PHP_VERSION, '5.5.0') >= 0){
-                self::$recommendedDirectives['error_reporting'] = 'E_WARNING & ~E_NOTICE & ~E_DEPRECATED & ~E_STRICT';
-            }
-	    else if(version_compare(PHP_VERSION, '5.3.0') >= 0) {
-			self::$recommendedDirectives['error_reporting'] = 'E_WARNING & ~E_NOTICE & ~E_DEPRECATED';
-		}
 		return self::$recommendedDirectives;
 	}
 
