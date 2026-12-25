@@ -72,14 +72,6 @@ function berli_renderInvoiceFile($idnumber, $purpose, $path, $current_id, $forma
             $default_export_e_invoice = 'zugferd'; // defaults to zugferd
         }
     }
-    if (!is_dir('vendor/tecnickcom/tcpdf')) {
-        require_once('libraries/tcpdf/tcpdf.php');
-        require_once('libraries/tcpdf/config/tcpdf_config.php');
-    } else {
-        if (!defined('PDF_MARGIN_FOOTER')) {
-            define('PDF_MARGIN_FOOTER', 40);
-        }
-    }
     require_once('modules/Invoice/Invoice.php');
     require_once('modules/Invoice/pdf_templates/footer.php');
     require_once('include/database/PearDatabase.php');
