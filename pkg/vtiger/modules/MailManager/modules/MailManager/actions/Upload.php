@@ -84,9 +84,11 @@ class MailManager_UploadFileXHR extends qqUploadedFileXhr {
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						Array($attachid, $currentUserModel->getId(), $currentUserModel->getId(), $currentUserModel->getId(), "Documents Attachment", $description, $usetime, $usetime, 1, 0));
 
+				require_once 'include/utils/DocumentFileHash.php';
 				$mimetype = MailAttachmentMIME::detect($uploadPath.$attachid."_".$fileName);
-				$db->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?",
-						Array($attachid, $fileName, $description, $mimetype, $uploadPath));
+				$db->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?, sha256=?",
+						Array($attachid, $fileName, $description, $mimetype, $uploadPath,
+							BerliCRM_DocumentFileHash::calculate($uploadPath . $attachid . "_" . $fileName)));
 
 				return $attachid;
 			}
@@ -200,10 +202,12 @@ class MailManager_UploadFileForm extends qqUploadedFileForm {
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 						Array($attachid, $currentUserModel->getId(), $currentUserModel->getId(), $currentUserModel->getId(), "Documents Attachment", $description, $usetime, $usetime, 1, 0));
 
+				require_once 'include/utils/DocumentFileHash.php';
 				$mimetype = MailAttachmentMIME::detect($uploadPath.$attachid."_".$fileName);
 
-				$db->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?",
-						Array($attachid, $fileName, $description, $mimetype, $uploadPath));
+				$db->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?, sha256=?",
+						Array($attachid, $fileName, $description, $mimetype, $uploadPath,
+							BerliCRM_DocumentFileHash::calculate($uploadPath . $attachid . "_" . $fileName)));
 
 				return $attachid;
 			}

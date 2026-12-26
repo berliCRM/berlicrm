@@ -586,10 +586,11 @@ class Vtiger_MailScannerAction {
 			fclose($fh);
 		}
 
+		require_once 'include/utils/DocumentFileHash.php';
 		$mimetype = MailAttachmentMIME::detect($saveasfile);
 
-		$adb->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?",
-			Array($attachid, $filename, $description, $mimetype, $dirname));
+		$adb->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?, sha256=?",
+			Array($attachid, $filename, $description, $mimetype, $dirname, BerliCRM_DocumentFileHash::calculate($saveasfile)));
 
 		return true;
 	}

@@ -1404,8 +1404,10 @@ function add_ticket_attachment($input_array)
 	$crmquery = "insert into vtiger_crmentity (crmid,setype,description,createdtime) values(?,?,?,?)";
 	$crmresult = $adb->pquery($crmquery, array($attachmentid, 'HelpDesk Attachment', $description, $date_var));
 
-	$attachmentquery = "insert into vtiger_attachments(attachmentsid,name,description,type,path) values(?,?,?,?,?)";
-	$attachmentreulst = $adb->pquery($attachmentquery, array($attachmentid, $filename, $description, $filetype, $upload_filepath));
+	require_once 'include/utils/DocumentFileHash.php';
+	$attachmentquery = "INSERT INTO vtiger_attachments (attachmentsid, name, description, type, path, sha256) VALUES (?, ?, ?, ?, ?, ?)";
+	$attachmentreulst = $adb->pquery($attachmentquery, array($attachmentid, $filename, $description, $filetype, $upload_filepath,
+		BerliCRM_DocumentFileHash::calculate($upload_filepath . $new_filename)));
 
 	$relatedquery = "insert into vtiger_seattachmentsrel values(?,?)";
 	$relatedresult = $adb->pquery($relatedquery, array($ticketid, $attachmentid));

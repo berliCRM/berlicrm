@@ -428,6 +428,17 @@ try {
     return;
 }
 
+try {
+    require_once __DIR__ . '/include/utils/DocumentFileHash.php';
+    BerliCRM_DocumentFileHash::install($adb);
+} catch (Throwable $exception) {
+    $updateStatuses['crm']['state'] = 'error';
+    $updateStatuses['crm']['message'] = 'Document checksum setup failed.';
+    echo PHP_EOL . $exception->getMessage() . PHP_EOL;
+    $renderUpdatePage('Document checksums could not be installed.', 'error');
+    return;
+}
+
 if ($installedtag == $current_release_tag) {
     $moduleReport = berli_updateModulePackages($updateStatuses, $renderUpdatePage);
     if ($moduleReport === null) { return; }

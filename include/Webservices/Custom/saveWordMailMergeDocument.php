@@ -260,11 +260,12 @@ function berli_wordMailMergeSaveGeneratedFile($documentId, $fileDetails, $ownerI
         throw new RuntimeException(berli_wordT('CANNOT_MOVE_THE_GENERATED_DOCUMENT_INTO_CRM_STORAGE') . $destination);
     }
     $now = date('Y-m-d H:i:s');
+    require_once 'include/utils/DocumentFileHash.php';
     $queries = array(
         array('INSERT INTO vtiger_crmentity (crmid, smcreatorid, smownerid, setype, description, createdtime, modifiedtime) VALUES (?, ?, ?, ?, ?, ?, ?)',
               array($attachmentId, $ownerId, $ownerId, 'Documents Attachment', $description, $adb->formatDate($now, true), $adb->formatDate($now, true))),
-        array('INSERT INTO vtiger_attachments (attachmentsid, name, description, type, path) VALUES (?, ?, ?, ?, ?)',
-              array($attachmentId, $name, $description, $fileDetails['type'], $path)),
+        array('INSERT INTO vtiger_attachments (attachmentsid, name, description, type, path, sha256) VALUES (?, ?, ?, ?, ?, ?)',
+              array($attachmentId, $name, $description, $fileDetails['type'], $path, BerliCRM_DocumentFileHash::calculate($destination))),
         array('INSERT INTO vtiger_seattachmentsrel (crmid, attachmentsid) VALUES (?, ?)',
               array($documentId, $attachmentId))
     );

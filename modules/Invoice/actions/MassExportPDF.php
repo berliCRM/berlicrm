@@ -165,8 +165,9 @@ class Invoice_MassExportPDF_Action extends Vtiger_Action_Controller {
 				$sql1 = "insert into vtiger_crmentity (crmid,smcreatorid,smownerid,setype,description,createdtime,modifiedtime) values(?, ?, ?, ?, ?, ?, ?)";
 				$params1 = array($attachid, $current_user->id, $current_user->id,"Documents Attachment", 'MassPDF Invoice', $db->formatDate($date_var, true), $db->formatDate($date_var, true));
 				$db->pquery($sql1, $params1);
-				$sql2 = "insert into vtiger_attachments(attachmentsid, name, description, type, path) values(?, ?, ?, ?, ?)";
-				$params2 = array($attachid,$file_name, 'MassPDF Invoice','application/pdf', $datadir);
+				require_once 'include/utils/DocumentFileHash.php';
+				$sql2 = "insert into vtiger_attachments(attachmentsid, name, description, type, path, sha256) VALUES (?, ?, ?, ?, ?, ?)";
+				$params2 = array($attachid,$file_name, 'MassPDF Invoice','application/pdf', $datadir, BerliCRM_DocumentFileHash::calculate($outputPath));
 				$result = $db->pquery($sql2, $params2);
 
 				// Link file attached to document

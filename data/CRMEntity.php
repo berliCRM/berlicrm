@@ -166,15 +166,24 @@ class CRMEntity
 
         //get the file path inwhich folder we want to upload the file
         $upload_file_path = decideFilePath();
+        $storedFile = $upload_file_path . $current_id . '_' . $binFile;
 
         //upload the file in server
         if ($internalFile) {
-            $upload_status = rename($filetmp_name, $upload_file_path . $current_id . "_" . $binFile);
+            $upload_status = rename($filetmp_name, $storedFile);
         } else {
-            $upload_status = move_uploaded_file($filetmp_name, $upload_file_path . $current_id . "_" . $binFile);
+            $upload_status = move_uploaded_file($filetmp_name, $storedFile);
         }
 
         if ($upload_status) {
+            if ($module === 'Documents') {
+                require_once 'include/utils/DocumentFileHash.php';
+                $checksum = BerliCRM_DocumentFileHash::calculate($storedFile);
+                if ($checksum === null) {
+                    unlink($storedFile);
+                    return false;
+                }
+            }
             //This is only to update the attached filename in the vtiger_notes vtiger_table for the Notes module
             if ($module == 'Contacts' || $module == 'Products') {
                 $sql1 = "insert into vtiger_crmentity (crmid,smcreatorid,smownerid,setype,description,createdtime,modifiedtime) values(?, ?, ?, ?, ?, ?, ?)";
@@ -187,7 +196,16 @@ class CRMEntity
 
             $sql2 = "insert into vtiger_attachments(attachmentsid, name, description, type, path) values(?, ?, ?, ?, ?)";
             $params2 = [$current_id, $filename, $this->column_fields['description'], $filetype, $upload_file_path];
+            if ($module === 'Documents') {
+                $sql2 = 'INSERT INTO vtiger_attachments (attachmentsid, name, description, type, path, sha256) VALUES (?, ?, ?, ?, ?, ?)';
+                $params2[] = $checksum;
+            }
             $result = $adb->pquery($sql2, $params2);
+            if ($module === 'Documents' && !$result) {
+                $adb->pquery('DELETE FROM vtiger_crmentity WHERE crmid = ?', [$current_id]);
+                unlink($storedFile);
+                return false;
+            }
 
             if ($_REQUEST['mode'] == 'edit') {
                 $attachmentRow = Vtiger_Functions::getAttachmentInfo($id);

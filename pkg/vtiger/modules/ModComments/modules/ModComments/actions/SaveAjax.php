@@ -383,10 +383,11 @@ class ModComments_SaveAjax_Action extends Vtiger_SaveAjax_Action
             )
         );
 
+        require_once 'include/utils/DocumentFileHash.php';
         $mimeType = MailAttachmentMIME::detect($savedFilePath);
         $db->pquery(
-            "INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?",
-            array($attachId, $fileName, $description, $mimeType, $uploadPath)
+            "INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?, sha256=?",
+            array($attachId, $fileName, $description, $mimeType, $uploadPath, BerliCRM_DocumentFileHash::calculate($savedFilePath))
         );
 
         $document = new Documents();

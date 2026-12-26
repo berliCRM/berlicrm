@@ -81,8 +81,9 @@ class crmtogo_WS_saveSignature extends crmtogo_WS_Controller {
 			$sql1 = "insert into vtiger_crmentity (crmid,smcreatorid,smownerid,setype,description,createdtime,modifiedtime) values(?, ?, ?, ?, ?, ?, ?)";
 			$adb->pquery($sql1, array($new_unique_id, $current_user->id, $current_user->id, $moduleName." Attachment", $desc, $cur_datetime->format('Y-m-d H:i:s'), $cur_datetime->format('Y-m-d H:i:s')));
 			// attachment
-			$sql2="insert into vtiger_attachments(attachmentsid, name, description, type, path) values(?, ?, ?, ?, ?)";
-			$adb->pquery($sql2, array($new_unique_id, $image_name, $documents->column_fields['description'], $filetype, $upload_filepath));
+			require_once 'include/utils/DocumentFileHash.php';
+			$sql2="insert into vtiger_attachments(attachmentsid, name, description, type, path, sha256) VALUES (?, ?, ?, ?, ?, ?)";
+			$adb->pquery($sql2, array($new_unique_id, $image_name, $documents->column_fields['description'], $filetype, $upload_filepath, BerliCRM_DocumentFileHash::calculate($file_name)));
 			// relationship between attachment and document
 			$sql3="insert into vtiger_seattachmentsrel values(?,?)";
 			$adb->pquery($sql3, array($doc_id,$new_unique_id));
