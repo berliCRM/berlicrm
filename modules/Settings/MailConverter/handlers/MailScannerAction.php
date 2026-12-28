@@ -178,8 +178,12 @@ class Vtiger_MailScannerAction {
 
 			// If matching ticket is found, update comment, attach email
 			if($linkfocus) {
+				$commentText = $mailrecord->getBodyText();
+				if ($mailrecord->_isbodyhtml && !$mailrecord->_plainmessage) {
+					$commentText = html_entity_decode($commentText, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+				}
 				$commentFocus = new ModComments();
-				$commentFocus->column_fields['commentcontent'] = $mailrecord->getBodyText();
+				$commentFocus->column_fields['commentcontent'] = $commentText;
 				$commentFocus->column_fields['related_to'] = $linkfocus->id;
 				$commentFocus->column_fields['assigned_user_id'] =  $mailscannerrule->assigned_to;
 				$commentFocus->column_fields['mailfrom'] = $fromemail;
@@ -225,8 +229,8 @@ class Vtiger_MailScannerAction {
 	 * actually sent this reply.
 	 */
 	function __GetOrCreateReplyContact($mailscanner, $mailrecord, $mailscannerrule) {
-		$fromemail = trim((string) $mailrecord->_from[0]);
-		if ($fromemail === '') {
+		$fromemail = trim((string) ($mailrecord->_from[0] ?? ''));
+		if (!filter_var($fromemail, FILTER_VALIDATE_EMAIL)) {
 			return false;
 		}
 
@@ -263,12 +267,15 @@ class Vtiger_MailScannerAction {
 	 * Create ticket action.
 	 */
 	function __CreateContact($mailscanner, $mailrecord, $mailscannerrule) {
-		if($mailscanner->LookupContact($mailrecord->_from[0])) {
+		$email = trim((string) ($mailrecord->_from[0] ?? ''));
+		if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+			return false;
+		}
+		if ($mailscanner->LookupContact($email)) {
 			$this->lookup = 'FROM';
 			return $this->__LinkToRecord($mailscanner, $mailrecord, $mailscannerrule);
 		}
 		$name = $this->getName($mailrecord);
-		$email = $mailrecord->_from[0];
 		$description = $mailrecord->getBodyText();
 
 		$contact = new Contacts();
@@ -579,10 +586,11 @@ class Vtiger_MailScannerAction {
 			fclose($fh);
 		}
 
+		require_once 'include/utils/DocumentFileHash.php';
 		$mimetype = MailAttachmentMIME::detect($saveasfile);
 
-		$adb->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?",
-			Array($attachid, $filename, $description, $mimetype, $dirname));
+		$adb->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?, sha256=?",
+			Array($attachid, $filename, $description, $mimetype, $dirname, BerliCRM_DocumentFileHash::calculate($saveasfile)));
 
 		return true;
 	}

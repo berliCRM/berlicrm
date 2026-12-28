@@ -786,8 +786,10 @@ CREATE TABLE IF NOT EXISTS `vtiger_attachments` (
   `type` varchar(100) COLLATE utf8_unicode_ci DEFAULT NULL,
   `path` text COLLATE utf8_unicode_ci,
   `subject` varchar(255) COLLATE utf8_unicode_ci DEFAULT NULL,
+  `sha256` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   PRIMARY KEY (`attachmentsid`),
-  KEY `attachments_attachmentsid_idx` (`attachmentsid`)
+  KEY `attachments_attachmentsid_idx` (`attachmentsid`),
+  KEY `attachments_sha256_idx` (`sha256`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci;
 
 -- --------------------------------------------------------
@@ -5960,6 +5962,8 @@ CREATE TABLE IF NOT EXISTS `vtiger_mailscanner_folders` (
   `lastscan` varchar(30) COLLATE utf8_unicode_ci DEFAULT NULL,
   `rescan` int(1) DEFAULT NULL,
   `enabled` int(1) DEFAULT NULL,
+  `uidvalidity` bigint unsigned DEFAULT NULL,
+  `lastuid` bigint unsigned DEFAULT NULL,
   PRIMARY KEY (`folderid`),
   KEY `folderid_idx` (`folderid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_unicode_ci AUTO_INCREMENT=1 ;

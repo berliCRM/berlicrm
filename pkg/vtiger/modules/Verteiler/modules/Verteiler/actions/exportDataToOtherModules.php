@@ -25,7 +25,7 @@ class Verteiler_exportDataToOtherModules_Action extends Vtiger_Action_Controller
 
 		if ($mode == 'export') {
 			try {
-				$exportResult= self::exportDateToModule($request);
+				$this->exportDateToModule($request);
 				$result = array('success' => true);
 			} 
 			catch(Exception $e) {
@@ -77,8 +77,5 @@ class Verteiler_exportDataToOtherModules_Action extends Vtiger_Action_Controller
 		$newmodtrackid = $db->getUniqueId('vtiger_modtracker_basic');
 		$db->pquery('INSERT INTO vtiger_modtracker_basic(id, crmid, module, whodid, changedon, status) VALUES(?,?,?,?,?,?)', array($newmodtrackid, $recordId, $moduleName, $current_user->id, $date_var, 0));
 		$db->pquery('INSERT INTO vtiger_modtracker_detail(id,fieldname,prevalue,postvalue) VALUES(?,?,?,?)',array($newmodtrackid, "description", "",count($contactIds).' '.vtranslate('LBL_TRACKERINFO',$moduleName).vtranslate($target_module)));  
-		
-		return $exportResult;
-		
 	}
 }

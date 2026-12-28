@@ -187,9 +187,10 @@ class Accounts_AccountDatasheet_Service {
                 'INSERT INTO vtiger_crmentity (crmid, smcreatorid, smownerid, setype, description, createdtime, modifiedtime, presence, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 array($attachmentId, $current_user->id, $current_user->id, 'Documents Attachment', $description, $createdAt, $createdAt, 1, 0)
             );
+            require_once 'include/utils/DocumentFileHash.php';
             self::query(
-                'INSERT INTO vtiger_attachments (attachmentsid, name, description, type, path) VALUES (?, ?, ?, ?, ?)',
-                array($attachmentId, $filename, $description, self::MIME_TYPE, $storagePath)
+                'INSERT INTO vtiger_attachments (attachmentsid, name, description, type, path, sha256) VALUES (?, ?, ?, ?, ?, ?)',
+                array($attachmentId, $filename, $description, self::MIME_TYPE, $storagePath, BerliCRM_DocumentFileHash::calculate($absolutePath))
             );
             self::query(
                 'INSERT INTO vtiger_seattachmentsrel (crmid, attachmentsid) VALUES (?, ?)',

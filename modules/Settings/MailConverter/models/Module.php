@@ -137,8 +137,7 @@ class Settings_MailConverter_Module_Model extends Settings_Vtiger_Module_Model {
 	public static function getFolders($id) {
 		include_once 'modules/Settings/MailConverter/handlers/MailScannerInfo.php';
 		include_once 'modules/Settings/MailConverter/handlers/MailBox.php';
-		$scannerName = Settings_MailConverter_Module_Model::getScannerName($id);
-		$scannerInfo = new Vtiger_MailScannerInfo($scannerName);
+		$scannerInfo = Vtiger_MailScannerInfo::getInstanceById($id);
 		$mailBox = new Vtiger_MailBox($scannerInfo);
 		$isConnected = $mailBox->connect();
         if($isConnected) {
@@ -170,13 +169,46 @@ class Settings_MailConverter_Module_Model extends Settings_Vtiger_Module_Model {
 
 	public static function updateFolders($scannerId, $folders) {
 		include_once 'modules/Settings/MailConverter/handlers/MailScannerInfo.php';
+		$folders = array_values(array_unique(array_filter($folders, static fn($folder) => is_string($folder) && $folder !== '')));
+		if (!$folders) {
+			throw new InvalidArgumentException('Select at least one folder');
+		}
 		$db = PearDatabase::getInstance();
-		$scannerName = Settings_MailConverter_Module_Model::getScannerName($scannerId);
-		$scannerInfo = new Vtiger_MailScannerInfo($scannerName);
-		$lastScan = $scannerInfo->dateBasedOnMailServerTimezone('d-M-Y');
-		$db->pquery("DELETE FROM vtiger_mailscanner_folders WHERE scannerid=?", array($scannerId));
-		foreach ($folders as $folder) {
-			$db->pquery("INSERT INTO vtiger_mailscanner_folders VALUES(?,?,?,?,?,?)", array('', $scannerId, $folder, $lastScan, '0', '1'));
+		$db->startTransaction();
+		try {
+			$scanner = $db->pquery('SELECT scannerid FROM vtiger_mailscanner WHERE scannerid=? FOR UPDATE', [$scannerId]);
+			if (!$scanner || !$db->num_rows($scanner)) {
+				throw new RuntimeException('Mail scanner not found');
+			}
+			$scannerInfo = Vtiger_MailScannerInfo::getInstanceById($scannerId);
+			$lastScan = $scannerInfo->dateBasedOnMailServerTimezone('d-M-Y');
+			$existing = $scannerInfo->getFolderInfo() ?: [];
+			$placeholders = implode(',', array_fill(0, count($folders), '?'));
+			$removed = $db->pquery(
+				"DELETE FROM vtiger_mailscanner_folders WHERE scannerid=? AND (foldername IS NULL OR foldername NOT IN ($placeholders))",
+				array_merge([$scannerId], $folders)
+			);
+			$enabled = $db->pquery('UPDATE vtiger_mailscanner_folders SET enabled=1 WHERE scannerid=?', [$scannerId]);
+			if (!$removed || !$enabled) {
+				throw new RuntimeException('Cannot update the mail scanner folders');
+			}
+			foreach (array_diff($folders, array_keys($existing)) as $folder) {
+				$inserted = $db->pquery(
+					'INSERT INTO vtiger_mailscanner_folders (scannerid, foldername, lastscan, rescan, enabled) VALUES (?, ?, ?, 0, 1)',
+					[$scannerId, $folder, $lastScan]
+				);
+				if (!$inserted) {
+					throw new RuntimeException('Cannot add a mail scanner folder');
+				}
+			}
+			if ($db->hasFailedTransaction()) {
+				throw new RuntimeException('Cannot save the mail scanner folders');
+			}
+		} catch (Throwable $exception) {
+			$db->database->FailTrans();
+			throw $exception;
+		} finally {
+			$db->completeTransaction();
 		}
 	}
 }

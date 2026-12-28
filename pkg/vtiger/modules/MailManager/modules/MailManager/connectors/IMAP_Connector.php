@@ -16,6 +16,8 @@ use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
 
 use Webklex\PHPIMAP\ClientManager;
 use Webklex\PHPIMAP\Client;
+use Webklex\PHPIMAP\Header;
+use Webklex\PHPIMAP\IMAP;
 
 vimport ('~modules/MailManager/models/IMAP_Message.php');
 
@@ -95,26 +97,14 @@ class MailManager_Connector_IMAPConnector {
 					// refresh access_token if necessary
 					if (empty($access_token) || $access_token_expire <= time()) {
 						if (!empty($refresh_token)) {
-							require_once('modules/Settings/Vtiger/actions/RefreshoAuthToken.php');
-							$action = new Settings_Vtiger_RefreshoAuthToken_Action();
-							$request = new Vtiger_Request(array('provider' => 'AZURE', 'type' => 'mailmanager'));
-							$tmp = ob_get_contents();
-							$action->process($request);
-							ob_end_clean();
-							
-							$settingsoAuth->load();
-							$oAuthDetails = $settingsoAuth->getData();
-							$access_token = $oAuthDetails['hidden_access_token'];
+							$access_token = $settingsoAuth->refreshMicrosoftImapToken();
 						} else {
 							throw new Exception("Couldn't refresh access_token");
 						}
 					}
 					$cm = new ClientManager($options = []);
-					if (empty($url)) {
-						$url = 'outlook.office365.com';
-					}
 					$client = $cm->make([
-						'host'          => $url,
+						'host'          => MailManager_Mailbox_Model::MICROSOFT_IMAP_HOST,
 						'port'          => 993,
 						'encryption'    => 'ssl',
 						'validate_cert' => true,
@@ -214,7 +204,7 @@ class MailManager_Connector_IMAPConnector {
 			$folders = array();
 			foreach($result as $row) {
 				$folderName = str_replace($ref, "", $row->name);
-				$folders[] = $this->folderInstance($folderName);
+				$folders[] = $this->folderInstance($folderName, $row);
 			}
 			$this->mFolders = $folders;
 		}
@@ -242,9 +232,11 @@ class MailManager_Connector_IMAPConnector {
 	public function updateFolder($folder, $options) {
 		$nFolder = $folder->getNativeFolder();
 		if ($nFolder) {
-			$folderCheck = $nFolder->examine();
-			$folder->setUnreadCount((int) $folderCheck['unseen']);
-			$folder->setCount((int) $folderCheck['exists']);
+			$status = $this->mBox->getConnection()
+				->folderStatus($nFolder->path, ['MESSAGES', 'UNSEEN'])
+				->validatedData();
+			$folder->setUnreadCount((int) ($status['unseen'] ?? 0));
+			$folder->setCount((int) ($status['messages'] ?? 0));
 		}
 	}
 
@@ -253,12 +245,13 @@ class MailManager_Connector_IMAPConnector {
 	 * Returns MailManager_Model_Folder Instance
 	 * @param String $name - folder name
 	 */
-	public function folderInstance($name) {
+	public function folderInstance($name, $nativeFolder = null) {
 		vimport('modules/MailManager/models/Folder.php');
 		$folder = new MailManager_Folder_Model($name);
-		if ($this->isConnected()) {
-			$nFolder = $this->mBox->getFolderByName($name);
-			$folder->setNativeFolder($nFolder);
+		if ($nativeFolder !== null) {
+			$folder->setNativeFolder($nativeFolder);
+		} elseif ($this->isConnected()) {
+			$folder->setNativeFolder($this->mBox->getFolderByName($name));
 		}
 		return $folder;
 	}
@@ -271,37 +264,36 @@ class MailManager_Connector_IMAPConnector {
 	 * @param Integer $maxLimit - Number of mails
 	 */
 	public function folderMails($folder, $start, $maxLimit) {
-		$nFolder = $folder->getNativeFolder();
-		if ($nFolder) {
-			$folderCheck = $nFolder->examine();
-			$exists = (int) $folderCheck['exists'];
-			if ($exists > 0) {
-				$reverse_start = $exists - ($start*$maxLimit);
-				$reverse_end = $reverse_start - $maxLimit + 1;
-
-				if ($reverse_start < 1) $reverse_start = 1;
-				if ($reverse_end < 1) $reverse_end = 1;
-
-				// $sequence = sprintf("%s:%s", $reverse_start, $reverse_end);
-				// $sequence = '1:*';
-				
-				// overview is very unreliable
-				// $records = $nFolder->overview($sequence);
-				$query = $nFolder->query();
-				$query->setFetchOrderDesc();
-				$records = $query->all()->limit($maxLimit, $start+1)->get();
-				$mails = array();
-				foreach($records AS $mId => $message) {
-					$seen = $message->getFlags()->get("seen");
-					if ($seen) {
-						$message->seen = true;
-					}
-					array_unshift($mails, MailManager_IMAPMessage_Model::parseOverview($message));
-				}
-				$folder->setMails($mails);
-				$folder->setPaging($reverse_end, $reverse_start, $maxLimit, $exists, $start);
-			}
+		$nativeFolder = $folder->getNativeFolder();
+		if (!$nativeFolder) {
+			return;
 		}
+
+		$start = max(0, (int) $start);
+		$maxLimit = max(1, (int) $maxLimit);
+		$status = $this->mBox->openFolder($nativeFolder->path, true);
+		$total = (int) ($status['exists'] ?? 0);
+		$last = $total - $start * $maxLimit;
+		$first = $last > 0 ? max(1, $last - $maxLimit + 1) : 0;
+		$folder->setMails($first > 0 ? $this->fetchOverview($first, $last) : []);
+		$folder->setPaging($first, max(0, $last), $maxLimit, $total, $start);
+	}
+
+	private function fetchOverview(array|int $from, ?int $to = null): array {
+		$records = $this->mBox->getConnection()
+			->fetch(['RFC822.HEADER', 'FLAGS'], $from, $to, IMAP::ST_MSGN)
+			->validatedData();
+		krsort($records, SORT_NUMERIC);
+		$mails = [];
+		foreach ($records as $messageNumber => $record) {
+			if (!isset($record['RFC822.HEADER'])) {
+				continue;
+			}
+			$header = new Header($record['RFC822.HEADER'], $this->mBox->getConfig());
+			$seen = in_array('\\seen', array_map('strtolower', $record['FLAGS'] ?? []), true);
+			$mails[] = MailManager_IMAPMessage_Model::parseOverview($header, (int) $messageNumber, $seen);
+		}
+		return $mails;
 	}
 
 
@@ -440,35 +432,28 @@ class MailManager_Connector_IMAPConnector {
 	 * @param Integer $maxLimit - Number of mails
 	 */
 	public function searchMails($query, $folder, $start, $maxLimit) {
-		$nFolder = $folder->getNativeFolder();
-		if ($nFolder) {
-			$tmp = explode(' ', $query);
-			$type = array_shift($tmp);
-			$search = implode(' ', $tmp);
-			// remove leading and trailing "
-			$search = substr($search, 1);
-			$search = substr($search, 0, -1);
-			
-			$reverse_start = $exists - ($start*$maxLimit);
-			$reverse_end = $reverse_start - $maxLimit + 1;
-
-			if ($reverse_start < 1) $reverse_start = 1;
-			if ($reverse_end < 1) $reverse_end = 1;
-
-			$query = $nFolder->query();
-			$query->setFetchOrderDesc();
-			$records = $query->$type($search)->limit($maxLimit, $start+1)->get();
-			$mails = array();
-			foreach($records AS $mId => $message) {
-				$seen = $message->getFlags()->get("seen");
-				if ($seen) {
-					$message->seen = true;
-				}
-				array_unshift($mails, MailManager_IMAPMessage_Model::parseOverview($message));
-			}
-			$folder->setMails($mails);
-			$folder->setPaging($reverse_end, $reverse_start, $maxLimit, count($mails), $start);
+		$nativeFolder = $folder->getNativeFolder();
+		if (!$nativeFolder) {
+			return;
 		}
+
+		[$type, $term] = array_pad(explode(' ', $query, 2), 2, '');
+		$type = strtoupper($type);
+		if ($type === 'ALL') {
+			$type = 'TEXT';
+		}
+		$term = trim($term, '"');
+		$start = max(0, (int) $start);
+		$maxLimit = max(1, (int) $maxLimit);
+		$search = $nativeFolder->query()->setSequence(IMAP::ST_MSGN)->where($type, $term);
+		$matches = $search->search()->all();
+		rsort($matches, SORT_NUMERIC);
+		$page = array_slice($matches, $start * $maxLimit, $maxLimit);
+		$total = count($matches);
+		$last = max(0, $total - $start * $maxLimit);
+		$first = $last > 0 ? max(1, $last - $maxLimit + 1) : 0;
+		$folder->setMails($page ? $this->fetchOverview($page) : []);
+		$folder->setPaging($first, $last, $maxLimit, $total, $start);
 	}
 
 

@@ -45,15 +45,7 @@ class Settings_MailConverter_Edit_View extends Settings_Vtiger_Index_View {
 			$viewer->assign('RECORD_ID', $recordId);
 			$viewer->assign('OAUTH_ID', $recordId);
 		} else {
-			global $dbconfig;
-			$adb = PearDatabase::getInstance();
-			// we need to get the next insert somehow
-			$query = "SELECT auto_increment FROM INFORMATION_SCHEMA.TABLES
-					  WHERE table_name = 'vtiger_mailscanner' AND table_schema = ?;";
-			$res = $adb->pquery($query, [$dbconfig['db_name']]);
-			$row = $adb->getNextRow($res, false);
-			$scannerId = $row['auto_increment'];
-			$viewer->assign('OAUTH_ID', $scannerId);
+			$viewer->assign('OAUTH_ID', 'draft_'.bin2hex(random_bytes(16)));
 		}
 		$viewer->assign('CREATE', $request->get('create'));
 		$viewer->assign('RECORD_MODEL', $recordModel);

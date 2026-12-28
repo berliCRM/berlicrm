@@ -45,12 +45,6 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 	public function __construct($message = false, $fetchbody=false) {
 		
 		if ($message) {
-			// $this->mBox = $mBox;
-			// $this->mMsgNo = $msgno;
-			// $loaded = false;
-
-			// // Unique ID based on sequence number
-			$this->mUid = $message->message_id->toString();
 			$this->__parseHeader($message);
 			$this->__parseBody($message);
 			if ($fetchbody) {
@@ -68,25 +62,16 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 	 * @access private
 	 */
 	function __parseHeader($message, $messageid = '') {
-		$this->_from = Array();
-		$this->_to = Array();
-
+		$header = $message instanceof \Webklex\PHPIMAP\Header ? $message : $message->getHeader();
+		$this->mUid = $header->message_id->toString();
 		$this->_uniqueid = $this->mUid;
-		$header = $message->getHeader();
-
-		$this->_from = array(htmlentities($header->from[0]->full));
-        $this->_fromname = $header->from[0]->personal;
+		$sender = $header->from[0] ?? null;
+		$this->_from = $sender ? [htmlentities($sender->full)] : [];
+		$this->_fromname = $sender->personal ?? '';
 		$this->_to = array(htmlentities($header->to->toString()));
-		$cc = $header->cc;
-		if ($cc) {
-			// $cc = $cc->toString();
-		}
-		$this->_cc = $cc;
-		$bcc = $header->bcc;
-		if ($bcc) {
-			// $bcc = $bcc->toString();
-		}
-		$this->_bcc = $bcc;
+		$emailAddress = static fn(\Webklex\PHPIMAP\Address $address): string => $address->mail;
+		$this->_cc = array_map($emailAddress, $header->cc->all());
+		$this->_bcc = array_map($emailAddress, $header->bcc->all());
 
 		$this->_date = $header->date->toDate()->timestamp;
 
@@ -96,6 +81,15 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 		}
 	}
 	
+	public static function fromScannerHeader(\Webklex\PHPIMAP\Header $header, string $fallbackMessageId): self {
+		$record = new self();
+		$record->__parseHeader($header);
+		if ($record->_uniqueid === '') {
+			$record->_uniqueid = $fallbackMessageId;
+		}
+		return $record;
+	}
+
 	function __parseBody($message, $messageid = '') {
 		$this->_plainmessage = '';
 		$this->_htmlmessage = '';
@@ -435,6 +429,7 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 		fwrite($fh, $filecontent);
 		fclose($fh);
 
+		require_once 'include/utils/DocumentFileHash.php';
 		$mimetype = MailAttachmentMIME::detect($saveasfile);
 
 		$db->pquery("INSERT INTO vtiger_crmentity(crmid, smcreatorid, smownerid,
@@ -442,8 +437,8 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				Array($attachid, $currentUserModel->getId(), $currentUserModel->getId(), $currentUserModel->getId(), "MailManager Attachment", $binFile, $usetime, $usetime, 1, 0));
 
-		$db->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?",
-			Array($attachid, $binFile, $binFile, $mimetype, $dirname));
+		$db->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?, sha256=?",
+			Array($attachid, $binFile, $binFile, $mimetype, $dirname, BerliCRM_DocumentFileHash::calculate($saveasfile)));
 
 		$attachInfo = array('attachid'=>$attachid, 'path'=>$dirname, 'name'=>$binFile, 'type'=>$mimetype, 'size'=>filesize($saveasfile));
 
@@ -640,14 +635,15 @@ class MailManager_IMAPMessage_Model extends Vtiger_MailRecord  {
 	 * @param Object $result
 	 * @return self
 	 */
-	public static function parseOverview($result) {
+	public static function parseOverview($header, int $messageNumber, bool $seen) {
 		$instance = new self();
-		$instance->setSubject($result->subject);
-		$instance->setFrom(htmlentities($result->from[0]->full));
-		$instance->setDate($result->date->toDate()->timestamp);
-		$instance->setRead($result->seen);
-		$instance->setMsgNo($result->get('msgn'));
-        $instance->setTo($result->to);
+		$instance->setSubject($header->subject->toString());
+		$sender = $header->from[0] ?? null;
+		$instance->setFrom(htmlentities($sender->full ?? ''));
+		$instance->setDate($header->date->toDate()->timestamp);
+		$instance->setRead($seen);
+		$instance->setMsgNo($messageNumber);
+		$instance->setTo($header->to);
 		return $instance;
 	}
 

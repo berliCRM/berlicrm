@@ -9,6 +9,8 @@
  ************************************************************************************/
 
 class MailManager_Mailbox_Model {
+	public const MICROSOFT_IMAP_HOST = 'outlook.office365.com';
+
 
 	protected $mServer;
 	protected $mUsername;
@@ -39,7 +41,7 @@ class MailManager_Mailbox_Model {
 	}
 
 	public function server() {
-		return $this->mServer;
+		return $this->mailId === 'office365' ? self::MICROSOFT_IMAP_HOST : $this->mServer;
 	}
 
 	public function setServer($server) {

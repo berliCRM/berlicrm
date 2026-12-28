@@ -616,6 +616,9 @@ class Vtiger_Detail_View extends Vtiger_Index_View {
 
         $parentRecordModel = Vtiger_Record_Model::getInstanceById($parentId, $moduleName);
         $relationListView = Vtiger_RelationListView_Model::getInstance($parentRecordModel, $relatedModuleName);
+        if ($relatedModuleName === 'Documents') {
+            $relationListView->set('rawDocumentFilename', true);
+        }
         $models = $relationListView->getEntries($pagingModel);
         $header = $relationListView->getHeaders();
         $currentUserModel = Users_Record_Model::getCurrentUserModel();

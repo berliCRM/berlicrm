@@ -1,4 +1,7 @@
 <?php
+
+use TheNetworg\OAuth2\Client\Provider\Azure;
+
 /**
  * Class Settings_Vtiger_oAuth
  *
@@ -46,6 +49,115 @@ class Settings_Vtiger_oAuth extends Vtiger_Base_Model {
 		return $instance;
 	}
 
+	public static function findMailScanner($scannerId): ?self {
+		if ((int)$scannerId <= 0) {
+			return null;
+		}
+		$instance = new self();
+		$instance->type = 'mailscanner_'.(int)$scannerId;
+		$db = PearDatabase::getInstance();
+		$configId = $instance->findMailScannerConfigId($db);
+		if (!$configId) {
+			return null;
+		}
+		$instance->readConfiguration($db, $configId);
+		return $instance;
+	}
+
+	public static function findMailScannerDraft(string $draft): ?self {
+		if (!preg_match('/^draft_[a-f0-9]{32}$/D', $draft)) {
+			return null;
+		}
+		$instance = new self();
+		$instance->type = 'mailscanner_'.$draft;
+		$userId = $instance->getCurrentUserId();
+		if (!$userId) {
+			return null;
+		}
+		$db = PearDatabase::getInstance();
+		$key = self::CONFIG_KEY.'_'.$instance->type.'_'.$userId;
+		$result = $db->pquery('SELECT id FROM vtiger_settings_config WHERE config_key = ?', [$key]);
+		if ($result === false) {
+			throw new RuntimeException('Unable to read mail scanner OAuth draft');
+		}
+		if (!$db->num_rows($result)) {
+			return null;
+		}
+		$instance->readConfiguration($db, (int)$db->fetchByAssoc($result, 0)['id']);
+		return $instance;
+	}
+
+	public function attachMailScannerDraft(int $scannerId): void {
+		$db = PearDatabase::getInstance();
+		$key = self::CONFIG_KEY.'_mailscanner_'.$scannerId;
+		$result = $db->pquery(
+			'UPDATE vtiger_settings_config SET config_key = ? WHERE id = ? AND config_key = ?',
+			[$key, $this->get('config_id'), $this->get('config_key')]
+		);
+		if (!$result || (int)$db->getAffectedRowCount($result) !== 1) {
+			throw new RuntimeException('Unable to attach mail scanner OAuth draft');
+		}
+		$this->set('config_key', $key);
+	}
+
+	private function findMailScannerConfigId(PearDatabase $db): int {
+		$key = self::CONFIG_KEY.'_'.$this->type;
+		$result = $db->pquery(
+			"SELECT id FROM vtiger_settings_config
+			 WHERE config_key = ? OR config_key REGEXP ?
+			 ORDER BY (config_key = ?) DESC, updated_at DESC, id DESC LIMIT 1",
+			[$key, '^'.$key.'_[0-9]+$', $key]
+		);
+		if ($result === false) {
+			throw new RuntimeException('Unable to read mail scanner OAuth settings');
+		}
+		return $db->num_rows($result) ? (int)$db->fetchByAssoc($result, 0)['id'] : 0;
+	}
+
+	public function getMailScannerAuthType(): string {
+		$enabled = $this->get(self::PARAM_ENABLED);
+		if ((string)$enabled === '0') {
+			return '';
+		}
+		if ((string)$enabled === '1' || (strcasecmp((string)$this->get(self::PARAM_PROVIDER), 'Office 365') === 0
+			&& ($this->get(self::PARAM_ACCESS_TOKEN) || $this->get(self::PARAM_REFRESH)))) {
+			return 'Office 365';
+		}
+		return '';
+	}
+
+	public function getMicrosoftMailScopes(): array {
+		$key = (string)($this->get('config_key') ?: self::CONFIG_KEY.'_'.$this->type);
+		$scope = preg_match('/^oauth_(?:mailmanager|mailscanner_(?:[0-9]+|draft_[a-f0-9]{32}))(?:_[0-9]+)?$/D', $key)
+			? 'IMAP.AccessAsUser.All' : 'SMTP.Send';
+		return ['offline_access', 'https://outlook.office.com/'.$scope];
+	}
+
+	public function refreshMicrosoftImapToken(): string {
+		$scopes = ['offline_access', 'https://outlook.office.com/IMAP.AccessAsUser.All'];
+		$provider = new Azure([
+			'clientId'               => $this->get(self::PARAM_CLIENT_ID),
+			'clientSecret'           => $this->get(self::PARAM_CLIENT_SECRET),
+			'tenant'                 => $this->get(self::PARAM_TENANT_ID),
+			'defaultEndPointVersion' => Azure::ENDPOINT_VERSION_2_0,
+			'scopes'                 => $scopes,
+		]);
+		$token = $provider->getAccessToken('refresh_token', [
+			'refresh_token' => $this->get(self::PARAM_REFRESH),
+			'scope'         => implode(' ', $scopes),
+		]);
+		$accessToken = $token->getToken();
+		$values = [
+			self::PARAM_ACCESS_TOKEN => $accessToken,
+			self::PARAM_ACCESS_TOKEN_EXPIRE => $token->getExpires(),
+		];
+		if ($token->getRefreshToken()) {
+			$values[self::PARAM_REFRESH] = $token->getRefreshToken();
+		}
+		$this->saveValues($values);
+		return $accessToken;
+	}
+
 	/**
 	 * Get current vtiger user id via Users_Record_Model.
 	 *
@@ -74,6 +186,13 @@ class Settings_Vtiger_oAuth extends Vtiger_Base_Model {
 				 WHERE param_key = ? AND param_value = ? LIMIT 1;",
 				[self::PARAM_CSRF_STATE, $this->csrfState]
 			);
+		} elseif (preg_match('/^mailscanner_[0-9]+$/D', $this->type)) {
+			$configId = $this->findMailScannerConfigId($db);
+			if ($configId) {
+				return $configId;
+			}
+			$cKey = self::CONFIG_KEY.'_'.$this->type;
+			$result = false;
 		} else {
 			$currentUser = Users_Record_Model::getCurrentUserModel();
 			$cKey = self::CONFIG_KEY.'_'.$this->type;
@@ -149,37 +268,26 @@ class Settings_Vtiger_oAuth extends Vtiger_Base_Model {
 	 */
 	public function load() {
 		$db = PearDatabase::getInstance();
-
 		$configId = $this->ensureConfigId($db);
+		foreach ($this->getData() as $key => $unused) {
+			$this->ensureParamExists($db, $configId, $key, $key === self::PARAM_ENABLED ? 'bool' : 'string');
+		}
+		$this->readConfiguration($db, $configId);
+		return $this;
+	}
 
-		// Read updated_at + updated_by_user_id from parent config table
+	private function readConfiguration(PearDatabase $db, int $configId): void {
+		$this->setData(['config_id' => $configId]);
 		$configRes = $db->pquery(
-			"SELECT updated_at, updated_by_user_id
+			"SELECT config_key
 			 FROM vtiger_settings_config
 			 WHERE id = ? LIMIT 1",
 			[$configId]
 		);
 
-		$updatedAt = '';
-		$updatedByUserId = null;
-
 		if ($configRes && $db->num_rows($configRes)) {
 			$row = $db->fetchByAssoc($configRes, 0);
-			$updatedAt = (string)($row['updated_at'] ?? '');
-			$updatedByUserId = !empty($row['updated_by_user_id']) ? (int)$row['updated_by_user_id'] : null;
-		}
-		
-		$constants = $this->getClassConstants();
-		if (isset($constants['CONFIG_KEY'])) {
-			unset($constants['CONFIG_KEY']);
-		}
-		foreach ($constants AS $name => $value) {
-			$type = 'string';
-			if ($name == 'PARAM_ENABLED') {
-				$type = 'bool';
-			}
-			// Ensure expected params exist
-			$this->ensureParamExists($db, $configId, $value, $type);
+			$this->set('config_key', $row['config_key']);
 		}
 
 		$paramsResult = $db->pquery(
@@ -188,6 +296,9 @@ class Settings_Vtiger_oAuth extends Vtiger_Base_Model {
 			 WHERE config_id = ?;",
 			[$configId]
 		);
+		if ($paramsResult === false) {
+			throw new RuntimeException('Unable to read OAuth parameters');
+		}
 
 		if ($paramsResult && $db->num_rows($paramsResult) > 0) {
 			while ($row = $db->getNextRow($paramsResult, false)) {
@@ -197,7 +308,6 @@ class Settings_Vtiger_oAuth extends Vtiger_Base_Model {
 			}
 		}
 
-		return $this;
 	}
 
 	/**

@@ -22,6 +22,14 @@ class Documents_ListView_Model extends Vtiger_ListView_Model {
 		$linkTypes = array('LISTVIEWBASIC', 'LISTVIEW', 'LISTVIEWSETTING');
 		$links = Vtiger_Link_Model::getAllByType($moduleModel->getId(), $linkTypes, $linkParams);
 
+		if (Users_Privileges_Model::isPermitted('Documents', 'DetailView')) {
+			$links['LISTVIEW'][] = Vtiger_Link_Model::getInstanceFromValues([
+				'linktype' => 'LISTVIEW',
+				'linklabel' => 'LBL_FILE_DUPLICATES',
+				'linkurl' => 'index.php?module=Documents&view=FileDuplicates',
+			]);
+		}
+
 		$createPermission = Users_Privileges_Model::isPermitted($moduleModel->getName(), 'CreateView');
 		if($createPermission) {
 			$basicLinks = array(

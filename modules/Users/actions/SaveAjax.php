@@ -16,7 +16,7 @@ class Users_SaveAjax_Action extends Vtiger_SaveAjax_Action {
 		$this->exposeMethod('userExists');
 		$this->exposeMethod('savePassword');
 		$this->exposeMethod('changeAccessKey');
-                $this->exposeMethod('restoreUser');
+        $this->exposeMethod('restoreUser');
 	}
 
 	public function checkPermission(Vtiger_Request $request) {
@@ -25,7 +25,11 @@ class Users_SaveAjax_Action extends Vtiger_SaveAjax_Action {
             $userId = $request->get('userid');
             if (!$currentUserModel->isAdminUser()) {
                 $mode = $request->getMode();
-                if ($mode == 'savePassword' && (isset($userId) && $currentUserModel->getId() != $userId)) {
+				// non-admin users shouldn't be able to restore any users
+                if ($mode == 'restoreUser') {
+					throw new AppException(vtranslate('LBL_PERMISSION_DENIED', 'Vtiger'));
+				}
+				else if ($mode == 'savePassword' && (isset($userId) && $currentUserModel->getId() != $userId)) {
                     throw new AppException(vtranslate('LBL_PERMISSION_DENIED', 'Vtiger'));
                 }
                  else if ($mode != 'savePassword' && ($currentUserModel->getId() != $request->get('record'))) {

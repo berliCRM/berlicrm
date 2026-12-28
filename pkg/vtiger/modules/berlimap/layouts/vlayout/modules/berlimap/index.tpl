@@ -14,7 +14,7 @@
 *}
 {strip}
 <div class="berlimap-page" id="berlimapApp">
-    <header class="berli-heading"><div><span class="berli-eyebrow">berlimap</span><h2>{vtranslate('LBL_MAP_WORKSPACE', $MODULE)}</h2><p>{vtranslate('LBL_MAP_INTRO', $MODULE)}</p></div></header>
+    <header class="berli-heading"><div><h2>{vtranslate('LBL_MAP_WORKSPACE', $MODULE)}</h2><p>{vtranslate('LBL_MAP_INTRO', $MODULE)}</p></div></header>
     <section class="berli-toolbar" aria-label="{vtranslate('LBL_MAP_LIST', $MODULE)}">
         <div class="berli-list-control"><label id="berliListLabel" for="modulefilter">{vtranslate('LBL_MAP_LIST', $MODULE)}</label>
         <select id="modulefilter" aria-labelledby="berliListLabel">
@@ -27,7 +27,7 @@
 				{/foreach}
 			</select>
         </div>
-        <button type="button" class="btn btn-success" id="showButton"><i class="icon-map-marker" aria-hidden="true"></i> {vtranslate('LBL_MAP_SHOW_LIST', $MODULE)}</button>
+        <button type="button" class="btn btn-primary berli-show-list" id="showButton"><i class="icon-map-marker" aria-hidden="true"></i> {vtranslate('LBL_MAP_SHOW_LIST', $MODULE)}</button>
         <button type="button" class="btn" id="berliLocate"><i class="icon-screenshot" aria-hidden="true"></i> {vtranslate('LBL_MAP_MY_LOCATION', $MODULE)}</button>
     </section>
     <section class="berli-search" aria-labelledby="berliSearchTitle">
@@ -52,10 +52,22 @@
         </div>
         <div id="berliMapStatus" class="berli-status berli-map-status" role="status" aria-live="polite" hidden></div>
         <div id="berliMapFrame" class="berli-map-frame" title="{vtranslate('LBL_MAP_HEIGHT_HINT', $MODULE)}"><div id="map" class="berli-map" tabindex="0" aria-label="{vtranslate('LBL_MAP_WORKSPACE', $MODULE)}"></div></div>
-        <div class="berli-map-caption"><div class="berli-map-legend"><span><i class="berli-dot" aria-hidden="true"></i> {vtranslate('LBL_MAP_POINT_HINT', $MODULE)}</span><span id="berliFocusNote" class="berli-focus-note" hidden role="status"></span></div><button type="button" class="btn btn-small" id="berliFit">{vtranslate('LBL_MAP_FIT', $MODULE)}</button></div>
+        <div class="berli-map-caption"><div class="berli-map-legend"><span><i class="berli-dot" aria-hidden="true"></i> {vtranslate('LBL_MAP_POINT_HINT', $MODULE)}</span><span id="berliOwnLocationLegend" class="berli-own-location" hidden><i class="berli-dot" aria-hidden="true"></i> {vtranslate('LBL_MAP_MY_LOCATION', $MODULE)}</span><span id="berliFocusNote" class="berli-focus-note" hidden role="status"></span></div><button type="button" class="btn btn-small" id="berliFit">{vtranslate('LBL_MAP_FIT', $MODULE)}</button></div>
     </section>
     <section class="berli-results" aria-labelledby="berliResultsTitle">
-        <div class="berli-section-heading"><h3 id="berliResultsTitle">{vtranslate('LBL_MAP_RESULTS', $MODULE)} <span class="berli-count" id="berliCount">0</span></h3><span id="berliResultScope"></span></div>
+        <div class="berli-section-heading"><h3 id="berliResultsTitle">{vtranslate('LBL_MAP_RESULTS', $MODULE)} <span class="berli-count" id="berliCount">0</span></h3><div class="berli-results-actions">
+            <span id="berliResultScope"></span>
+            <span id="berliExportButtons">
+                <button type="button" class="btn btn-small" data-format="pdf" disabled>
+                    <i class="icon-file" aria-hidden="true"></i> {vtranslate('LBL_MAP_RESULTS_PDF', $MODULE)}
+                </button>
+                <button type="button" class="btn btn-small" data-format="gpx" disabled>
+                    <i class="icon-globe" aria-hidden="true"></i> {vtranslate('LBL_MAP_RESULTS_GPX', $MODULE)}
+                </button>
+            </span>
+            <small id="berliExportHint">{vtranslate('LBL_MAP_EXPORT_HINT', $MODULE)}</small>
+            <small id="berliExportProgress" role="status" hidden>{vtranslate('LBL_MAP_EXPORT_PROGRESS', $MODULE)}</small>
+        </div></div>
         <div class="berli-table-scroll"><table class="table table-striped"><thead><tr>
             <th scope="col">{vtranslate('LBL_MAP_NAME', $MODULE)}</th><th scope="col">{vtranslate('LBL_MAP_STREET', $MODULE)}</th><th scope="col">{vtranslate('LBL_MAP_ZIP', $MODULE)}</th><th scope="col">{vtranslate('LBL_MAP_CITY', $MODULE)}</th><th scope="col"><button type="button" class="berli-sort" id="berliDistanceSort">{vtranslate('LBL_MAP_DISTANCE', $MODULE)} <span aria-hidden="true">↕</span></button></th><th scope="col">{vtranslate('LBL_MAP_POSITION', $MODULE)}</th>
         </tr></thead><tbody id="berliResultsBody"><tr><td colspan="6" class="berli-empty">{vtranslate('LBL_MAP_INITIAL_HINT', $MODULE)}</td></tr></tbody></table></div>

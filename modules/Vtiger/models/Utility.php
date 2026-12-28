@@ -19,7 +19,7 @@ class Vtiger_Utility_Model extends Vtiger_Action_Model {
 
 	public function isModuleEnabled($module) {
 		$db = PearDatabase::getInstance();
-		if(!$module->isEntityModule()) {
+		if(!$module->isEntityModule() || $module->getName() == 'Emails') {
             if(!$module->isUtilityActionEnabled())
                 return false;
 		}

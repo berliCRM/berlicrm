@@ -53,92 +53,80 @@ class Vtiger_MailScanner {
 	 * Start Scanning.
 	 */
 	function performScanNow() {
-		// Check if rules exists to proceed
-		$rules = $this->_scannerinfo->rules;
+		global $adb;
 
-		if(empty($rules)) {
-			$this->log("No rules setup for scanner [". $this->_scannerinfo->scannername . "] SKIPING\n");
-			return;
+		if (empty($this->_scannerinfo->rules)) {
+			$this->log("No rules setup for scanner [" . $this->_scannerinfo->scannername . "] SKIPPING\n");
+			return 'LBL_SCAN_NO_RULES';
 		}
 
-		// Get mailbox instance to work with
-		$mailbox = $this->getMailBox();
-		$mailbox->connect();
-
-		/** Loop through all the folders. */
-		$folders = $mailbox->getFolders();
-		if(!is_array($folders)) {
-			return $folders;
+		$parameters = [$this->_scannerinfo->scannerid];
+		$lockName = "SHA2(CONCAT(DATABASE(), ':berli-mailscanner:', ?), 256)";
+		$lock = $adb->pquery("SELECT GET_LOCK($lockName, 0) AS acquired", $parameters);
+		$acquired = $lock ? $adb->query_result($lock, 0, 'acquired') : null;
+		if (!in_array((string)$acquired, ['0', '1'], true)) {
+			return 'LBL_SCAN_START_FAILED';
+		}
+		if ((int)$acquired !== 1) {
+			return false;
 		}
 
-		// Build ignore folder list
-		$ignoreFolders = Array();
-		$folderinfoList = $this->_scannerinfo->getFolderInfo();
-		$allFolders = array_keys($folderinfoList);
-		foreach ($folders as $folder) {
-			if (!in_array($folder, $allFolders))
-				$ignoreFolders[] = $folder;
-		}
-
-		if ($folders)
-			$this->log("Folders found: " . implode(',', $folders) . "\n");
-
-		foreach($folders as $lookAtFolder) {
-			// Skip folder scanning?
-			if(in_array($lookAtFolder, $ignoreFolders)) {
-				$this->log("\nIgnoring Folder: $lookAtFolder\n");
-				continue;
+		$mailbox = null;
+		try {
+			$this->_scannerinfo->initializeFolderInfo();
+			$folderInfo = array_filter($this->_scannerinfo->getFolderInfo() ?: [], static fn($folder) => !empty($folder['enabled']));
+			if (!$folderInfo) {
+				return 'LBL_SCAN_NO_FOLDERS';
 			}
-			// If a new folder has been added we should avoid scanning it
-			if(!isset($folderinfoList[$lookAtFolder])) {
-				$this->log("\nSkipping New Folder: $lookAtFolder\n");
-				continue;
+			$mailbox = $this->getMailBox();
+			if (!$mailbox->connect()) {
+				return 'LBL_SCAN_MAILBOX_UNAVAILABLE';
 			}
+			$folders = $mailbox->getFolders();
+			if (!is_array($folders)) {
+				return 'LBL_SCAN_MAILBOX_UNAVAILABLE';
+			}
+			$folders = array_intersect($folders, array_keys($folderInfo));
+			if (!$folders) {
+				return 'LBL_SCAN_FOLDERS_UNAVAILABLE';
+			}
+			foreach ($folders as $folder) {
+				$state = $folderInfo[$folder];
+				$scanDate = $this->_scannerinfo->dateBasedOnMailServerTimezone('d-M-Y');
+				$candidates = $mailbox->findScanCandidates($folder, $state);
+				$this->log("Total Mails Found in [$folder]: " . count($candidates['uids']));
+				foreach (array_chunk($candidates['uids'], 100) as $uids) {
+					foreach ($mailbox->scanHeaders($uids) as $uid => $mailrecord) {
+						$mailrecord->debug = $mailbox->debug;
+						$mailrecord->log();
 
-			// Search for mail in the folder
-			$mailsearch = $mailbox->search($lookAtFolder);
-			$this->log($mailsearch? "Total Mails Found in [$lookAtFolder]: " . count($mailsearch) : "No Mails Found in [$lookAtFolder]");
+						if ($this->isMessageScanned($mailrecord, $folder)) {
+							continue;
+						}
 
-			// No emails? Continue with next folder
-			if(empty($mailsearch)) continue;
-
-			// Loop through each of the email searched
-			foreach($mailsearch as $messageid) {
-				// Fetch only header part first, based on account lookup fetch the body.
-				$mailrecord = $mailbox->getMessage($messageid, false);
-				$mailrecord->debug = $mailbox->debug;
-				$mailrecord->log();
-
-				// If the email is already scanned & rescanning is not set, skip it
-				if($this->isMessageScanned($mailrecord, $lookAtFolder)) {
-					$this->log("\nMessage already scanned [$mailrecord->_subject], IGNORING...\n");
-					unset($mailrecord);
-					continue;
-				}
-
-				// Apply rules configured for the mailbox
-				$crmid = false;
-				foreach($rules as $mailscannerrule) {
-					$crmid = $this->applyRule($mailscannerrule, $mailrecord, $mailbox, $messageid);
-					if($crmid) {
-						break; // Rule was successfully applied and action taken
+						$crmid = false;
+						foreach ($this->_scannerinfo->rules as $rule) {
+							$crmid = $this->applyRule($rule, $mailrecord, $mailbox, $uid);
+							if ($crmid) {
+								break;
+							}
+						}
+						$this->markMessageScanned($mailrecord, $crmid);
+						$mailbox->markMessage($uid);
 					}
 				}
-				// Mark the email message as scanned
-				$this->markMessageScanned($mailrecord, $crmid);
-				$mailbox->markMessage($messageid);
-
-				/** Free the resources consumed. */
-				unset($mailrecord);
+				$this->_scannerinfo->completeFolderScan($state, $scanDate, $candidates);
 			}
-			/* Update lastscan for this folder and reset rescan flag */
-			// TODO: Update lastscan only if all the mail searched was parsed successfully?
-			$rescanFolderFlag = false;
-			$this->updateLastScan($lookAtFolder, $rescanFolderFlag);
+			return true;
+		} finally {
+			try {
+				if ($mailbox !== null) {
+					$mailbox->close();
+				}
+			} finally {
+				$adb->pquery("SELECT RELEASE_LOCK($lockName)", $parameters);
+			}
 		}
-		// Close the mailbox at end
-		$mailbox->close();
-		return true;
 	}
 
 	/**
@@ -153,7 +141,7 @@ class Vtiger_MailScanner {
 
 		if($bodyrule) {
 			// We need the body part for rule evaluation
-			$mailrecord->fetchBody($mailbox->_imap, $messageid);
+			$mailbox->fetchMessageBody($mailrecord, $messageid);
 		}
 
 		// Apply rule to check if record matches the criteria
@@ -162,7 +150,7 @@ class Vtiger_MailScanner {
 		// If record matches the conditions fetch body to take action.
 		$crmid = false;
 		if($matchresult) {
-			$mailrecord->fetchBody($mailbox->_imap, $messageid);
+			$mailbox->fetchMessageBody($mailrecord, $messageid);
 			$crmid = $mailscannerrule->takeAction($this, $mailrecord, $matchresult);
 		}
 		// Return the CRMID
@@ -176,8 +164,11 @@ class Vtiger_MailScanner {
 		global $adb;
 		if($crmid === false) $crmid = null;
 		// TODO Make sure we have unique entry
-		$adb->pquery("INSERT INTO vtiger_mailscanner_ids(scannerid, messageid, crmid) VALUES(?,?,?)",
+		$saved = $adb->pquery("INSERT INTO vtiger_mailscanner_ids(scannerid, messageid, crmid) VALUES(?,?,?)",
 			Array($this->_scannerinfo->scannerid, $mailrecord->_uniqueid, $crmid));
+		if (!$saved) {
+			throw new RuntimeException('Cannot record the scanned message.');
+		}
 	}
 
 	/**
@@ -185,8 +176,11 @@ class Vtiger_MailScanner {
 	 */
 	function isMessageScanned($mailrecord, $lookAtFolder) {
 		global $adb;
-		$messages = $adb->pquery("SELECT 1 FROM vtiger_mailscanner_ids WHERE scannerid=? AND messageid=?",
+		$messages = $adb->pquery("SELECT MAX(crmid) AS crmid FROM vtiger_mailscanner_ids WHERE scannerid=? AND messageid=? GROUP BY scannerid",
 			Array($this->_scannerinfo->scannerid, $mailrecord->_uniqueid));
+		if (!$messages) {
+			throw new RuntimeException('Cannot check whether the message has already been scanned.');
+		}
 
 		$folderRescan = $this->_scannerinfo->needRescan($lookAtFolder);
 		$isScanned = false;
@@ -242,23 +236,26 @@ class Vtiger_MailScanner {
 	 */
 	function LookupContact($email) {
 		global $adb;
-		if($this->_cachedContactIds[$email]) {
+		$email = trim((string)$email);
+		if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+			return false;
+		}
+		if (isset($this->_cachedContactIds[$email])) {
 			$this->log("Reusing Cached Contact Id for email: $email");
 			return $this->_cachedContactIds[$email];
 		}
-		$contactid = false;
 		$contactres = $adb->pquery(
 			"SELECT contactid FROM vtiger_contactdetails
 			 INNER JOIN vtiger_crmentity ON crmid = contactid
 			 WHERE setype = ? AND (email = ? OR secondaryemail = ?) AND deleted = ?",
 			array('Contacts', $email, $email, 0)
 		);
-		if($adb->num_rows($contactres)) {
-			$deleted = $adb->query_result($contactres, 0, 'deleted');
-			if ($deleted != 1) {
-				$contactid = $adb->query_result($contactres, 0, 'contactid');
-			}
+		if (!$contactres) {
+			throw new RuntimeException('Cannot look up the mail sender as a contact.');
 		}
+		$contactid = $adb->num_rows($contactres)
+			? $adb->query_result($contactres, 0, 'contactid')
+			: false;
 		if($contactid) {
 			$this->log("Caching Contact Id found for email: $email");
 			$this->_cachedContactIds[$email] = $contactid;

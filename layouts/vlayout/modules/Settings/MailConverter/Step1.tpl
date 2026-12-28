@@ -12,7 +12,7 @@
 	    {assign var=FIELDS value=$MODULE_MODEL->getFields()}
 	    {assign var=RECORD_EXISTS value=!empty($RECORD_ID)}
 	    {assign var=USE_OAUTH value=$RECORD_MODEL->get('oauth_type')|lower eq 'office 365'}
-		<input type="hidden" id="oauthId" value="{$OAUTH_ID}">
+		<input type="hidden" id="oauthId" name="oauthDraft" value="{$OAUTH_ID}">
 		{if $RECORD_EXISTS}
 			<input type="hidden" name="record" value="{$RECORD_MODEL->getId()}" />
 			<input type="hidden" name="scannerOldName" value="{$RECORD_MODEL->getName()}" />

@@ -29,10 +29,15 @@ if(!$current_user) {
 
 // Check if instance of this service is already running?
 $svcname = "MailScanner";
-$servicePIDFile = "logs/{$svcname}-service.pid";
-$servicePIDFp = @fopen($servicePIDFile, 'x');
-if(!$servicePIDFp) {
-	echo "Service $svcname already running! Check $servicePIDFile";
+$serviceLockFile = "logs/{$svcname}-service.lock";
+$serviceLock = @fopen($serviceLockFile, 'c');
+if (!$serviceLock) {
+    echo "Cannot open the service lock $serviceLockFile";
+    return;
+}
+if (!flock($serviceLock, LOCK_EX | LOCK_NB)) {
+    fclose($serviceLock);
+    echo "Service $svcname already running!";
     return;
 }
 
@@ -62,7 +67,11 @@ function service_MailScanner_performScanNow($scannerinfo, $debug) {
 		/** Start the scanning. */
 		$scanner = new Vtiger_MailScanner($scannerinfo);
 		$scanner->debug = $debug;
-		$status = $scanner->performScanNow();		
+		try {
+			$status = $scanner->performScanNow();
+		} catch (Throwable $exception) {
+			$status = $exception->getMessage();
+		}
         if($status === true) {
             echo "\nScanning " . $scannerinfo->server . " completed\n";
         }
@@ -96,6 +105,4 @@ else {
     }
 }
 
-// Close and remove the PID file
-fclose($servicePIDFp);
-unlink($servicePIDFile);
+fclose($serviceLock);

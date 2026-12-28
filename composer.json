@@ -25,6 +25,9 @@
         "phpoffice/phpspreadsheet": "^5.10",
         "npm-asset/dhtmlx-gantt": "^10.1"
     },
+    "autoload": {
+        "files": ["include/TcpdfConfig.php"]
+    },
     "scripts": {
         "post-install-cmd": ["@php include/utils/GanttAssets.php"],
         "post-update-cmd": ["@php include/utils/GanttAssets.php"],

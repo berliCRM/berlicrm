@@ -95,8 +95,9 @@ class Inventory_savePDF_Action extends Vtiger_BasicAjax_Action{
 				$sql1 = "insert into vtiger_crmentity (crmid,smcreatorid,smownerid,setype,description,createdtime,modifiedtime) values(?, ?, ?, ?, ?, ?, ?)";
 				$db->pquery($sql1, array($new_unique_id, $current_user->id, $current_user->id, $moduleName." Attachment", $desc, $cur_datetime->format('Y-m-d H:i:s'), $cur_datetime->format('Y-m-d H:i:s')));
 				// attachment
-				$sql2="insert into vtiger_attachments(attachmentsid, name, description, type, path) values(?, ?, ?, ?, ?)";
-				$db->pquery($sql2, array($new_unique_id, $filename, $documents->column_fields['description'], $filetype, $upload_filepath));
+				require_once 'include/utils/DocumentFileHash.php';
+				$sql2="insert into vtiger_attachments(attachmentsid, name, description, type, path, sha256) VALUES (?, ?, ?, ?, ?, ?)";
+				$db->pquery($sql2, array($new_unique_id, $filename, $documents->column_fields['description'], $filetype, $upload_filepath, BerliCRM_DocumentFileHash::calculate($upload_filepath . $new_unique_id . '_' . $filename)));
 				// relationship between attachment and document
 				$sql3="insert into vtiger_seattachmentsrel values(?,?)";
 				$db->pquery($sql3, array($documents->id,$new_unique_id));

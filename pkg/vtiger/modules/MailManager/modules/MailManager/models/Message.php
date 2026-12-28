@@ -374,6 +374,7 @@ class MailManager_Message_Model extends Vtiger_MailRecord  {
 		fwrite($fh, $filecontent);
 		fclose($fh);
 
+		require_once 'include/utils/DocumentFileHash.php';
 		$mimetype = MailAttachmentMIME::detect($saveasfile);
 
 		$db->pquery("INSERT INTO vtiger_crmentity(crmid, smcreatorid, smownerid,
@@ -381,8 +382,8 @@ class MailManager_Message_Model extends Vtiger_MailRecord  {
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				Array($attachid, $currentUserModel->getId(), $currentUserModel->getId(), $currentUserModel->getId(), "MailManager Attachment", $binFile, $usetime, $usetime, 1, 0));
 
-		$db->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?",
-			Array($attachid, $binFile, $binFile, $mimetype, $dirname));
+		$db->pquery("INSERT INTO vtiger_attachments SET attachmentsid=?, name=?, description=?, type=?, path=?, sha256=?",
+			Array($attachid, $binFile, $binFile, $mimetype, $dirname, BerliCRM_DocumentFileHash::calculate($saveasfile)));
 
 		$attachInfo = array('attachid'=>$attachid, 'path'=>$dirname, 'name'=>$binFile, 'type'=>$mimetype, 'size'=>filesize($saveasfile));
 

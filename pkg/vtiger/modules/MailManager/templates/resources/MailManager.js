@@ -686,9 +686,6 @@ if (typeof(MailManager) == 'undefined') {
 					'enabled' : true
 				}
 			});
-			jQuery('#_mailrow_' + msgno).removeClass('fontBold');
-			jQuery('#_mailrow_' + msgno).addClass('mm_normal');
-
 			AppConnector.request(MailManager._baseurl() + "_operation=mail&_operationarg=open&_folder=" + encodeURIComponent(folder) + "&_msgno=" + encodeURIComponent(msgno)).then(function(responseJSON) {
 				responseJSON = JSON.parse(responseJSON);
 				progressIndicatorElement.progressIndicator({
@@ -697,11 +694,12 @@ if (typeof(MailManager) == 'undefined') {
 				//var response = MailManager.removeHidElement(transport.responseText);
 				//var responseJSON = JSON.parse(response);
 				var resultJSON = responseJSON['result'];
-				if (!resultJSON['ui']) {
+				if (!resultJSON || !resultJSON['ui']) {
 					Vtiger_Helper_Js.showPnotify(app.vtranslate('JSLBL_Failed_To_Open_Mail'));
 					return;
 				}
 
+				jQuery('#_mailrow_' + msgno).removeClass('fontBold').addClass('mm_normal');
 				MailManager.close_all();
 				jQuery('#_contentdiv2_').show();
 				jQuery('#_contentdiv2_').html(resultJSON['ui']);

@@ -836,6 +836,7 @@ class Install_InitSchema_Model
         self::addUITypes();
         self::installSelfBilledInvoiceStatus();
         self::installSelfBillingIban();
+        self::installMailScannerCheckpoints();
         self::addNewWebservices();
         self::addNewRelatedLists();
         self::addNewConfigEditSettingTables();
@@ -861,6 +862,8 @@ class Install_InitSchema_Model
         require_once 'outlook-addin/update.php';
         berli_outlookAddinUpdate();
         // Office add-ins installation END
+
+        self::installDatev();
 
         //last step, set info this system was installed
         $path = Install_Utils_Model::INSTALL_FINISHED;
@@ -894,6 +897,12 @@ class Install_InitSchema_Model
     {
         require_once 'modules/Settings/Vtiger/models/inactiveUserData.php';
         Settings_Vtiger_inactiveUserData_Model::registerSettingsMenu();
+    }
+
+    public static function installDatev(): void
+    {
+        require_once 'modules/Settings/Datev/models/Module.php';
+        Settings_Datev_Module_Model::registerAll();
     }
 
     public static function installSelfBilledInvoiceStatus(): void
@@ -990,6 +999,13 @@ class Install_InitSchema_Model
         if (!Vtiger_Field::getInstance($fieldName, $accounts)
             || !in_array($fieldName, PearDatabase::getInstance()->getColumnNames('vtiger_account'), true)) {
             throw new RuntimeException('The organization IBAN field for self-billing could not be installed.');
+        }
+    }
+
+    public static function installMailScannerCheckpoints(): void
+    {
+        foreach (['uidvalidity', 'lastuid'] as $column) {
+            Vtiger_Utils::AddColumn('vtiger_mailscanner_folders', $column, 'BIGINT UNSIGNED DEFAULT NULL');
         }
     }
 

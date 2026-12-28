@@ -93,7 +93,6 @@ class berlimap_List_View extends Vtiger_Index_View {
 	private function handleActiveGoogleModule(Vtiger_Request $request, Vtiger_Viewer $viewer, string $googleGeoApiKey) {
 		$moduleName = $request->getModule();
 		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
-		$this->viewName = $request->get('viewname');
 
 		$modules = ['Accounts', 'Contacts', 'Leads'];
 		$customViews = [];
@@ -143,13 +142,18 @@ class berlimap_List_View extends Vtiger_Index_View {
 		$headerScriptInstances = parent::getHeaderScripts($request);
 		if ($this->googleCheck) {
 			$moduleName = $request->getModule();
+			$mapScriptPath = "~/layouts/vlayout/modules/$moduleName/resources/MapWorkspace.js";
 			$jsFileNames = [
 				'modules.Vtiger.resources.List',
-				"modules.$moduleName.resources.List",
-				"modules.$moduleName.resources.ol",
+				$mapScriptPath,
+				"~/layouts/vlayout/modules/$moduleName/resources/ol.js",
 			];
 
 			$jsScriptInstances = $this->checkAndConvertJsScripts($jsFileNames);
+			$mapScript = $jsScriptInstances[$mapScriptPath] ?? null;
+			if ($mapScript) {
+				$mapScript->set('version', substr(hash_file('sha256', $mapScript->getSrc()), 0, 12));
+			}
 			$headerScriptInstances = array_merge($headerScriptInstances, $jsScriptInstances);
 		}
 		return $headerScriptInstances;
@@ -168,6 +172,8 @@ class berlimap_List_View extends Vtiger_Index_View {
 		$cssFileNames = [
 			"~/layouts/vlayout/modules/$moduleName/resources/css/ol.css",
             "~/layouts/vlayout/modules/$moduleName/resources/css/Map.css",
+            "~/layouts/vlayout/modules/$moduleName/resources/css/Zoom.css",
+            "~/layouts/vlayout/modules/$moduleName/resources/css/MapResults.css",
 		];
 
 		$cssInstances = $this->checkAndConvertCssStyles($cssFileNames);

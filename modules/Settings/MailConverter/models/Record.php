@@ -172,7 +172,7 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 	 */
 	public function delete() {
         vimport('~~modules/Settings/MailConverter/handlers/MailScannerInfo.php');
-        $scanner = new Vtiger_MailScannerInfo(trim($this->getName()));
+        $scanner = Vtiger_MailScannerInfo::getInstanceById($this->getId());
 		$scanner->delete();
 	}
 
@@ -192,6 +192,8 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 		$scannerId = $this->getId();
 		if (!empty($scannerId)) {
 			$scannerLatestInfo->scannerid = $this->getId();
+		} else {
+			$scannerLatestInfo->oauthDraft = (string)$this->get('oauthDraft');
 		}
 		//Checking Scanner Name
 		$scannerName = $this->getName();
@@ -207,7 +209,9 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 
 		
 		$isConnected = true;
-		$scannerOldInfo = new Vtiger_MailScannerInfo($this->get('scannerOldName'));
+		$scannerOldInfo = $scannerId
+			? Vtiger_MailScannerInfo::getInstanceById($scannerId)
+			: new Vtiger_MailScannerInfo(false, false);
 
 		if(!$scannerOldInfo->compare($scannerLatestInfo)) {
             vimport('~~modules/Settings/MailConverter/handlers/MailBox.php');
@@ -231,13 +235,38 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
             if(!empty($scannerId)){
                 $scannerOldInfo->scannerid = $scannerId;
             }
-			$mailServerChanged = $scannerOldInfo->update($scannerLatestInfo);
+			require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
+			$enabled = strcasecmp($scannerLatestInfo->oauth_type, 'Office 365') === 0;
+			$oauth = $scannerId ? Settings_Vtiger_oAuth::findMailScanner($scannerId)
+				: ($enabled ? Settings_Vtiger_oAuth::findMailScannerDraft($scannerLatestInfo->oauthDraft) : null);
+			if ($enabled && !$oauth) {
+				return "notMailBoxConnect";
+			}
+			$db = PearDatabase::getInstance();
+			$db->startTransaction();
+			try {
+				$scannerOldInfo->update($scannerLatestInfo);
+				if ($oauth) {
+					if (!$scannerId) {
+						$oauth->attachMailScannerDraft((int)$scannerOldInfo->scannerid);
+					}
+					$oauth->saveValues([Settings_Vtiger_oAuth::PARAM_ENABLED => $enabled ? '1' : '0']);
+				}
+				if ($db->hasFailedTransaction()) {
+					throw new RuntimeException('Unable to save the mail scanner settings');
+				}
+			} catch (Throwable $exception) {
+				$db->database->FailTrans();
+				throw $exception;
+			} finally {
+				$db->completeTransaction();
+			}
             if(empty($scannerId)) {
                 $this->set('scannerid', $scannerOldInfo->scannerid);
             }
 
 			$rescanFolder = false;
-			if ($this->get('searchfor') === 'all') {
+			if (strtoupper((string) $this->get('searchfor')) === 'ALL') {
 				$rescanFolder = true;
 			}
 			$scannerOldInfo->updateAllFolderRescan($rescanFolder);
@@ -249,20 +278,20 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 
 	/**
 	 * Function to scan this record
-	 * @return <Boolean> true/false (Scaned/Not)
+	 * @return bool|string Scan result or a translated error key
 	 */
 	public function scanNow() {
 		$isValid = $this->get('isvalid');
 		if ($isValid) {
 			vimport('~~modules/Settings/MailConverter/handlers/MailScannerInfo.php');
 			vimport('~~modules/Settings/MailConverter/handlers/MailScanner.php');
-			$scannerInfo = new Vtiger_MailScannerInfo($this->getName());
+			$scannerInfo = Vtiger_MailScannerInfo::getInstanceById($this->getId());
 			/** Start the scanning. */
 			$scanner = new Vtiger_MailScanner($scannerInfo);
 			$status = $scanner->performScanNow();
 			return $status;
 		}
-		return false;
+		return 'LBL_SCAN_DISABLED';
 	}
 
 	/**
@@ -271,7 +300,7 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 	 */
 	public function getFoldersList() {
         vimport('~~modules/Settings/MailConverter/handlers/MailBox.php');
-		$scannerInfo = new Vtiger_MailScannerInfo($this->getName());
+		$scannerInfo = Vtiger_MailScannerInfo::getInstanceById($this->getId());
 		return $scannerInfo->getFolderInfo();
 	}
 
@@ -281,7 +310,7 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 	 */
 	public function getUpdatedFoldersList() {
         vimport('~~modules/Settings/MailConverter/handlers/MailBox.php');
-		$scannerInfo = new Vtiger_MailScannerInfo($this->getName());
+		$scannerInfo = Vtiger_MailScannerInfo::getInstanceById($this->getId());
 		$mailBox = new Vtiger_MailBox($scannerInfo);
 
 		if($mailBox->connect()) {
@@ -415,17 +444,11 @@ class Settings_MailConverter_Record_Model extends Settings_Vtiger_Record_Model {
 	private static function initializeOAuth($recordId, $recordModel) {
 		require_once 'modules/Settings/Vtiger/models/ConfigoAuth.php';
 		
-		$identifier = 'mailscanner_'.$recordId;
-		$settingsoAuth = Settings_Vtiger_oAuth::getInstance($identifier);
-		$oAuthDetails = $settingsoAuth->getData();
-		if ($oAuthDetails) {
-			foreach ($oAuthDetails AS $key => $value) {
-				if (strpos($key, 'hidden_') === false) {
-					$recordModel->set($key, $value);
-					if ($key == 'provider') {
-						$recordModel->set('oauth_type', $value);
-					}
-				}
+		$oauth = Settings_Vtiger_oAuth::findMailScanner($recordId);
+		if ($oauth) {
+			$recordModel->set('oauth_type', $oauth->getMailScannerAuthType());
+			foreach (['tenant_id', 'client_id', 'client_secret'] as $key) {
+				$recordModel->set($key, $oauth->get($key));
 			}
 		}
 	}

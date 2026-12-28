@@ -28,6 +28,7 @@ class Potentials_GroupedBySalesPerson_Dashboard extends Vtiger_IndexAjax_View {
 		$data = $moduleModel->getPotentialsCountBySalesPerson();
         $listViewUrl = $moduleModel->getListViewUrlWithAllFilter();
         for($i = 0;$i<count($data);$i++){
+            $data[$i]["sales_stage_label"] = vtranslate($data[$i]["sales_stage"], $moduleName);
             $data[$i]["links"] = $listViewUrl.$this->getSearchParams($data[$i]["last_name"],$data[$i]["sales_stage"]);
         }
 

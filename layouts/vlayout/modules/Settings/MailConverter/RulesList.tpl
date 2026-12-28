@@ -45,8 +45,8 @@
 			    {vtranslate('LBL_LAST_SCAN_AT',$QUALIFIED_MODULE_NAME)}
 			    {$CRON_RECORD_MODEL->getLastEndDateTime()}
 			    <br />
-			    {vtranslate('LBL_FOLDERS_SCANNED',$QUALIFIED_MODULE_NAME)}&nbsp;:&nbsp;
-			{foreach from=$FOLDERS_SCANNED item=FOLDER}<strong>{$FOLDER}&nbsp;&nbsp;</strong>{/foreach}
+			    {vtranslate('LBL_SCAN_ENABLED_FOLDERS',$QUALIFIED_MODULE_NAME)}&nbsp;:&nbsp;
+			{foreach from=$FOLDERS_SCANNED item=FOLDER}<strong>{$FOLDER|escape:'html'}&nbsp;&nbsp;</strong>{foreachelse}{vtranslate('LBL_SCAN_NO_FOLDERS_SELECTED',$QUALIFIED_MODULE_NAME)}{/foreach}
 		    {/if}
 		{/if}
 	    </div>

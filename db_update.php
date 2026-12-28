@@ -12,6 +12,7 @@
  * Module packages are discovered from the deployment and reconciled by manifest
  * version, including missing modules and installations with an already current CRM release.
  * Standard related lists are repaired after all packages, even at current versions.
+ * Console updates also migrate the legacy production error-reporting statement.
  *
  * @package berliCRM
  */
@@ -29,6 +30,7 @@ global $adb;
 $updatePageRendered = false;
 $installedVersionLabel = 'Unknown installation';
 $updateStatuses = array(
+    'config' => array('title' => 'PHP configuration', 'state' => 'pending', 'message' => 'Waiting to check the tenant configuration.'),
     'composer' => array('title' => 'Composer dependencies', 'state' => 'pending', 'message' => 'Waiting for dependency installation.'),
     'pbx' => array('title' => 'PBXManager cleanup', 'state' => 'pending', 'message' => 'Waiting for cleanup.'),
     'modules' => array('title' => 'Core module packages', 'state' => 'pending', 'message' => 'Waiting for package verification.'),
@@ -48,6 +50,8 @@ $renderUpdatePage = function ($title, $outcome) use (
         return;
     }
     $technicalLog = ob_get_level() > 0 ? ob_get_clean() : '';
+    $technicalLog = 'PHP configuration: ' . $updateStatuses['config']['message']
+        . PHP_EOL . PHP_EOL . $technicalLog;
     $updatePageRendered = true;
     BerliCRM_Update_Page::render(
         $installedVersionLabel,
@@ -74,6 +78,25 @@ register_shutdown_function(function () use (&$updatePageRendered, &$updateStatus
         $renderUpdatePage('The update stopped because of a fatal PHP error.', 'error');
     }
 });
+
+// Core's browser updater does not authenticate administrators. Only the CLI may rewrite tenant settings.
+if (PHP_SAPI === 'cli') {
+    require_once __DIR__ . '/include/utils/LegacyConfigUpdate.php';
+    try {
+        $configUpdated = BerliCRM_Legacy_Config_Update::migrateErrorReporting(__DIR__ . '/config.inc.php');
+        $updateStatuses['config']['state'] = $configUpdated ? 'success' : 'skipped';
+        $updateStatuses['config']['message'] = $configUpdated
+            ? 'Updated the legacy error-reporting statement in config.inc.php.'
+            : 'No legacy production error-reporting statement found.';
+    } catch (RuntimeException $exception) {
+        $updateStatuses['config']['state'] = 'error';
+        $updateStatuses['config']['message'] = $exception->getMessage()
+            . ' The PHP configuration was not changed by the updater.';
+    }
+} else {
+    $updateStatuses['config']['state'] = 'skipped';
+    $updateStatuses['config']['message'] = 'Run php db_update.php from the CRM directory to migrate a legacy production configuration.';
+}
 
 // Install locked dependencies and prepare TCPDF fonts before loading CRM code.
 $updateStatuses['composer']['state'] = 'running';
@@ -395,9 +418,39 @@ try {
     return;
 }
 
+try {
+    Install_InitSchema_Model::installMailScannerCheckpoints();
+} catch (Throwable $exception) {
+    $updateStatuses['crm']['state'] = 'error';
+    $updateStatuses['crm']['message'] = 'Mail scanner checkpoint setup failed.';
+    echo PHP_EOL . $exception->getMessage() . PHP_EOL;
+    $renderUpdatePage('Mail scanner checkpoints could not be installed.', 'error');
+    return;
+}
+
+try {
+    require_once __DIR__ . '/include/utils/DocumentFileHash.php';
+    BerliCRM_DocumentFileHash::install($adb);
+} catch (Throwable $exception) {
+    $updateStatuses['crm']['state'] = 'error';
+    $updateStatuses['crm']['message'] = 'Document checksum setup failed.';
+    echo PHP_EOL . $exception->getMessage() . PHP_EOL;
+    $renderUpdatePage('Document checksums could not be installed.', 'error');
+    return;
+}
+
 if ($installedtag == $current_release_tag) {
     $moduleReport = berli_updateModulePackages($updateStatuses, $renderUpdatePage);
     if ($moduleReport === null) { return; }
+    try {
+        Install_InitSchema_Model::installDatev();
+    } catch (Throwable $exception) {
+        $updateStatuses['crm']['state'] = 'error';
+        $updateStatuses['crm']['message'] = 'DATEV export setup failed.';
+        echo PHP_EOL . $exception->getMessage() . PHP_EOL;
+        $renderUpdatePage('DATEV export could not be installed.', 'error');
+        return;
+    }
     $updateStatuses['crm']['state'] = 'skipped';
     $updateStatuses['crm']['message'] = 'The installed release is already current.';
     $renderUpdatePage($moduleReport['changed']
@@ -1733,8 +1786,7 @@ echo "<br>\n Install Outlook Add-in menu and webservices END ";
 // Outlook add-in update END
 
 echo "<br>\n Install DATEV export START ";
-require_once 'modules/Settings/Datev/models/Module.php';
-Settings_Datev_Module_Model::registerAll();
+Install_InitSchema_Model::installDatev();
 echo "<br>\n Install DATEV export END ";
 
 // Older CRM releases finish their schema migrations before installing/upgrading module packages.

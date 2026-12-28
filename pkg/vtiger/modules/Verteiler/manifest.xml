@@ -4,7 +4,17 @@
 <name>Verteiler</name>
 <label>Verteiler</label>
 <parent>Marketing</parent>
-<version>1.9</version>
+<version>1.11</version>
+<migrations>
+<migration version="1.11">
+<tables>
+<table>
+<name>vtiger_verteilercontrel</name>
+<sql><![CDATA[ALTER TABLE vtiger_verteilercontrel ADD COLUMN addedon DATETIME(6) DEFAULT NULL]]></sql>
+</table>
+</tables>
+</migration>
+</migrations>
 <dependencies>
 <vtiger_version>6.5.0</vtiger_version>
 <vtiger_max_version>6.*</vtiger_max_version>
@@ -38,6 +48,7 @@
   `contactid` int(19) NOT NULL,
   `addedbyuserid` int(19) NOT NULL,
   `parent` varchar(255) COLLATE utf8_unicode_ci DEFAULT NULL,
+  `addedon` datetime(6) DEFAULT NULL,
   PRIMARY KEY (`verteilerid`,`contactid`,`addedbyuserid`),
   KEY `verteilercontrel_contactid_idx` (`contactid`),
   KEY `verteilercontrel_addedbyuserid_idx` (`addedbyuserid`)

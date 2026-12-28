@@ -35,26 +35,24 @@ jQuery.Class('Settings_MailConverter_List_Js',{
 				'enabled' : true
 			}
 		});
-		AppConnector.request(url).then(
-            function(response) {
-				if(typeof response.result != 'undefined'){
-					var params = {};
-					params.record = response.result.id;
-					Settings_MailConverter_List_Js.loadMailBox(params);
-				} else {
-					var params = {
-						title : app.vtranslate('JS_MESSAGE'),
-						text: response.error.message,
-						animation: 'show',
-						type: 'error'
-					};
-					Vtiger_Helper_Js.showPnotify(params);
-				}
-				 progressIndicatorElement.progressIndicator({
-                    'mode' : 'hide'
-                });
+		var showError = function(response) {
+			Vtiger_Helper_Js.showPnotify({
+				title: app.vtranslate('JS_MESSAGE'),
+				text: (response && response.error && response.error.message) || app.vtranslate('JS_SCAN_FAILED'),
+				type: 'error'
+			});
+		};
+		AppConnector.request(url).then(function(response) {
+			if (response && response.result && response.result.id) {
+				Settings_MailConverter_List_Js.loadMailBox({record: response.result.id});
+			} else {
+				showError(response);
 			}
-		);	
+		}, function(xhr) {
+			showError(xhr && xhr.responseJSON);
+		}).always(function() {
+			progressIndicatorElement.progressIndicator({mode: 'hide'});
+		});
 	},
 	
     

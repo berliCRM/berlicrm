@@ -245,22 +245,38 @@ class Reports_ScheduleReports_Model extends Vtiger_Base_Model {
 				$existingFile = $attArr['path'] . $attid . '_' .$attArr['name'];
 				if (!empty($existingFile)) {
 					if (file_exists($existingFile)) {
+						require_once 'include/utils/DocumentFileHash.php';
+						$replacement = $filePath . $attid . '_' . $fileName;
+						if (!rename($filePath . $fileName, $replacement)) {
+							return false;
+						}
+
+						$query = "UPDATE vtiger_attachments
+							INNER JOIN vtiger_seattachmentsrel USING (attachmentsid)
+							INNER JOIN vtiger_notes ON vtiger_notes.notesid = vtiger_seattachmentsrel.crmid
+							SET vtiger_attachments.path = ?, vtiger_attachments.name = ?, vtiger_attachments.sha256 = ?,
+								vtiger_notes.filename = ?, vtiger_notes.filesize = ?
+							WHERE vtiger_attachments.attachmentsid = ? AND vtiger_notes.notesid = ?";
+						if (!$db->pquery($query, array($filePath, $fileName, BerliCRM_DocumentFileHash::calculate($replacement),
+								$fileName, filesize($replacement), $attid, $noteid))) {
+							if ($existingFile !== $replacement) {
+								unlink($replacement);
+							}
+							return false;
+						}
+						if ($existingFile !== $replacement) {
+							unlink($existingFile);
+						}
+						$attachments[$fileName] = $replacement;
 						$fileExists = true;
-						unlink($existingFile);
-
-						$query = "UPDATE vtiger_attachments SET path = ?, name = ? WHERE attachmentsid = ?";
-						$db->pquery($query, array(decideFilePath(), $fileName, $attid));
-						$query = "UPDATE vtiger_notes SET filename = ?, filesize = ? WHERE notesid = ?";
-						$db->pquery($query, array($fileName, filesize($filePath), $noteid));
-						$attachments[$fileName] = $filePath . $attid . '_' . $fileName;
-
-						rename($filePath . $fileName, $filePath . $attid . '_' . $fileName);
 					}
 					else {
 						$fileExists = false;
 						$new_attachmentid = $db->getUniqueID("vtiger_crmentity");
 
-						rename($filePath.$fileName, $filePath . $new_attachmentid . '_' . $fileName);
+						if (!rename($filePath . $fileName, $filePath . $new_attachmentid . '_' . $fileName)) {
+							return false;
+						}
 						$attachments[$fileName] = $filePath . $new_attachmentid . '_' . $fileName;
 					}
 				}
@@ -269,7 +285,9 @@ class Reports_ScheduleReports_Model extends Vtiger_Base_Model {
 				$fileExists = false;
 				$new_attachmentid = $db->getUniqueID("vtiger_crmentity");
 
-				rename($filePath.$fileName, $filePath . $new_attachmentid . '_' . $fileName);
+				if (!rename($filePath . $fileName, $filePath . $new_attachmentid . '_' . $fileName)) {
+					return false;
+				}
 				$attachments[$fileName] = $filePath . $new_attachmentid . '_' . $fileName;
 			}
 		}
@@ -328,8 +346,10 @@ class Reports_ScheduleReports_Model extends Vtiger_Base_Model {
 			$sql1 = "insert into vtiger_crmentity (crmid,smcreatorid,smownerid,setype,description,createdtime,modifiedtime) values(?, ?, ?, ?, ?, ?, ?)";
 			$db->pquery($sql1, array($new_attachmentid, Users::getActiveAdminId(), Users::getActiveAdminId(), "Reports Attachment", $desc, $cur_datetime->format('Y-m-d H:i:s'), $cur_datetime->format('Y-m-d H:i:s')));
 			// attachment
-			$sql2="insert into vtiger_attachments(attachmentsid, name, description, type, path) values(?, ?, ?, ?, ?)";
-			$db->pquery($sql2, array($new_attachmentid, $filename, $desc, $filetype, decideFilePath()));
+			require_once 'include/utils/DocumentFileHash.php';
+			$sql2 = "INSERT INTO vtiger_attachments (attachmentsid, name, description, type, path, sha256) VALUES (?, ?, ?, ?, ?, ?)";
+			$db->pquery($sql2, array($new_attachmentid, $filename, $desc, $filetype, dirname($filePath) . '/',
+				BerliCRM_DocumentFileHash::calculate($filePath)));
 			// relationship between attachment and document
 			$sql3="insert into vtiger_seattachmentsrel values(?,?)";
 			$db->pquery($sql3, array($documents->id,$new_attachmentid));

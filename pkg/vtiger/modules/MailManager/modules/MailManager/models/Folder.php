@@ -74,6 +74,9 @@ class MailManager_Folder_Model {
 	}
 
 	public function pageInfo() {
+		if (!$this->mCount || !$this->mPageEnd) {
+			return sprintf("0 - 0 ".vtranslate('LBL_OF')." %s", $this->mCount);
+		}
 		$offset = 0;
 		if($this->mPageCurrent != 0) {	// this is needed as set the start correctly
 			$offset = 1;
@@ -96,7 +99,7 @@ class MailManager_Folder_Model {
 	}
 
 	public function hasPrevPage() {
-		return ($this->mPageStart != $this->mPageEnd) && ($this->mPageEnd < $this->mCount);
+		return $this->mPageCurrent > 0;
 	}
 
 	public function count() {

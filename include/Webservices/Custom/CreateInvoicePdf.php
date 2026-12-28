@@ -165,9 +165,10 @@ function berli_createInvoicePdf($id, $output_format = null, $user = null) {
             'INSERT INTO vtiger_crmentity (crmid, smcreatorid, smownerid, setype, description, createdtime, modifiedtime, presence, deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             array($attachmentId, $user->id, $user->id, 'Documents Attachment', $description, $now, $now, 1, 0)
         );
+        require_once 'include/utils/DocumentFileHash.php';
         berli_invoicePdfQuery(
-            'INSERT INTO vtiger_attachments (attachmentsid, name, description, type, path) VALUES (?, ?, ?, ?, ?)',
-            array($attachmentId, $filename, $description, $mimeType, $uploadPath)
+            'INSERT INTO vtiger_attachments (attachmentsid, name, description, type, path, sha256) VALUES (?, ?, ?, ?, ?, ?)',
+            array($attachmentId, $filename, $description, $mimeType, $uploadPath, BerliCRM_DocumentFileHash::calculate($pdfPath))
         );
         berli_invoicePdfQuery(
             'INSERT INTO vtiger_seattachmentsrel (crmid, attachmentsid) VALUES (?, ?)', array($documentId, $attachmentId)

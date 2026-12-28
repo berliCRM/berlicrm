@@ -27,6 +27,7 @@
 				data = JSON.parse(data);
 				var users = new Array();
 				var stages = new Array();
+				var stageLabels = [];
 				var count = new Array();
 				for(var i=0; i<data.length ;i++) {
 					if($.inArray(data[i].last_name, users) == -1) {
@@ -34,6 +35,7 @@
 					}
 					if($.inArray(data[i].sales_stage, stages) == -1) {
 						stages.push(data[i].sales_stage);
+						stageLabels.push(data[i].sales_stage_label);
 					}
 				}
 				
@@ -57,14 +59,10 @@
                     allLinks.push(links);
 					count.push(salesStageCount);
 				}
-				//crm-now: translate stages
-				for(var i=0; i<stages.length ;i++) {
-					stages[i] =app.vtranslate( stages[i] );
-				}
 				return {
 					'data' : count,
 					'ticks' : users,
-					'labels' : stages,
+					'labels' : stageLabels,
                      'links' : allLinks
 				}
 			}

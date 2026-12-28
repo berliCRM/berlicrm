@@ -57,9 +57,20 @@ $languageStrings = array(
 	'LBL_FINISH' => 'Finish',
 	'LBL_FOLDERS_INFO_IS_EMPTY' => 'Folders information is empty',
 	'LBL_FOLDERS_SCANNED' => 'Folders Scanned',
+	'LBL_SCAN_ENABLED_FOLDERS' => 'Enabled folders',
+	'LBL_SCAN_NO_FOLDERS_SELECTED' => 'None selected',
+	'LBL_LAST_SCAN_AT' => 'Last scheduled run',
 	'LBL_FROM' => 'From',
 	'LBL_I_DONT_KNOW' => "I don't know",
 	'LBL_IS_IN_RUNNING_STATE' => 'In running state',
+	'LBL_SCAN_DISABLED' => 'This mailbox is disabled for the mail converter.',
+	'LBL_SCAN_NO_RULES' => 'No rules have been configured for this mailbox.',
+	'LBL_SCAN_NO_FOLDERS' => 'No folders are enabled for scanning in this mailbox.',
+	'LBL_SCAN_FOLDERS_UNAVAILABLE' => 'The selected folders could not be found in the mailbox.',
+	'LBL_SCAN_MAILBOX_UNAVAILABLE' => 'The mailbox or its folders could not be opened.',
+	'LBL_SCAN_START_FAILED' => 'The scan could not be started.',
+	'LBL_SCAN_FAILED' => 'The scan stopped because an error occurred.',
+	'LBL_SCAN_FOLDERS_SAVE_FAILED' => 'The folder selection could not be saved.',
 	'LBL_MAILBOX' => 'Mail Box',
 	'LBL_MAILCONVERTER_DESCRIPTION' => "Mail Converter enables you to configure your mailbox to scan your emails and create appropriate entities in Vtiger CRM.<br />You'll also need to define rules to specify what actions should be performed on your emails.<br />Your emails are scanned automatically, unless you've disabled Mail Scanner task in Scheduler. <br /><br /><br />",
 	'LBL_MARK_MESSAGE_AS' => 'Mark message as',
@@ -131,6 +142,7 @@ $languageStrings = array(
 );
 
 $jsLanguageStrings = array(
+	'JS_SCAN_FAILED' => 'The scan stopped or the server did not respond.',
 	'JS_MAILBOX_DELETED_SUCCESSFULLY' => 'MailBox deleted Successfully',
 	'JS_MAILBOX_LOADED_SUCCESSFULLY' => 'MailBox loaded Successfully',
 );
